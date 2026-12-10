@@ -60,8 +60,10 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id, :domain]
 
-# Use Jason for JSON parsing in Phoenix
-config :phoenix, :json_library, Jason
+# JSON through OTP's own `:json` rather than a third-party encoder. The module
+# corrects two `:json` behaviours Phoenix would otherwise send to the browser —
+# see `LocalizePad.JSON`.
+config :phoenix, :json_library, LocalizePad.JSON
 
 # Localize supplies every locale-aware operation in the app: number and unit
 # formatting, locale-aware number parsing, the CLDR data behind Calendrical's
