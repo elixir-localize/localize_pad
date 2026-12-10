@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Weekly, so a dependency release that breaks the app fails the dependencies
+  # job below between pushes.
+  schedule:
+    - cron: "20 7 * * 1"
 
 env:
   MIX_ENV: test
@@ -174,3 +178,61 @@ jobs:
         env:
           MIX_ENV: dev
         run: mix dialyzer
+
+  # The matrix above runs the committed `mix.lock`, which proves nothing about
+  # what a fresh build resolves. This job unlocks everything and resolves the
+  # newest versions `mix.exs` allows, so a dependency release that breaks the
+  # app fails here rather than on a deploy. The weekly schedule catches a
+  # release that lands between pushes.
+  dependencies:
+    needs: ephemeris
+    name: "Dependencies: latest"
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The lint row's toolchain, so a failure here is a dependency change
+      # rather than a toolchain difference.
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.20.5-otp-29"
+          otp-version: "29.2"
+
+      # Deliberately uncached: a cache keyed on `mix.lock` would serve the very
+      # versions this job exists to look past.
+      - name: Resolve dependencies afresh
+        run: |
+          mix deps.unlock --all
+          mix deps.get
+
+      - name: Restore JPL ephemeris
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/astro
+          key: astro-ephemeris-de440s
+          fail-on-cache-miss: true
+
+      - name: Compile (warnings as errors)
+        run: mix compile --warnings-as-errors
+
+      # The `test` alias downloads the locales and the word-break dictionaries
+      # and sets the database up, so no separate steps are needed here.
+      - name: Run tests
+        run: mix test
