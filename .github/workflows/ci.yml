@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Cache JPL ephemeris
         id: cache-ephemeris
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/astro
           key: astro-ephemeris-de440s
@@ -78,31 +78,31 @@ jobs:
         # even though Elixir 1.17 and 1.18 themselves support them.
         include:
           # Elixir 1.17 — supports OTP 25–27
-          - elixir: "1.17-otp-27"
-            otp: "27"
+          - elixir: "1.17.3-otp-27"
+            otp: "27.3.4.21"
 
           # Elixir 1.18 — supports OTP 25–27
-          - elixir: "1.18-otp-27"
-            otp: "27"
+          - elixir: "1.18.6-otp-27"
+            otp: "27.3.4.21"
 
           # Elixir 1.19 — supports OTP 26–28
-          - elixir: "1.19-otp-27"
-            otp: "27"
-          - elixir: "1.19-otp-28"
-            otp: "28"
+          - elixir: "1.19.7-otp-27"
+            otp: "27.3.4.21"
+          - elixir: "1.19.7-otp-28"
+            otp: "28.5.0.10"
 
           # Elixir 1.20 — supports OTP 27–29
-          - elixir: "1.20.2-otp-27"
-            otp: "27"
-          - elixir: "1.20.2-otp-28"
-            otp: "28"
-          - elixir: "1.20.2-otp-29"
-            otp: "29"
+          - elixir: "1.20.5-otp-27"
+            otp: "27.3.4.21"
+          - elixir: "1.20.5-otp-28"
+            otp: "28.5.0.10"
+          - elixir: "1.20.5-otp-29"
+            otp: "29.2"
             lint: true
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
@@ -111,7 +111,7 @@ jobs:
           otp-version: ${{ matrix.otp }}
 
       - name: Restore dependency cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             deps
@@ -129,7 +129,7 @@ jobs:
       # extra configuration. `needs: ephemeris` guarantees the cache exists, so a
       # miss is a real fault — fail loudly rather than silently re-downloading.
       - name: Restore JPL ephemeris
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/astro
           key: astro-ephemeris-de440s
@@ -139,7 +139,7 @@ jobs:
       # (Japanese, Chinese, Thai, Khmer, Lao, Burmese). Downloaded rather than
       # vendored — they are large, and only the Japanese tests need them.
       - name: Cache word-break dictionaries
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: _build/test/lib/unicode_string/priv/dictionaries
           key: unicode-dictionaries-${{ matrix.elixir }}-${{ matrix.otp }}
@@ -162,7 +162,7 @@ jobs:
 
       - name: Restore PLT cache
         if: matrix.lint
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: _build/dev/dialyxir_*
           key: plt-${{ matrix.elixir }}-${{ matrix.otp }}-${{ hashFiles('mix.lock') }}
