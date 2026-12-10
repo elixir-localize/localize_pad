@@ -16,9 +16,9 @@ defmodule LocalizePad.RecurrenceTest do
     [line] = Sheet.new(source, Keyword.put_new(options, :locale, :en)).lines
 
     case line.value do
-      %Tempo.IntervalSet{} = set ->
+      %Tempo{form: {:all, _members}} = set ->
         set
-        |> Tempo.IntervalSet.to_list()
+        |> Tempo.IntervalSet.members()
         |> Enum.map(&(&1 |> Tempo.Interval.from() |> Tempo.to_date() |> elem(1)))
 
       other ->
@@ -136,7 +136,7 @@ defmodule LocalizePad.RecurrenceTest do
       {:ok, set} = Recurrence.occurrences(rule, from)
 
       set
-      |> Tempo.IntervalSet.to_list()
+      |> Tempo.IntervalSet.members()
       |> Enum.map(&(&1 |> Tempo.Interval.from() |> Tempo.to_date() |> elem(1)))
     end
 

@@ -59,7 +59,6 @@ defmodule LocalizePad.Evaluator do
           | {:rate_target, atom(), Unit.t()}
           | Rate.t()
           | SalesTax.t()
-          | Tempo.IntervalSet.t()
           | Window.t()
           | boolean()
           | String.t()
@@ -605,24 +604,17 @@ defmodule LocalizePad.Evaluator do
          {:ok, to} <- Temporal.to_time(right) do
       Window.new(from, to, zone: zone)
     else
-      _not_a_time -> normalize(Tempo.duration(left, right))
+      _not_a_time -> Tempo.duration(left, right)
     end
   end
 
   defp shift(%Tempo{} = tempo, duration, :add) do
-    normalize(Tempo.shift(tempo, duration))
+    Tempo.shift(tempo, duration)
   end
 
   defp shift(%Tempo{} = tempo, duration, :sub) do
-    normalize(Tempo.shift(tempo, Tempo.Duration.negate(duration)))
+    Tempo.shift(tempo, Tempo.Duration.negate(duration))
   end
-
-  # Tempo returns some results bare and others wrapped. This evaluator's
-  # contract is uniformly `{:ok, value} | {:error, reason}`, so normalise at
-  # the boundary rather than letting the shape leak into every caller.
-  defp normalize({:ok, value}), do: {:ok, value}
-  defp normalize({:error, reason}), do: {:error, reason}
-  defp normalize(value), do: {:ok, value}
 
   defp plain(:add, left, right), do: left + right
   defp plain(:sub, left, right), do: left - right

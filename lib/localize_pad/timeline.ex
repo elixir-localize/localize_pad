@@ -153,10 +153,10 @@ defmodule LocalizePad.Timeline do
   # Every drawable value reduces to a list of `{from, to}` instants. Doing that
   # first is what lets the axis, the ticks and the marks be written once rather
   # than once per temporal type.
-  defp spans(%Tempo.IntervalSet{} = set) do
+  defp spans(%Tempo{form: {:all, _members}} = set) do
     spans =
       set
-      |> Tempo.IntervalSet.to_list()
+      |> Tempo.IntervalSet.members()
       |> Enum.map(&interval_span/1)
       |> Enum.reject(&is_nil/1)
 

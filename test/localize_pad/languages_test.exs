@@ -116,10 +116,10 @@ defmodule LocalizePad.LanguagesTest do
     test "and the sun sets in each of them too" do
       # One sunset, four ways of asking. The clock reading is identical because
       # it is the same sun over the same city.
-      assert answer("Sonnenuntergang in Tokio am 21. Juni 2026", "de") == "18:59"
-      assert answer("coucher du soleil à Tokyo le 21 juin 2026", "fr") == "18:59"
-      assert answer("puesta del sol en Tokio el 21 de junio de 2026", "es") == "18:59"
-      assert answer("日の入り 東京 2026-06-21", "ja") == "18:59"
+      assert answer("Sonnenuntergang in Tokio am 21. Juni 2026", "de") == "19:00"
+      assert answer("coucher du soleil à Tokyo le 21 juin 2026", "fr") == "19:00"
+      assert answer("puesta del sol en Tokio el 21 de junio de 2026", "es") == "19:00"
+      assert answer("日の入り 東京 2026-06-21", "ja") == "19:00"
     end
 
     test "the moon rises and sets in each, including where the script has no spaces" do

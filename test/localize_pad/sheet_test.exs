@@ -528,7 +528,12 @@ defmodule LocalizePad.SheetTest do
       assert Sheet.from_markdown("") == {:error, :empty}
       assert Sheet.from_markdown("   \n  \n") == {:error, :empty}
       assert Sheet.from_markdown(nil) == {:error, :empty}
-      assert Sheet.from_markdown(<<0, 1, 2, 255>>) != :crashed
+      # It returns rather than raising. Which of the two shapes it takes is
+      # not the point, and `!= :crashed` compared values of types that can
+      # never be equal, which Elixir's type checker now rejects outright.
+      result = Sheet.from_markdown(<<0, 1, 2, 255>>)
+
+      assert match?({:error, :empty}, result) or match?({:ok, _source, _locale}, result)
     end
 
     test "a locale the file names but this app cannot validate is ignored" do

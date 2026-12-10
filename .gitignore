@@ -44,3 +44,6 @@ npm-debug.log
 /.lexical/
 .DS_Store
 
+
+# Claude Code session context, local to this checkout.
+/CLAUDE.local.md

@@ -76,10 +76,10 @@ defmodule LocalizePad.MixProject do
       # formatting and locale-aware number parsing; Calendrical parses dates,
       # times and intervals against CLDR patterns; Tempo is the temporal value
       # type; Unity is the unit engine; Money is currency and finance.
-      {:localize, "~> 1.2"},
+      {:localize, "~> 1.14"},
       {:localize_web, "~> 1.1"},
-      {:calendrical, "~> 1.2"},
-      {:ex_tempo, "~> 1.5"},
+      {:calendrical, "~> 2.6"},
+      {:ex_tempo, "~> 2.7"},
       {:unity, "~> 1.1"},
       {:ex_money, "~> 6.2"},
 

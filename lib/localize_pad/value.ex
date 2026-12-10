@@ -124,9 +124,9 @@ defmodule LocalizePad.Value do
   # and a bare list stops being readable past a handful — this is the
   # collapsed-summary half of the set-answer design, with the expansion panel
   # still to come.
-  def format(%Tempo.IntervalSet{} = set, options) do
+  def format(%Tempo{form: {:all, _members}} = set, options) do
     locale = locale_of(options)
-    dates = set |> Tempo.IntervalSet.to_list() |> Enum.map(&Tempo.Interval.from/1)
+    dates = set |> Tempo.IntervalSet.members() |> Enum.map(&Tempo.Interval.from/1)
 
     formatted =
       dates
@@ -214,12 +214,12 @@ defmodule LocalizePad.Value do
   @spec detail(term(), keyword()) :: {:ok, [String.t()]} | {:error, term()}
   def detail(value, options \\ [])
 
-  def detail(%Tempo.IntervalSet{} = set, options) do
+  def detail(%Tempo{form: {:all, _members}} = set, options) do
     locale = locale_of(options)
 
     parts =
       set
-      |> Tempo.IntervalSet.to_list()
+      |> Tempo.IntervalSet.members()
       |> Enum.map(&(&1 |> Tempo.Interval.from() |> format_occurrence(locale)))
       |> Enum.reject(&is_nil/1)
 
@@ -270,6 +270,7 @@ defmodule LocalizePad.Value do
           | :text
           | :unknown
   def kind(%Unit{}), do: :quantity
+  def kind(%Tempo{form: {:all, _members}}), do: :temporal_set
   def kind(%Tempo{}), do: :temporal
   def kind(%Tempo.Duration{}), do: :duration
   def kind(%Localize.Duration{}), do: :duration
@@ -277,7 +278,6 @@ defmodule LocalizePad.Value do
   def kind(%LocalizePad.Percentage{}), do: :percentage
   def kind(%Money{}), do: :money
   def kind(%LocalizePad.Rate{}), do: :rate
-  def kind(%Tempo.IntervalSet{}), do: :temporal_set
   def kind(%LocalizePad.Temporal.Window{}), do: :window
   def kind(value) when is_boolean(value), do: :boolean
   def kind(value) when is_binary(value), do: :text

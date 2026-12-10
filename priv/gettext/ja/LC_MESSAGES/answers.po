@@ -25,7 +25,7 @@ msgstr "はい"
 #, elixir-autogen, icu-format
 msgid "{$count} dates · {$listed} …"
 msgstr ""
-"{$count}件 · {$listed} …"
+".input {$count :number}\n{{{$count}件 · {$listed} …}}\n"
 
 #: lib/localize_pad/refusal.ex:48
 #, elixir-autogen, icu-format
@@ -45,22 +45,22 @@ msgstr "{$name} はどこですか"
 #: lib/localize_pad/trip.ex:313
 #, elixir-autogen, icu-format
 msgid "{$nights} nights"
-msgstr "{$nights} 泊"
+msgstr ".input {$nights :number}\n{{{$nights} 泊}}\n"
 
 #: lib/localize_pad/trip.ex:333
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, exactly"
-msgstr "{$nights} 泊、ちょうど"
+msgstr ".input {$nights :number}\n{{{$nights} 泊、ちょうど}}\n"
 
 #: lib/localize_pad/trip.ex:328
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$over} over"
-msgstr "{$nights} 泊、{$over} 泊超過"
+msgstr ".input {$nights :number}\n.input {$over :number}\n{{{$nights} 泊、{$over} 泊超過}}\n"
 
 #: lib/localize_pad/trip.ex:320
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$spare} to spare"
-msgstr "{$nights} 泊、{$spare} 泊の余裕"
+msgstr ".input {$nights :number}\n.input {$spare :number}\n{{{$nights} 泊、{$spare} 泊の余裕}}\n"
 
 #: lib/localize_pad/refusal.ex:90
 #, elixir-autogen, icu-format

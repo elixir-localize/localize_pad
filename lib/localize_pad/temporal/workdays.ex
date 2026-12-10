@@ -173,7 +173,7 @@ defmodule LocalizePad.Temporal.Workdays do
 
   def evaluate(:shift, slots, options) do
     with {:ok, date} <- resolve(slots.date, options) do
-      {:ok, Tempo.add_working_days(date, slots.count, slots.territory)}
+      Tempo.add_workdays(date, slots.count, slots.territory)
     end
   end
 
@@ -181,7 +181,7 @@ defmodule LocalizePad.Temporal.Workdays do
     with {:ok, from} <- resolve(slots.from, options),
          {:ok, to} <- resolve(slots.to, options),
          {:ok, interval} <- Tempo.Interval.new(from: from, to: to) do
-      {:ok, Tempo.working_days_in(interval, slots.territory)}
+      Tempo.count_workdays(interval, slots.territory)
     end
   end
 

@@ -222,8 +222,12 @@ defmodule LocalizePad.TripTest do
       # them is English, and none of them is spelled out in this project —
       # `Reise` and `Nächte` come from the lexicon, the rest from CLDR and the
       # message catalogue.
+      # CLDR 49 writes a German interval that differs only in its day as
+      # `03.–06.03.2026`, where it repeated the whole date either side. The
+      # spelling is the locale's and is not written down in this project, so
+      # the test follows the data rather than the other way round.
       assert answers("Reise: 3.3.2026\n3 Nächte in Tokio", locale: :de) ==
-               ["3 Nächte", "03.03.2026\u2009–\u200906.03.2026"]
+               ["3 Nächte", "03.–06.03.2026"]
     end
 
     test "and one night is one night in every language" do
@@ -253,7 +257,7 @@ defmodule LocalizePad.TripTest do
       # `3/6/2026` is 3 June here and 6 March in `en-US`, and the trip starts
       # on whichever the reader meant.
       assert answers("trip from 3/6/2026\n2 nights in Sydney", locale: "en-AU") ==
-               ["2 nights", "3\u20135 June 2026"]
+               ["2 nights", "3\u20135 Jun 2026"]
     end
   end
 

@@ -60,12 +60,12 @@ defmodule LocalizePad.GermanTest do
     test "the index is not consulted for English" do
       # Unity's alias table *is* the English vocabulary, and it is still
       # narrower than CLDR — 95 of the index's English display names have no
-      # Unity alias, `kilocalories` and `arcminutes` among them. Consulting the
+      # Unity alias, `arcminutes` among them, and `kilocalories` until Unity 1.3 aliased it. Consulting the
       # index for English would quietly widen the vocabulary on every English
       # sheet, which is the opposite of what a language built on "unrecognised
       # words are noise" wants.
-      assert Units.resolve("kilocalories", :en) == {:ok, "kilocalorie"}
-      assert en("120 * 3 kilocalories") == "360"
+      assert Units.resolve("arcminutes", :en) == {:ok, "arc-minute"}
+      assert en("120 * 3 arcminutes") == "360"
     end
   end
 

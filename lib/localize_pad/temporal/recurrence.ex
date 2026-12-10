@@ -55,6 +55,12 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   @weekday_codes %{1 => "MO", 2 => "TU", 3 => "WE", 4 => "TH", 5 => "FR", 6 => "SA", 7 => "SU"}
 
+  # An ordinal written in digits — `4th`, `13th`. No locale spells these, and
+  # the tokenizer no longer hands them over on their own: Calendrical 2 reads
+  # `4th Thursday` as one date expression, so the ordinal and the weekday
+  # arrive inside a single token's source rather than as two tokens.
+  @written_ordinal ~r/^(\d+)(?:st|nd|rd|th)$/u
+
   @doc """
   Recognises a recurrence phrase.
 
@@ -89,7 +95,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   @spec match([Token.t()], keyword()) :: {:ok, {:recurrence, String.t(), Date.t()}} | :error
   def match(tokens, options \\ []) when is_list(tokens) do
     locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
-    words = Enum.map(tokens, &String.downcase(&1.source))
+    words = words(tokens)
 
     if recurring?(words, tokens, lexicon_locale(locale)) do
       build(words, tokens, locale, options)
@@ -101,10 +107,27 @@ defmodule LocalizePad.Temporal.Recurrence do
   # `every` marks a recurrence outright; an ordinal-plus-weekday phrase is one
   # even without it, as in `4th Thursday of November`. Both words come from the
   # locale's lexicon, so `jeden Montag` is recognised the same way.
+  # The words of the line, taken from inside each token rather than one per
+  # token. A token may hold several — `4th Thursday` is one temporal token —
+  # and the ordinal and the weekday in it are what mark the line as recurring.
+  defp words(tokens) do
+    Enum.flat_map(tokens, fn token ->
+      token.source |> String.downcase() |> String.split(~r/\s+/u, trim: true)
+    end)
+  end
+
   defp recurring?(words, tokens, locale) do
     Enum.any?(words, &Lexicon.every?(&1, locale)) or
       Enum.any?(words, &match?({:ok, _position}, Lexicon.ordinal(&1, locale))) or
+      Enum.any?(words, &written_ordinal/1) or
       Enum.any?(tokens, &(&1.kind == :ordinal))
+  end
+
+  defp written_ordinal(word) do
+    case Regex.run(@written_ordinal, word) do
+      [_whole, digits] -> String.to_integer(digits)
+      nil -> nil
+    end
   end
 
   defp build(words, tokens, locale, options) do
@@ -180,6 +203,14 @@ defmodule LocalizePad.Temporal.Recurrence do
         end
       end)
 
+    # In the words first, so its position is comparable with the weekday's.
+    in_words =
+      words
+      |> Enum.with_index()
+      |> Enum.find_value(fn {word, index} ->
+        if value = written_ordinal(word), do: {value, index}
+      end)
+
     written =
       tokens
       |> Enum.with_index()
@@ -187,7 +218,7 @@ defmodule LocalizePad.Temporal.Recurrence do
         if token.kind == :ordinal, do: {token.value, index}
       end)
 
-    spelled || written || {nil, nil}
+    spelled || in_words || written || {nil, nil}
   end
 
   defp position_of_weekday(words, locale) do
@@ -344,13 +375,15 @@ defmodule LocalizePad.Temporal.Recurrence do
   * `{:ok, interval_set}` on success, or `{:error, reason}`.
 
   """
-  @spec occurrences(String.t(), Date.t()) :: {:ok, Tempo.IntervalSet.t()} | {:error, term()}
+  @spec occurrences(String.t(), Date.t()) :: {:ok, Tempo.t()} | {:error, term()}
   def occurrences(rule, %Date{} = from) do
-    recurrence = Tempo.RRule.parse!(rule, from: Tempo.from_elixir(from))
+    # Tempo 2 returns a tuple from every conversion that can fail, so the
+    # starting date is unwrapped before the rule is built. Passed through as a
+    # tuple it reached the rule as `{:ok, ~o"..."}` and was refused.
+    with {:ok, start} <- Tempo.from_elixir(from) do
+      recurrence = Tempo.RRule.parse!(rule, from: start)
 
-    case Tempo.to_interval(recurrence) do
-      {:ok, set} -> {:ok, set}
-      {:error, reason} -> {:error, reason}
+      Tempo.to_interval(recurrence)
     end
   rescue
     # A rule the library rejects must show no answer, not take the sheet down.

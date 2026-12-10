@@ -202,7 +202,7 @@ defmodule LocalizePad.Temporal do
       iex> {:ok, weeks} = Localize.Unit.new(3, "week")
       iex> {:ok, duration} = LocalizePad.Temporal.duration(weeks)
       iex> to_string(duration)
-      "21 days"
+      "P3W"
 
   """
   @spec duration(Localize.Unit.t()) :: {:ok, Tempo.Duration.t()} | {:error, term()}
@@ -396,7 +396,12 @@ defmodule LocalizePad.Temporal do
         Localize.Date.to_string(date, locale: locale, format: :long)
 
       {_no_time, {:ok, %NaiveDateTime{} = naive}} ->
-        Localize.DateTime.to_string(naive, locale: locale)
+        # `:short` for the time, as the time-only branch above asks for. The
+        # default is `:medium`, which prints seconds — and `now` answered
+        # `10:43:00 AM`, claiming a precision the value does not carry. Tempo 2
+        # reaches this branch for values that used to fall through to
+        # `format_from_parts/2`, which had always asked for a short time.
+        Localize.DateTime.to_string(naive, locale: locale, time_format: :short)
 
       _other ->
         format_from_parts(tempo, locale)
@@ -419,7 +424,7 @@ defmodule LocalizePad.Temporal do
   # A qualified value is left alone. `circa 2026-08-17` has parts enough to
   # build a datetime from, and rendering it as a plain one would drop the only
   # thing the reader wrote it to say.
-  defp format_from_parts(%Tempo{qualification: nil} = tempo, locale) do
+  defp format_from_parts(%Tempo{qualifications: nil} = tempo, locale) do
     case naive_date_time(tempo) do
       {:ok, naive} ->
         # `:long` for the date to match a bare `heute`, and `:short` for the

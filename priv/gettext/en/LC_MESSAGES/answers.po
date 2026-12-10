@@ -55,12 +55,12 @@ msgstr ".input {$nights :number}\n.match $nights\none {{{$nights} night, exactly
 #: lib/localize_pad/trip.ex:328
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$over} over"
-msgstr ".input {$nights :number}\n.match $nights\none {{{$nights} night, {$over} over}}\n*   {{{$nights} nights, {$over} over}}\n"
+msgstr ".input {$nights :number}\n.input {$over :number}\n.match $nights\none {{{$nights} night, {$over} over}}\n*   {{{$nights} nights, {$over} over}}\n"
 
 #: lib/localize_pad/trip.ex:320
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$spare} to spare"
-msgstr ".input {$nights :number}\n.match $nights\none {{{$nights} night, {$spare} to spare}}\n*   {{{$nights} nights, {$spare} to spare}}\n"
+msgstr ".input {$nights :number}\n.input {$spare :number}\n.match $nights\none {{{$nights} night, {$spare} to spare}}\n*   {{{$nights} nights, {$spare} to spare}}\n"
 
 #: lib/localize_pad/refusal.ex:90
 #, elixir-autogen, icu-format

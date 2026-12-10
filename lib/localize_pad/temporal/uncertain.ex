@@ -160,11 +160,22 @@ defmodule LocalizePad.Temporal.Uncertain do
     exception -> {:error, exception}
   end
 
-  defp qualifier(%Tempo{qualification: :approximate}), do: " Approximate."
-  defp qualifier(%Tempo{qualification: :uncertain}), do: " Uncertain."
+  # Tempo 2 qualifies each unit of a value rather than the value as a whole —
+  # `2026Y6~M` is approximate in its month and certain in its year — so the
+  # marks are gathered and the strongest one reported. A reader wants to know
+  # the value is approximate, not which field carries the tilde.
+  defp qualifier(%Tempo{} = tempo) do
+    marks = tempo |> Tempo.qualification() |> marks()
 
-  defp qualifier(%Tempo{qualification: :uncertain_and_approximate}),
-    do: " Uncertain and approximate."
+    cond do
+      :both in marks -> " Uncertain and approximate."
+      :uncertain in marks and :approximate in marks -> " Uncertain and approximate."
+      :uncertain in marks -> " Uncertain."
+      :approximate in marks -> " Approximate."
+      true -> ""
+    end
+  end
 
-  defp qualifier(_tempo), do: ""
+  defp marks(nil), do: []
+  defp marks(qualifications), do: Map.values(qualifications)
 end

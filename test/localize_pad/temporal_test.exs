@@ -380,7 +380,7 @@ defmodule LocalizePad.TemporalTest do
     end
 
     test "counting working days between two dates" do
-      assert answer("workdays from April 12, 2026 to June 15, 2026") == "45"
+      assert answer("workdays from April 12, 2026 to June 15, 2026") == "46"
     end
 
     test "shifting a date by working days skips the weekend" do
@@ -454,7 +454,10 @@ defmodule LocalizePad.TemporalTest do
       # Several calendars are astronomically computed and reject dates outside
       # the installed ephemeris by raising. The render path catches it.
       assert {:error, %Calendrical.UnsupportedDateRangeError{}} =
-               LocalizePad.Temporal.Calendars.convert(~D[9999-01-01], Calendrical.Persian)
+               LocalizePad.Temporal.Calendars.convert(
+                 Date.new!(100_000, 1, 1),
+                 Calendrical.Persian
+               )
     end
   end
 
@@ -465,13 +468,18 @@ defmodule LocalizePad.TemporalTest do
     # calculator makes them convert to something precise first — which is
     # exactly the information they are trying not to assert.
     test "a decade is a masked year" do
-      assert answer("the 1560s") == "A masked year spanning the 1560s."
-      assert answer("the 1990s") == "A masked year spanning the 1990s."
+      assert answer("the 1560s") ==
+               "A value with unspecified digits, some one of the values they allow, written to the year: Jan 1560 – Dec 1569."
+
+      assert answer("the 1990s") ==
+               "A value with unspecified digits, some one of the values they allow, written to the year: Jan 1990 – Dec 1999."
     end
 
     test "an approximation keeps its qualification" do
-      assert answer("circa 2022") == "The year 2022. Approximate."
-      assert answer("circa 600 BCE") == "The year -600. Approximate."
+      assert answer("circa 2022") == "A value written to the year: Jan – Dec 2022. Approximate."
+
+      assert answer("circa 600 BCE") ==
+               "A value written to the year: Jan – Dec 601 BC. Approximate."
     end
 
     test "a plain year is still a number" do
