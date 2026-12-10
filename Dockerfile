@@ -28,9 +28,9 @@ FROM ${BUILDER_IMAGE} AS builder
 
 # install build dependencies
 # `ca-certificates` is not in the generated list and is needed here: this
-# build downloads CLDR locale data and the ICU word-break dictionaries over
-# HTTPS. Without it those fetches fail and the image is quietly missing the
-# data the app needs.
+# build downloads the ICU word-break dictionaries over HTTPS. Without it that
+# fetch fails and the image is quietly missing data the app needs. CLDR locale
+# data is *not* fetched at build time — see the note above `mix compile`.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends build-essential git ca-certificates \
   && rm -rf /var/lib/apt/lists/*
@@ -75,11 +75,18 @@ COPY lib lib
 # Compile the release
 RUN mix compile
 
-# CLDR locale data is deliberately *not* fetched here. It is fetched by the
-# node at boot instead — see `LocalizePad.Locales.ensure_downloaded/0` — so
-# that the set follows `:supported_locales` at run time rather than being
-# frozen into the image, and so that a locale added to the config needs a
-# restart rather than a rebuild.
+# CLDR locale data is deliberately *not* fetched here, though
+# `mix localize.download_locales` exists to do exactly that at build time.
+# Localize instead fetches a locale from its CDN the first time a node reads
+# that locale — lazily, not at boot. So the set follows `:supported_locales`
+# at run time rather than being frozen into the image, only the locales
+# actually used are paid for, a transient CDN failure is retried on the next
+# request rather than lasting the life of the node, and a locale added to the
+# config needs a restart rather than a rebuild. The reasoning is recorded with
+# `:supported_locales` in `config/config.exs`.
+#
+# The consequence to know: the runner stage needs `ca-certificates` too, and a
+# cold start pays the download for each locale it serves.
 #
 # This is the opposite choice to the word-break dictionaries above, which live
 # in a dependency's priv and never change.
