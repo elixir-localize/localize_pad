@@ -93,21 +93,7 @@ defmodule LocalizePad.MixProject do
       # Static analysis. Both are lint-row-only in CI.
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev], runtime: false}
-    ] ++ json_polyfill()
-  end
-
-  # `:json` arrived in OTP 27, and `LocalizePad.JSON` is written against it.
-  # On OTP 26 the module does not exist, so the polyfill supplies it and the
-  # same code runs on both. Resolved against the OTP that builds the project,
-  # which is why the dependency is absent from `mix.lock` on OTP 27 and later.
-  defp json_polyfill do
-    otp_release = List.to_integer(:erlang.system_info(:otp_release))
-
-    if otp_release < 27 do
-      [{:json_polyfill, "~> 0.2"}]
-    else
-      []
-    end
+    ]
   end
 
   # Aliases are shortcuts or tasks specific to the current project.

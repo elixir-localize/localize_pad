@@ -16,8 +16,8 @@ defmodule LocalizePad.JSON do
   * `:json.decode/1` returns a JSON `null` as the atom `:null`, where the rest
     of Elixir expects `nil`.
 
-  `:json` arrived in OTP 27. On OTP 26 `json_polyfill` supplies it, and
-  `mix.exs` adds that dependency on that release alone.
+  `:json` arrived in OTP 27, which this project requires in any case: Tempo
+  does not run on OTP 26, and the CI matrix has no row below 27.
   """
 
   @doc """
