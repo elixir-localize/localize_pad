@@ -48,6 +48,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   """
 
   alias LocalizePad.{Lexicon, Token}
+  alias LocalizePad.Temporal.Recurrence.Names
 
   # Enough occurrences to answer "when is the next one" and see the pattern,
   # few enough to render in a margin. A stated year bounds it instead.
@@ -401,36 +402,33 @@ defmodule LocalizePad.Temporal.Recurrence do
   defp strip_ordinal_suffix(word), do: String.replace(word, ~r/(st|nd|rd|th)$/u, "")
 
   # Name-to-index maps built from CLDR, so recurrence vocabulary is localized
-  # without a word of it being written here.
+  # without a word of it being written here. The table is built when
+  # `Recurrence.Names` compiles; it was read lazily and kept in
+  # `:persistent_term`, which wrote — and so collected the whole node — once
+  # per locale while serving requests.
+  #
+  # It is keyed by the locale ids in `:supported_locales`, and a caller may
+  # pass an atom, a string, or a tag from `Localize.get_locale/0`. A validated
+  # tag already carries the id it matched, so that is read rather than matched
+  # a second time.
   defp names_for(locale, kind) do
-    key = {__MODULE__, kind, locale}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        names = build_names(locale, kind)
-        :persistent_term.put(key, names)
-        names
-
-      names ->
-        names
-    end
+    locale
+    |> locale_id()
+    |> Names.get(kind)
   end
 
-  defp build_names(locale, kind) do
-    result =
-      if kind == :days, do: Localize.Calendar.days(locale), else: Localize.Calendar.months(locale)
+  defp locale_id(%Localize.LanguageTag{matched_locale_id: id}) when not is_nil(id) do
+    id
+  end
 
-    case result do
-      {:ok, %{format: format}} ->
-        format
-        |> Map.take([:wide, :abbreviated])
-        |> Map.values()
-        |> Enum.flat_map(&Enum.map(&1, fn {index, name} -> {String.downcase(name), index} end))
-        |> Map.new()
-        |> with_plurals()
+  defp locale_id(locale) when is_atom(locale) do
+    locale
+  end
 
-      _other ->
-        %{}
+  defp locale_id(locale) do
+    case Localize.validate_locale(locale) do
+      {:ok, tag} -> tag.matched_locale_id
+      {:error, _reason} -> nil
     end
   end
 
@@ -445,11 +443,6 @@ defmodule LocalizePad.Temporal.Recurrence do
   # quantity. Here it adds seven entries to a table of seven, inside a line
   # already known to be a recurrence, and `Map.put_new` means a name that is
   # genuinely another day's plural keeps its own meaning.
-  defp with_plurals(names) do
-    Enum.reduce(names, names, fn {name, index}, acc ->
-      Map.put_new(acc, name <> "s", index)
-    end)
-  end
 
   @doc """
   Materialises a recurrence into the dates it names.
