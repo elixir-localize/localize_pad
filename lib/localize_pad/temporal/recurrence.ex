@@ -104,9 +104,6 @@ defmodule LocalizePad.Temporal.Recurrence do
     end
   end
 
-  # `every` marks a recurrence outright; an ordinal-plus-weekday phrase is one
-  # even without it, as in `4th Thursday of November`. Both words come from the
-  # locale's lexicon, so `jeden Montag` is recognised the same way.
   # The words of the line, taken from inside each token rather than one per
   # token. A token may hold several — `4th Thursday` is one temporal token —
   # and the ordinal and the weekday in it are what mark the line as recurring.
@@ -116,11 +113,32 @@ defmodule LocalizePad.Temporal.Recurrence do
     end)
   end
 
+  # Japanese joins an ordinal to its number (`第4`) and a month number to its
+  # counter (`11月`), and the segmenter hands both over in two pieces. Reading
+  # each adjacent pair as one word puts them back together, so the lookups
+  # still go to the lexicon and to CLDR — `第4` is already a lexicon ordinal
+  # and `11月` is CLDR's own name for November — rather than to a table of
+  # Japanese written here. The index reported is the first part's, which is
+  # what positions the ordinal against the weekday.
+  defp joined_words(words) do
+    words
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.with_index()
+    |> Enum.map(fn {[first, second], index} -> {first <> second, index} end)
+  end
+
+  # `every` marks a recurrence outright; an ordinal-plus-weekday phrase is one
+  # even without it, as in `4th Thursday of November`. Both words come from the
+  # locale's lexicon, so `jeden Montag` is recognised the same way.
   defp recurring?(words, tokens, locale) do
     Enum.any?(words, &Lexicon.every?(&1, locale)) or
-      Enum.any?(words, &match?({:ok, _position}, Lexicon.ordinal(&1, locale))) or
+      spelled_ordinal?(words, locale) or
       Enum.any?(words, &written_ordinal/1) or
       Enum.any?(tokens, &(&1.kind == :ordinal))
+  end
+
+  defp spelled_ordinal?(words, locale) do
+    not is_nil(spelled_ordinal(words, locale) || joined_ordinal(words, locale))
   end
 
   defp written_ordinal(word) do
@@ -137,19 +155,44 @@ defmodule LocalizePad.Temporal.Recurrence do
   end
 
   defp rule(words, tokens, locale) do
-    {ordinal, ordinal_position} = find_ordinal(words, tokens, lexicon_locale(locale))
-    weekday_position = position_of_weekday(words, locale)
+    {month, month_words} = find_month(words, tokens, locale)
+
+    # A Japanese month is a number and its counter — `11月` — and CLDR's
+    # abbreviation for Monday is that same counter on its own. Once the pair
+    # has been read as November its words are spent, so they are blanked
+    # before the weekday is looked for. Left in, `11月の第4木曜日` found
+    # Monday inside November, which put the weekday before the ordinal and
+    # answered with the 4th of every month instead of the 4th Thursday.
+    remaining = blank(words, month_words)
+
+    {ordinal, ordinal_position} = find_ordinal(remaining, tokens, lexicon_locale(locale))
+    weekday_position = position_of_weekday(remaining, locale)
 
     compose(%{
-      weekday: find_weekday(words, locale),
-      month: find_month(words, tokens, locale),
+      weekday: find_weekday(remaining, locale),
+      month: month,
       ordinal: ordinal,
       # Whether the ordinal names a position or a day of the month comes down
       # to where it sits. `4th Thursday` puts it before the weekday and means
       # the fourth one; `Friday the 13th` puts it after and means the 13th day.
       trailing?: !!(ordinal && weekday_position && ordinal_position > weekday_position),
-      weekdays?: weekday?(words, lexicon_locale(locale))
+      weekdays?: weekday?(remaining, lexicon_locale(locale))
     })
+  end
+
+  # Replaces the words at `indices` with an empty string, which matches no name
+  # and no lexicon entry, so later lookups skip them while every other word
+  # keeps the position the ordinal and the weekday are compared by.
+  defp blank(words, indices) do
+    spent = MapSet.new(indices)
+
+    Enum.with_index(words, fn word, index ->
+      if MapSet.member?(spent, index) do
+        ""
+      else
+        word
+      end
+    end)
   end
 
   # `every Friday the 13th` — day 13 of each month, kept only when it is a
@@ -193,32 +236,53 @@ defmodule LocalizePad.Temporal.Recurrence do
   # An ordinal may be spelled (`fourth`) or written (`4th`), and its position
   # in the line decides what it means.
   defp find_ordinal(words, tokens, locale) do
-    spelled =
-      words
-      |> Enum.with_index()
-      |> Enum.find_value(fn {word, index} ->
-        case Lexicon.ordinal(word, locale) do
-          {:ok, value} -> {value, index}
-          :error -> nil
-        end
-      end)
+    # The words are searched before the tokens so the position found is
+    # comparable with the weekday's, which is what decides the ordinal's
+    # meaning.
+    spelled_ordinal(words, locale) ||
+      joined_ordinal(words, locale) ||
+      digit_ordinal(words) ||
+      ordinal_token(tokens) ||
+      {nil, nil}
+  end
 
-    # In the words first, so its position is comparable with the weekday's.
-    in_words =
-      words
-      |> Enum.with_index()
-      |> Enum.find_value(fn {word, index} ->
-        if value = written_ordinal(word), do: {value, index}
-      end)
+  defp spelled_ordinal(words, locale) do
+    words
+    |> Enum.with_index()
+    |> Enum.find_value(fn {word, index} -> lexicon_ordinal(word, index, locale) end)
+  end
 
-    written =
-      tokens
-      |> Enum.with_index()
-      |> Enum.find_value(fn {token, index} ->
-        if token.kind == :ordinal, do: {token.value, index}
-      end)
+  defp joined_ordinal(words, locale) do
+    Enum.find_value(joined_words(words), fn {word, index} ->
+      lexicon_ordinal(word, index, locale)
+    end)
+  end
 
-    spelled || in_words || written || {nil, nil}
+  defp lexicon_ordinal(word, index, locale) do
+    case Lexicon.ordinal(word, locale) do
+      {:ok, value} -> {value, index}
+      :error -> nil
+    end
+  end
+
+  defp digit_ordinal(words) do
+    words
+    |> Enum.with_index()
+    |> Enum.find_value(fn {word, index} ->
+      if value = written_ordinal(word) do
+        {value, index}
+      end
+    end)
+  end
+
+  defp ordinal_token(tokens) do
+    tokens
+    |> Enum.with_index()
+    |> Enum.find_value(fn {token, index} ->
+      if token.kind == :ordinal do
+        {token.value, index}
+      end
+    end)
   end
 
   defp position_of_weekday(words, locale) do
@@ -297,13 +361,39 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   # A month name may survive as a word, or may already have been claimed by the
   # date scanner — `November` on its own parses as a date. Look in both places.
+  # Returns the month and the words it was read from, so the caller can spend
+  # them. A month written as two words takes both.
   defp find_month(words, tokens, locale) do
     names = names_for(locale, :months)
 
-    Enum.find_value(words, &Map.get(names, strip_ordinal_suffix(&1))) ||
-      Enum.find_value(tokens, fn token ->
-        if token.kind == :temporal and is_map(token.value), do: Map.get(token.value, :month)
+    single =
+      words
+      |> Enum.with_index()
+      |> Enum.find_value(fn {word, index} ->
+        if month = Map.get(names, strip_ordinal_suffix(word)) do
+          {month, [index]}
+        end
       end)
+
+    joined =
+      Enum.find_value(joined_words(words), fn {word, index} ->
+        if month = Map.get(names, strip_ordinal_suffix(word)) do
+          {month, [index, index + 1]}
+        end
+      end)
+
+    single || joined || Enum.find_value(tokens, &month_of_token/1) || {nil, []}
+  end
+
+  defp month_of_token(%{kind: :temporal, value: value}) when is_map(value) do
+    case Map.get(value, :month) do
+      nil -> nil
+      month -> {month, []}
+    end
+  end
+
+  defp month_of_token(_token) do
+    nil
   end
 
   # `13th` arrives as a word when the number scanner has already taken the

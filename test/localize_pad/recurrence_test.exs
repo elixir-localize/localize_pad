@@ -194,6 +194,46 @@ defmodule LocalizePad.RecurrenceTest do
     end
   end
 
+  describe "a Japanese phrase written without spaces" do
+    # Japanese writes an ordinal joined to its number (`\u7b2c4`) and a month as a
+    # number joined to its counter (`11\u6708`), and the segmenter hands each over
+    # in two pieces. Both are put back together by reading adjacent words as
+    # one, so the lookups still go to the lexicon and to CLDR.
+    test "an ordinal and a weekday within a named month" do
+      # Thanksgiving, in Japanese. The same rule the English phrase compiles to.
+      assert rule("11\u6708\u306e\u7b2c4\u6728\u66dc\u65e5", :ja) ==
+               "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=5"
+
+      assert rule("4th Thursday of November") == "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=5"
+    end
+
+    test "an ordinal and a weekday with no month" do
+      assert rule("\u7b2c1\u6708\u66dc\u65e5", :ja) == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
+
+      assert rule("\u6bce\u6708\u7b2c2\u706b\u66dc\u65e5", :ja) ==
+               "FREQ=MONTHLY;BYDAY=2TU;COUNT=5"
+    end
+
+    # CLDR abbreviates Monday to `\u6708`, which is also the counter in `11\u6708`. A
+    # month that has been read must therefore spend its words, or the weekday
+    # search finds Monday inside November, puts the weekday before the ordinal
+    # and answers with the 4th of every month.
+    test "the month counter is not mistaken for Monday" do
+      thanksgiving = rule("11\u6708\u306e\u7b2c4\u6728\u66dc\u65e5", :ja)
+
+      assert thanksgiving =~ "BYDAY=4TH"
+      # Not `=~ "MO"`, which `BYMONTH` satisfies on its own.
+      refute thanksgiving =~ "BYDAY=4MO"
+      refute thanksgiving =~ "BYMONTHDAY"
+    end
+
+    test "a weekday is still read when the month ends in the same character" do
+      # `6\u6708` spends the counter, so the `\u6708` beginning `\u6708\u66dc\u65e5` is still Monday.
+      assert rule("6\u6708\u306e\u6bce\u9031\u6708\u66dc\u65e5", :ja) ==
+               "FREQ=YEARLY;BYMONTH=6;BYDAY=MO;COUNT=5"
+    end
+  end
+
   describe "recurrence phrases in every lexicon locale" do
     defp weekdays(source, locale) do
       source
