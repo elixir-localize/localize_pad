@@ -70,7 +70,19 @@ The shape that follows: a dataset is defined by what it answers, not by where it
 
 * **IANA tzdb** — zone identifiers, coordinates and country codes, already vendored as `priv/almanac/zone.tab` with an `@external_resource` on it.
 
-* **Room for more, added by releasing `almanac`** — populated places and their coordinates (GeoNames, OpenStreetMap), zone boundary polygons (`tz_world`), airport codes (a hand-written table here that wants a real source), ISO subdivision codes where CLDR's coverage is thin. A new dataset or a new source for an existing one is a new version of `almanac`, not something a consumer plugs in (Kip, 2026-12-11). That is the right trade for now: a provider behaviour would have to let a stranger's data through the folded index and the locale fallback, and nobody has asked for it yet.
+* **Augmentation from other curated sources** — populated places and their coordinates (GeoNames, OpenStreetMap), zone boundary polygons (`tz_world`), airport codes (a hand-written table here that wants a real source), ISO subdivision codes where CLDR's coverage is thin.
+
+A dataset may therefore join several sources rather than choose one, and that is the normal case rather than the exception (Kip, 2026-12-11). The rules it follows:
+
+* **CLDR first.** It is the broadest set, it is localized, and it is the one we know, so a dataset starts there and augments outward rather than the other way about.
+
+* **A source must be open and maintained.** Open so it can be redistributed, and maintained so the data does not quietly become wrong — "maintained" being a property of the upstream project, not of our copy of it.
+
+* **Each dataset names which source answered what.** A zone's identifier and coordinates are IANA's and its exemplar city name is CLDR's, so a consumer reading the moduledoc should be able to tell which, and a consumer calling `Almanac.Zones.resolve/2` should not have to care.
+
+* **A new dataset, or a new source for one, is a new `almanac` release.** Not a provider behaviour a consumer plugs in: that would have to let a stranger's data through the folded index and the locale fallback, and nobody has asked for it.
+
+One consequence is easy to miss and expensive to discover late: **an open data source brings its licence into the package.** GeoNames is CC-BY 4.0 and OpenStreetMap is ODbL, both of which carry attribution and, for ODbL, share-alike obligations on derived databases. So every augmenting source has to be recorded in `LICENSE.md` with its attribution and listed in `mix.exs`'s `:licenses` as an SPDX identifier, exactly as `tempo_holidays` already does for the date-holidays data it redistributes under CC-BY-SA-3.0. That makes licence compatibility a third admission test alongside open and maintained, and it is the one that can rule a dataset out after the work is done.
 
 The practical requirement this puts on the design is that **a dataset is addressable and independent**. A consumer who wants currency names should never cause a city table to be built. One module per dataset, each with the same lookup shape — exact match in the reader's locale, then the other locales, then the folded second pass — and each building only itself, on demand, for the locale asked for.
 
@@ -145,7 +157,16 @@ one row per entry, with `read_concurrency: true` on the table. Measured against 
 
 ## The AST stays private
 
-The AST is good, and that is exactly why it should not be published yet. `{:binary, :add, left, right}` and `{:temporal, {:deictic, :today}}` become a compatibility surface the moment they are documented, and every improvement to the parser then breaks consumers. Make `Sheet`, `Line` and `Value` the engine's public API, group the node modules under an ExDoc `Internals` heading, and promote the AST only once a second consumer has said what it needs from it.
+The AST is good, and that is exactly why it should not be published yet. `{:binary, :add, left, right}` and `{:temporal, {:deictic, :today}}` become a compatibility surface the moment they are documented, and every improvement to the parser then breaks consumers.
+
+The public API is **`Reckon.calculate/2`** for one line and `Sheet`, `Line` and `Value` for a sheet (Kip, 2026-12-11). One line is the front door because it is the smallest useful thing the engine does and the one a consumer reaches for first — a bot, a CLI, a form field — where a sheet, with its variables and running totals, is what the notepad needs:
+
+```elixir
+iex> Reckon.calculate("$25/hour * 14 hours of work", locale: :en)
+{:ok, "$350.00"}
+```
+
+Group the node modules under an ExDoc `Internals` heading, and promote the AST only once a second consumer has said what it needs from it.
 
 ## Prior art
 
@@ -183,15 +204,17 @@ Against that: the data layer is independently useful to anybody matching user in
 
 ## Open questions
 
-* Does a dataset carry one source or several? A zone's name is CLDR's and its coordinates are IANA's, so at least one is already a join of two sources rather than a choice between them, and the moduledoc has to say which answered what.
-
-* What does `reckon` give a consumer who wants one line evaluated rather than a sheet? `Sheet.new/2` is the app's shape; a `Reckon.calculate/2` over a single string may be the more useful front door, as it is the one SoulverCore leads with.
+* How does a vendored source stay current? `priv/almanac/zone.tab` is a copy of an IANA file that changes several times a year, and "maintained" is a property of the upstream rather than of our copy. Either a mix task refreshes it and the suite asserts a known row, or the dataset reads it from a package that already tracks it.
 
 * Does the engine need any state of its own, or does it stay pure with `almanac` owning the only process? Pure is the answer unless a measurement says otherwise, since it keeps the engine testable without a supervision tree.
 
 ## Tasks
 
 * [ ] Confirm the lexicon belongs in `reckon` rather than `almanac`, by the test above.
+
+* [ ] Decide how a vendored source is refreshed and verified, starting with `priv/almanac/zone.tab`.
+
+* [ ] Record every data source in `LICENSE.md` with its attribution, and list its SPDX identifier in `mix.exs`, as each dataset is added.
 
 * [ ] Rename `LocalizePad.Almanac` to `LocalizePad.Sky`.
 
