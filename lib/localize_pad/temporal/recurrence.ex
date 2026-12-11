@@ -407,29 +407,10 @@ defmodule LocalizePad.Temporal.Recurrence do
   # `:persistent_term`, which wrote — and so collected the whole node — once
   # per locale while serving requests.
   #
-  # It is keyed by the locale ids in `:supported_locales`, and a caller may
-  # pass an atom, a string, or a tag from `Localize.get_locale/0`. A validated
-  # tag already carries the id it matched, so that is read rather than matched
-  # a second time.
+  # A caller may pass an atom, a string, or a tag from `Localize.get_locale/0`,
+  # and `Names.get/2` normalises all three to the id it is keyed by.
   defp names_for(locale, kind) do
-    locale
-    |> locale_id()
-    |> Names.get(kind)
-  end
-
-  defp locale_id(%Localize.LanguageTag{matched_locale_id: id}) when not is_nil(id) do
-    id
-  end
-
-  defp locale_id(locale) when is_atom(locale) do
-    locale
-  end
-
-  defp locale_id(locale) do
-    case Localize.validate_locale(locale) do
-      {:ok, tag} -> tag.matched_locale_id
-      {:error, _reason} -> nil
-    end
+    Names.get(locale, kind)
   end
 
   # `tous les lundis` is how a French speaker says "every Monday", and CLDR

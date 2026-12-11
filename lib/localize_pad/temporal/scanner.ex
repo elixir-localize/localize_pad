@@ -33,6 +33,8 @@ defmodule LocalizePad.Temporal.Scanner do
 
   """
 
+  alias LocalizePad.Temporal.Scanner.CalendarNames
+
   # Longest candidate window, in words. The binding case is Spanish:
   # `3 de julio de 2026` is five, where English `Saturday, May 16, 2026` is
   # four. It was six, which cost a wasted failed parse per starting position
@@ -250,46 +252,13 @@ defmodule LocalizePad.Temporal.Scanner do
 
   # Month and weekday names come from CLDR, so this works in every locale
   # without a word of it being authored here. Abbreviated forms are included
-  # so `10 Jun` is recognised as readily as `10 June`.
+  # so `10 Jun` is recognised as readily as `10 June`. The list is built when
+  # `Scanner.CalendarNames` compiles, where the widths taken and the order are
+  # explained; it was read lazily into `:persistent_term`, which collects the
+  # whole node on every write.
   defp calendar_names(locale) do
-    key = {__MODULE__, :calendar_names, locale}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        names = build_calendar_names(locale)
-        :persistent_term.put(key, names)
-        names
-
-      names ->
-        names
-    end
+    CalendarNames.get(locale)
   end
-
-  defp build_calendar_names(locale) do
-    [
-      names_from(Localize.Calendar.months(locale)),
-      names_from(Localize.Calendar.days(locale))
-    ]
-    |> Enum.concat()
-    |> Enum.map(&String.downcase/1)
-    |> Enum.uniq()
-    # Longest first so a containment test cannot match "Mar" inside "March"
-    # and stop early on the shorter name.
-    |> Enum.sort_by(&(-String.length(&1)))
-  end
-
-  defp names_from({:ok, %{format: format}}) do
-    format
-    |> Map.take([:wide, :abbreviated])
-    |> Map.values()
-    |> Enum.flat_map(&Map.values/1)
-    # Narrow forms are single letters and would match almost any word, so they
-    # are excluded from the widths taken above; anything else too short is
-    # dropped here for the same reason.
-    |> Enum.filter(&(is_binary(&1) and String.length(&1) >= 3))
-  end
-
-  defp names_from(_other), do: []
 
   # Rebuild the segment list, filling the gaps between claimed spans with the
   # original text so nothing is lost or reordered.

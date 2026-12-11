@@ -28,6 +28,10 @@ defmodule LocalizePad.Temporal.Recurrence.Names do
                 {:months, Localize.Calendar.months(locale)}
               ],
               into: %{} do
+            # Keyed by the same normalised id `get/2` looks up, so a caller's
+            # atom, string or language tag cannot miss a locale that is here.
+            {:ok, id} = Localize.Locale.cldr_locale_id_from(locale)
+
             wide_and_abbreviated =
               case data do
                 {:ok, %{format: format}} -> Map.take(format, [:wide, :abbreviated])
@@ -48,13 +52,17 @@ defmodule LocalizePad.Temporal.Recurrence.Names do
                 Map.put_new(accumulated, name <> "s", index)
               end)
 
-            {{locale, kind}, with_plurals}
+            {{id, kind}, with_plurals}
           end)
 
   @doc false
-  @spec get(atom(), :days | :months) :: %{optional(String.t()) => pos_integer()}
+  @spec get(LocalizePad.Locales.locale(), :days | :months) ::
+          %{optional(String.t()) => pos_integer()}
   def get(locale, kind) do
-    Map.get(@names, {locale, kind}, %{})
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> Map.get(@names, {id, kind}, %{})
+      {:error, _reason} -> %{}
+    end
   end
 
   @doc false

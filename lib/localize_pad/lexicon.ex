@@ -41,6 +41,7 @@ defmodule LocalizePad.Lexicon do
 
   """
 
+  alias LocalizePad.Lexicon.Tables
   alias LocalizePad.Locales
 
   @type role ::
@@ -1018,17 +1019,12 @@ defmodule LocalizePad.Lexicon do
   """
   @spec deictics(Locales.locale()) :: %{deictic() => [String.t()]}
   def deictics(locale \\ :en) do
-    id = Localize.Locale.cldr_locale_id_from(locale)
-    key = {__MODULE__, :deictics, id}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build_deictics(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
+    # Built for the supported locales when `Lexicon.Tables` compiles. Anything
+    # else is built here and not kept, which is what this did before it cached
+    # into `:persistent_term` — a write there collects the whole node.
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> baked_or_built(Tables.deictics(id), locale, &build_deictics/1)
+      {:error, _reason} -> build_deictics(locale)
     end
   end
 
@@ -1039,7 +1035,16 @@ defmodule LocalizePad.Lexicon do
   #
   # CLDR carries more than was transcribed: German also has `vorgestern` and
   # `übermorgen`, which are read here as the days they name.
-  defp build_deictics(locale) do
+  defp baked_or_built(nil, locale, build) do
+    build.(locale)
+  end
+
+  defp baked_or_built(baked, _locale, _build) do
+    baked
+  end
+
+  @doc false
+  def build_deictics(locale) do
     day = relative(locale, :day)
     second = relative(locale, :second)
 
@@ -1260,17 +1265,11 @@ defmodule LocalizePad.Lexicon do
   """
   @spec recurrence(Locales.locale()) :: map()
   def recurrence(locale \\ :en) do
-    id = Localize.Locale.cldr_locale_id_from(locale)
-    key = {__MODULE__, :recurrence, id}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build_recurrence(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
+    # As `deictics/1` above: baked for the supported locales, built on the
+    # spot for anything else.
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> baked_or_built(Tables.recurrence(id), locale, &build_recurrence/1)
+      {:error, _reason} -> build_recurrence(locale)
     end
   end
 
@@ -1292,7 +1291,8 @@ defmodule LocalizePad.Lexicon do
   # working-day words are not in CLDR at all — `Werktag` appears nowhere in
   # the whole common tree, because CLDR models which days are the weekend and
   # not what the concept is called.
-  defp build_recurrence(locale) do
+  @doc false
+  def build_recurrence(locale) do
     authored = Map.get(@recurrence, language(locale), @recurrence.en)
 
     %{
