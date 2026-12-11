@@ -45,6 +45,8 @@ defmodule LocalizePad.Units do
 
   """
 
+  alias LocalizePad.Units.Index
+
   # Real units whose names are also ordinary English words. `cup` is a cooking
   # measure and a thing you drink from; `stone` weighs fourteen pounds and sits
   # in a garden; `point` is 1/72 inch and is also what somebody scores.
@@ -129,7 +131,7 @@ defmodule LocalizePad.Units do
       :error
 
   """
-  @spec resolve(String.t(), atom()) :: {:ok, String.t()} | :error
+  @spec resolve(String.t(), LocalizePad.Locales.locale()) :: {:ok, String.t()} | :error
   def resolve(name, locale) when is_binary(name) do
     locale
     |> index()
@@ -153,19 +155,13 @@ defmodule LocalizePad.Units do
       "week"
 
   """
-  @spec index(atom()) :: %{String.t() => String.t()}
+  @spec index(LocalizePad.Locales.locale()) :: %{String.t() => String.t()}
   def index(locale) do
-    key = {__MODULE__, :index, locale}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
-    end
+    # Built for every locale a reader can ask in when `Units.Index` compiles;
+    # it was built lazily into `:persistent_term`, which collects the whole
+    # node on every write. Anything that is not a locale at all reads an empty
+    # index, which is what building it produced.
+    Index.get(locale)
   end
 
   # The prefixes people write, against the units people prefix.
@@ -176,7 +172,9 @@ defmodule LocalizePad.Units do
     pascal newton tonne calorie mole
   )
 
-  defp build(locale) do
+  @doc false
+  @spec build(LocalizePad.Locales.locale()) :: %{String.t() => String.t()}
+  def build(locale) do
     prefixed = for prefix <- @prefixes, unit <- @prefixable, do: prefix <> unit
 
     # Once, rather than per name: the locale reaching here is a language tag,

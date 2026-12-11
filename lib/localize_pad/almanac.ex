@@ -58,6 +58,7 @@ defmodule LocalizePad.Almanac do
     backend: LocalizePad.Gettext,
     sigils: [domain: "answers"]
 
+  alias LocalizePad.Almanac.Cities
   alias LocalizePad.{Lexicon, Temporal, Token}
 
   @typedoc "The events this module answers for."
@@ -444,30 +445,12 @@ defmodule LocalizePad.Almanac do
     found || {:unknown, Enum.join(words, " ")}
   end
 
-  # Every city IANA names a zone for, in the reader's own language, built once
-  # and kept. `Localize.DateTime.Timezone.exemplar_city/3` derives a name from
-  # the identifier where CLDR has none, so this covers the whole table rather
-  # than the part CLDR has translated.
+  # Every city IANA names a zone for, in the reader's own language. The table
+  # is built when `Almanac.Cities` compiles, where the zones it covers and the
+  # names it derives are explained; it was read lazily into
+  # `:persistent_term`, which collects the whole node on every write.
   defp cities(locale) do
-    key = {__MODULE__, :cities, Localize.Locale.cldr_locale_id_from(locale)}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build_cities(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
-    end
-  end
-
-  defp build_cities(locale) do
-    for {zone, _point} <- @coordinates,
-        {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
-        into: %{} do
-      {city |> String.trim() |> String.downcase(), zone}
-    end
+    Cities.get(locale)
   end
 
   # The lexicon is keyed by language, so a regional tag reads its parent's

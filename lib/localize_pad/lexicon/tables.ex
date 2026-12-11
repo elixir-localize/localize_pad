@@ -17,7 +17,10 @@ defmodule LocalizePad.Lexicon.Tables do
 
   alias LocalizePad.Lexicon
 
-  @locales Application.compile_env(:localize, :supported_locales, [:en])
+  # Every locale `Localize.Locale.cldr_locale_id_from/1` can answer with, which
+  # is wider than the configured `:supported_locales`. See
+  # `LocalizePad.Locales.Baked`.
+  @locales LocalizePad.Locales.Baked.locales()
 
   # Localize keeps its locale data behind a loader process, so its application
   # has to be running before any of it can be read, and at compile time

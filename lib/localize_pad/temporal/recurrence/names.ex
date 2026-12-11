@@ -14,7 +14,10 @@ defmodule LocalizePad.Temporal.Recurrence.Names do
   # so is exactly the set of locales a sheet can be written in. A locale
   # outside it reads an empty map and its phrases do not match — which is what
   # the lazy cache already did for a locale CLDR had no data for.
-  @locales Application.compile_env(:localize, :supported_locales, [:en])
+  # Every locale `Localize.Locale.cldr_locale_id_from/1` can answer with, which
+  # is wider than the configured `:supported_locales`. See
+  # `LocalizePad.Locales.Baked`.
+  @locales LocalizePad.Locales.Baked.locales()
 
   # Localize keeps its locale data behind a loader process, so its application
   # has to be running before any of it can be read — and at compile time
@@ -63,11 +66,5 @@ defmodule LocalizePad.Temporal.Recurrence.Names do
       {:ok, id} -> Map.get(@names, {id, kind}, %{})
       {:error, _reason} -> %{}
     end
-  end
-
-  @doc false
-  @spec locales() :: [atom()]
-  def locales do
-    @locales
   end
 end

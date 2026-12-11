@@ -13,7 +13,10 @@ defmodule LocalizePad.Temporal.Scanner.CalendarNames do
   # A locale outside `:supported_locales` reads an empty list, which is what a
   # locale CLDR had no data for already did. The locale of a sheet is
   # validated against that set, so nothing else reaches this.
-  @locales Application.compile_env(:localize, :supported_locales, [:en])
+  # Every locale `Localize.Locale.cldr_locale_id_from/1` can answer with, which
+  # is wider than the configured `:supported_locales`. See
+  # `LocalizePad.Locales.Baked`.
+  @locales LocalizePad.Locales.Baked.locales()
 
   # Localize keeps its locale data behind a loader process, so its application
   # has to be running before any of it can be read, and at compile time
