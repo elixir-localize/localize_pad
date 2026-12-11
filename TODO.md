@@ -22,7 +22,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Deferred
 
-* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, an expression engine over it, and `localize_pad` as the web app. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md).
+* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md).
 
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 

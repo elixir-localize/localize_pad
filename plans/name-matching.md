@@ -2,6 +2,8 @@
 
 **Status:** draft, 2026-12-11
 
+The matcher described here is the core of the `almanac` package proposed in [three-layers.md](three-layers.md); this document is the survey and the folding rules, that one is the packaging.
+
 Every app that takes a name from a person has to turn it into an identifier — a unit, a currency, a country, a time zone, a city, a calendar, a month, a weekday. LocalizePad has now built that matching nine times over, and the ninth was the same twenty lines as the first. The matching is not specific to this app, CLDR supplies the data for most of what people name, and nothing in the Elixir ecosystem offers the reverse direction. This is a proposal to build it once and contribute it.
 
 ## Whether it has been built already

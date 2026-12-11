@@ -1,0 +1,204 @@
+# Splitting LocalizePad into data, engine and app
+
+**Status:** draft, 2026-12-11
+
+LocalizePad is one Phoenix application that does three separable things: it holds matchable CLDR data, it evaluates a localized expression language over that data, and it presents the result as a LiveView notepad. This plan proposes making that structure explicit as three packages — `almanac` for the data, an expression engine over it, and `localize_pad` as the web app over both. Nothing about what the app does changes; only where the code lives and who else can use it.
+
+## The shape
+
+| Layer | Package | What it is | Depends on |
+|---|---|---|---|
+| Data | `almanac` | CLDR and IANA names, coordinates and the matcher that turns typed text into one of them. Loads at run time under its own supervisor. | `localize`, `astro`, `unicode_transform` |
+| Engine | `reckon` | Tokenizer, parser, evaluator, and the matchers that read a line as a question. | `almanac`, `calendrical`, `ex_tempo`, `ex_money`, `unity` |
+| App | `localize_pad` | The LiveView notepad: sheets, sharing, examples, highlighting in the browser. | `reckon`, `phoenix` |
+
+The dependencies run one way only. The engine never reaches back into the app, and the data layer knows nothing about expressions.
+
+## Why this is the right cut, with evidence
+
+The seam is not hypothetical — it already holds in the current tree, which is what makes this a restructure rather than a rewrite.
+
+* **The core has no web dependency.** Of the 50 modules under `lib/localize_pad/`, not one references `LocalizePadWeb`, `Phoenix` or `~H` in code. The five mentions that exist are sentences in `@moduledoc` and comments. The web layer is 10 modules.
+
+* **The core starts nothing.** There is no `GenServer`, `Agent`, `Supervisor`, ETS table, `:persistent_term` write or process-dictionary use anywhere in it. Everything in the supervision tree — `DNSCluster`, `Phoenix.PubSub`, the endpoint, the repo — is app infrastructure. A library that starts no process needs no `child_spec`, no host-ownership documentation and no start-order story, which is normally the hardest part of extracting one.
+
+* **The core already returns errors rather than raising.** Every line of a sheet evaluates to a value or a tagged refusal, and `LocalizePad.Text.scrub/1` establishes the UTF-8 invariant at each entry point, so the no-raising rule a library must meet is already satisfied.
+
+* **The tests are already divided.** 26 test files cover the core and 4 cover the web layer, so the suite splits along the same line as the code.
+
+* **`highlight.ex` emits no markup.** It returns token data rather than HTML, so the one module that looked like it straddled the boundary does not.
+
+## What goes where
+
+### `almanac` — the data and the matching
+
+This is the library described in [plans/name-matching.md](name-matching.md): the thing no ecosystem currently has, which is a CLDR-backed way to turn what somebody typed into the entity CLDR names.
+
+* **`Almanac.Name`** — `normalize/1`, `fold/1` and `folded_index/1`, from the present `LocalizePad.Name`. Case folding, format-character removal, and CLDR's `Latin-ASCII` transform as a second-chance pass. This is the core of the library, and every table below is keyed and looked up through it.
+
+* **Currencies** — codes, and their names in every locale. 306 currencies, 596 English names, because a currency is named differently across its history.
+
+* **Time zones** — all 451 IANA identifiers, the 447 with a CLDR exemplar city, their countries, and the coordinates each one is anchored at.
+
+* **Countries, and subdivisions where they exist** — 295 territories with localized names. Subdivisions are available too, through `Localize.Territory.Subdivision.subdivision_names_for/1`, so states and provinces are a "can" rather than a "cannot" — but coverage varies by country in CLDR, which is what makes it the ragged edge of this dataset.
+
+* **Cities** — every city IANA names a zone for, in each locale, with coordinates. This is the dataset with the most obvious room to grow: CLDR has **no points of interest at all**, so anything beyond a zone's anchor city needs a source of its own.
+
+* **Astronomical data** — the coordinates a sunrise or moon phase is computed *from*. The computation itself stays in `astro`; `almanac` holds the places, not the mathematics.
+
+* **Units of measure** — 568 English unit names and their equivalents per locale, so `kilometre`, `Kilometer` and `キロメートル` all reach the same unit.
+
+* **Calendars, weekdays and months** — 17 calendar types and the day and month names each locale writes, which is what a date scanner matches against.
+
+* **Languages** — 666 localized language names, already used to read a locale a reader names in their own words.
+
+Two modules serve all of them rather than belonging to any one:
+
+* **`Almanac.Name`** — `normalize/1`, `fold/1` and `folded_index/1`, from the present `LocalizePad.Name`. Case folding, format-character removal, and CLDR's `Latin-ASCII` transform as a second-chance pass. Every table above is keyed and looked up through it, which is the whole point of putting them in one package: the almanac and the zone table had already drifted apart once, answering differently for `Reykjavík`, because each had its own normaliser.
+
+* **`Almanac.Locales`** — the locale set the tables are baked for, and the only place in the three packages that resolves a locale id.
+
+`Almanac.Text`'s `scrub/1` comes too, because the matcher depends on the UTF-8 invariant it establishes: a Unicode pattern raises on invalid input rather than failing, so the scrub is a precondition of folding rather than a presentation concern.
+
+## Where the data comes from
+
+`almanac` should not be a CLDR wrapper, because it already is not one. The present `LocalizePad.Almanac` reads `priv/almanac/zone.tab` — the IANA tzdb table — for the coordinates and country of each of 448 zones, and takes the *names* for those same zones from CLDR. So the package blends two sources today, and the design should admit that rather than hide it.
+
+The shape that follows: a dataset is defined by what it answers, not by where it came from, and each one names its source. A zone's identifier and coordinates come from IANA, its exemplar city name from CLDR, and its boundary polygon — if ever wanted — would come from `tz_world`. A consumer asking `Almanac.Zones.resolve("Reykjavík", :de)` should not have to know which of those answered.
+
+* **CLDR, through `localize`** — names, in every locale, for everything above. The strength of the set and the reason the matching works at all.
+
+* **IANA tzdb** — zone identifiers, coordinates and country codes, already vendored as `priv/almanac/zone.tab` with an `@external_resource` on it.
+
+* **Room for more, added by releasing `almanac`** — populated places and their coordinates (GeoNames, OpenStreetMap), zone boundary polygons (`tz_world`), airport codes (a hand-written table here that wants a real source), ISO subdivision codes where CLDR's coverage is thin. A new dataset or a new source for an existing one is a new version of `almanac`, not something a consumer plugs in (Kip, 2026-12-11). That is the right trade for now: a provider behaviour would have to let a stranger's data through the folded index and the locale fallback, and nobody has asked for it yet.
+
+The practical requirement this puts on the design is that **a dataset is addressable and independent**. A consumer who wants currency names should never cause a city table to be built. One module per dataset, each with the same lookup shape — exact match in the reader's locale, then the other locales, then the folded second pass — and each building only itself, on demand, for the locale asked for.
+
+That independence is internal rather than a public extension point: it is what lets a dataset be added in a later `almanac` without disturbing the others, and what keeps the run-time loading below cheap. The unit of work is one dataset for one locale, not everything for everyone.
+
+That independence is what makes the run-time loading below affordable: the unit of work is one dataset for one locale, not everything for everyone.
+
+### `reckon` — the expression engine
+
+* **The language** — `Lexicon` and `Lexicon.Tables`, the per-locale operator words.
+
+* **Reading a line** — `Tokenizer`, `Token`, `Parser`, `Evaluator`, `Value`, `Line`, `Sheet`, `Refusal`, `Highlight`.
+
+* **The matchers** — `Temporal` and its eight modules (`Calendars`, `Recurrence`, `Relative`, `Scanner`, `Uncertain`, `Window`, `Workdays`, `Zones`), plus `Almanac` (the sky), `Currency`, `Units`, `Trip`, `Timeline`, `Inversion`, `SalesTax`, `Finance`, `Percentage`, `Rate`.
+
+### `localize_pad` — the app
+
+* Everything under `lib/localize_pad_web/`, plus `Application`, `Repo`, `Mailer`, `Release`, `Telemetry` and `Gettext`.
+
+* **`Examples`** and the `priv/examples/*.md` and `priv/samples/*.md` sheets, because demonstration content belongs to the thing doing the demonstrating.
+
+* **`Share`** and **`JSON`**, because encoding a sheet into a URL is a property of this app's links rather than of the language.
+
+## The decision this plan actually turns on
+
+**Does the operator lexicon go in `almanac` or in the engine?** It is data, hand-authored per locale, and it looks at first like it belongs with the other tables. It should go in the engine.
+
+The reason is what each package is for. `almanac` answers "what does CLDR call this, and what did the reader mean by what they typed" — a question any application can ask, whether it parses expressions or not. The lexicon answers "what does `per` mean in a LocalizePad line", which is a fact about *this* language. Putting it in `almanac` would couple the data library to its only consumer and remove the reason to publish it separately.
+
+The test to apply to any module in doubt: could an app that never evaluates an expression use it? Cities, zones, currency names and the folder pass. The lexicon does not.
+
+## Locale data is loaded at run time, not baked at compile time
+
+[locales/baked.ex:21](../lib/localize_pad/locales/baked.ex:21) reads `Application.compile_env(:localize, :supported_locales, [:en])`, and nine compile-time tables are built from the result. That is right for an application, which owns its own configuration. It is wrong for a library, and the usual escape — a backend module the consumer defines with `use` — is **rejected**: it moves the compile-time work into the consumer's build, and it is a decade-proven maintenance burden rather than a theory (Kip, 2026-12-11, from maintaining exactly that pattern in `ex_cldr`).
+
+So `almanac` has no `use`, no backend module and no `compile_env`. Its API is plain functions, and the locale is an argument:
+
+```elixir
+iex> Almanac.Zones.resolve("Reykjavík", :de)
+{:ok, "Atlantic/Reykjavik"}
+```
+
+The data behind those functions is built at run time and owned by a supervised process, which is the same shape `localize` itself uses — its locale data sits behind `Localize.Locale.Loader` and cannot be read until its application has started, which is why every compile-time table here currently calls `Application.ensure_all_started(:localize)` first.
+
+* **A supervised process owns an ETS table.** `almanac`'s own application starts it, so a consumer who adds the dependency and does nothing has it running and supervised. It exports a `child_spec/1` for a host that would rather own it, with the dependency set to `runtime: false`, and the documentation shows both forms.
+
+* **A dataset and locale are built on first use, through that process.** Requests serialise through it, so two processes asking for German zones at once build the table once, and a locale nobody asks for is never built.
+
+* **The locale set becomes run-time configuration.** It can live in `runtime.exs`, change in a release without recompiling anything, and come from a request rather than a config file. `compile_env` can do none of that, and that is the real win, not just the avoidance of a pattern.
+
+### This is not the lazy cache that was just removed
+
+LocalizePad had nine lazy `:persistent_term` caches and they were removed this week, so the distinction matters. The defect was never laziness — it was the store. Every `:persistent_term.put/2` is a system-wide garbage collection that scans each process possibly holding the old term, so a write per locale stalls the whole node while it serves requests, which is why rule 14 forbids it outright. ETS has no such cost, and rule 14 names "an ETS table owned by a supervised process" as the alternative to reach for.
+
+### The one thing that must not be got wrong
+
+**One ETS row per name, never one row per table.** A read copies the term out, so storing a locale's table as a single map under one key would copy the whole map on every lookup — far slower than the compile-time version it replaces. The engine's tokenizer offers *every word of every line* to the zone table, so the lookup has to be:
+
+```elixir
+:ets.lookup(:almanac, {:zones, :de, "reykjavik"})
+```
+
+one row per entry, with `read_concurrency: true` on the table. Measured against what exists: the nine baked tables cost about 1 MiB of module constants for eight locales, and a zone miss on the current compile-time path is 3.8 µs. An ETS lookup should be comparable; it needs measuring before the extraction rather than after, because the tokenizer's per-word rate is what makes it visible.
+
+## What is messy
+
+* **`Temporal.Zones` mixes data and resolution.** It carries `@aliases`, `@countries` and `@airports` as hand-written module attributes alongside `resolve/2` and the folded-lookup chain. The tables move to `Almanac.Zones` and the resolution stays in the engine, so this is the one module that is genuinely cut in half.
+
+* **`Almanac` the matcher and `Almanac` the package.** The present `LocalizePad.Almanac` reads a line as a sunrise or moon-phase question. Under this split it becomes `Reckon.Almanac` while depending on `Almanac.Cities`, which reads oddly. Renaming the matcher to something like `Reckon.Sky` removes the collision, and the data package keeps the better claim on the name.
+
+* **`Gettext`** exists in both the core and the web layer today. The core's copy is a placeholder with a moduledoc explaining that the web one is the real backend; it should not be carried into either library.
+
+## The AST stays private
+
+The AST is good, and that is exactly why it should not be published yet. `{:binary, :add, left, right}` and `{:temporal, {:deictic, :today}}` become a compatibility surface the moment they are documented, and every improvement to the parser then breaks consumers. Make `Sheet`, `Line` and `Value` the engine's public API, group the node modules under an ExDoc `Internals` heading, and promote the AST only once a second consumer has said what it needs from it.
+
+## Prior art
+
+Soulver — the app LocalizePad credits — made the same split: [SoulverCore](https://github.com/soulverteam/SoulverCore) is the engine as a Swift package, [SoulverTextKit](https://github.com/soulverteam/SoulverTextKit) adds line-by-line calculation to a text view, and the app sits on top. That the shape was arrived at independently is reassurance that the seam is in the right place.
+
+What does not exist is an open one. SoulverCore ships as a closed-source binary framework, runs on Apple platforms only, and needs a commercial licence to use in commercial software. There is no CLDR-localized expression engine on any runtime, and no name matcher of the kind `almanac` would be, so the novelty is not the split but what is being split.
+
+## Naming
+
+Settled (Kip, 2026-12-11): **`almanac`** for the data, **`reckon`** for the engine, **`localize_pad`** for the app. Both new names were unclaimed on hex when checked.
+
+They earn their keep. An almanac *is* tables of data, so the name describes the package rather than fighting it — which also dissolves the collision the two-package version had, where the data library and the sunrise matcher both wanted to be called `Almanac`. And *to reckon* is to calculate, putting the engine in the same plain-English register as `tempo`, `unity` and `astro`. `gazetteer` was free as well but names places rather than arithmetic, so it would suit a subset of `almanac` rather than the engine; `abacus`, `soroban`, `tally` and `ephemeris` are all taken.
+
+## Migration order
+
+Each step leaves a working application and a green suite, so none of them is a point of no return.
+
+1. Rename `LocalizePad.Almanac` — the sunrise and moon matcher — to `LocalizePad.Sky` in place, so the name is free for the data package before either exists.
+
+2. Move the data modules and their tests into `LocalizePad.Almanac.*` namespaces inside this repository, with the engine calling them through their new names. No new package yet; this proves the boundary holds under the compiler.
+
+3. Convert the baking to the backend-module pattern, still inside this repository, with `LocalizePad.Almanac` as the generated backend. This is where the real work is, and doing it before extraction means the suite covers it.
+
+4. Extract `almanac` to its own repository, publish `0.1.0`, and depend on it here with `{:almanac, "~> 0.1"}`.
+
+5. Extract the engine the same way, with the app depending on it.
+
+6. Give each package the full standard treatment: CI with the matrix and OTP-scoped cache keys, `.githooks/pre-commit`, `STATUS.md`, `TODO.md`, `LICENSE.md`, `formatters: ["html", "markdown"]`, and a `dependencies` job.
+
+## What it costs
+
+Three packages mean three release cycles, three changelogs and a version requirement between each pair, so a change that spans layers becomes two releases and a bump. The engine will also need its own `Tempo.Clock`-style seam for "now", since the app currently supplies the reference date implicitly through options.
+
+Against that: the data layer is independently useful to anybody matching user input to a place, a zone, a currency or a unit, which is the finding in [plans/name-matching.md](name-matching.md); the engine becomes embeddable in a CLI, a bot, a Nerves device or an LSP; and the app shrinks to the thing it should be.
+
+## Open questions
+
+* Does a dataset carry one source or several? A zone's name is CLDR's and its coordinates are IANA's, so at least one is already a join of two sources rather than a choice between them, and the moduledoc has to say which answered what.
+
+* What does `reckon` give a consumer who wants one line evaluated rather than a sheet? `Sheet.new/2` is the app's shape; a `Reckon.calculate/2` over a single string may be the more useful front door, as it is the one SoulverCore leads with.
+
+* Does the engine need any state of its own, or does it stay pure with `almanac` owning the only process? Pure is the answer unless a measurement says otherwise, since it keeps the engine testable without a supervision tree.
+
+## Tasks
+
+* [ ] Confirm the lexicon belongs in `reckon` rather than `almanac`, by the test above.
+
+* [ ] Rename `LocalizePad.Almanac` to `LocalizePad.Sky`.
+
+* [ ] Move the data modules to `LocalizePad.Almanac.*` in place, keeping the suite green.
+
+* [ ] Replace the nine compile-time tables with one ETS table owned by a supervised process, built per dataset and locale on first use, and measure a zone lookup against the present 3.8 µs before extracting anything.
+
+* [ ] Give each dataset one module and a uniform lookup, and name its source in the moduledoc.
+
+* [ ] Extract `almanac`, then the engine.
