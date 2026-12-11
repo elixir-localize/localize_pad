@@ -37,6 +37,28 @@ defmodule LocalizePad.NameTest do
       assert Name.fold("port moresby") == "port moresby"
     end
 
+    test "folds the letters a decomposition cannot reach" do
+      # These have no canonical decomposition, so the `NFD; strip marks; NFC`
+      # recipe leaves every one of them. CLDR's `Latin-ASCII` transform carries
+      # explicit mappings instead.
+      assert Name.fold("Łódź") == "lodz"
+      assert Name.fold("Tromsø") == "tromso"
+      assert Name.fold("Ærøskøbing") == "aeroskobing"
+      assert Name.fold("gleichermaßen") == "gleichermassen"
+    end
+
+    test "folds the punctuation CLDR writes but nobody types" do
+      # 26 of the app's city keys carry a curly apostrophe.
+      assert Name.fold("Coeur d’Alene") == "coeur d'alene"
+      assert Name.fold("There\u00A0and Back") == "there and back"
+    end
+
+    test "reads a Latin script whose marks are phonemic the way people type it" do
+      assert Name.fold("Đà Nẵng") == "da nang"
+      assert Name.fold("İstanbul") == "istanbul"
+      assert Name.fold("Diyarbakır") == "diyarbakir"
+    end
+
     test "does not touch a Japanese voiced consonant" do
       # Kana writes a voiced consonant as a base and a combining mark — `ダ` is
       # `タ` followed by U+3099 — so folding marks everywhere would turn
@@ -59,6 +81,8 @@ defmodule LocalizePad.NameTest do
     end
 
     test "fold/1 does not raise" do
+      # The transform itself raises a FunctionClauseError on bytes that are not
+      # text, so `fold/1` has to keep them away from it.
       assert Name.fold(@invalid) == <<"z", 0xC3, 0xBC, 0xFF, "rich">>
     end
 

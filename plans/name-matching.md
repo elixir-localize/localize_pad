@@ -97,7 +97,7 @@ This is the part a consumer cannot derive and the strongest reason to use a libr
 ::NFD; [:Latin:] { [:Mn:] > ; ::NFC;
 ```
 
-**But CLDR already ships a better ruleset, and we should use it instead.** The `Latin-ASCII` transform is script-restricted by construction — non-Latin text passes through untouched — and it handles everything the rule above misses, because it carries explicit mappings for letters that have no canonical decomposition.
+**But CLDR already ships a better ruleset, which is what this app now uses.** The `Latin-ASCII` transform is script-restricted by construction — non-Latin text passes through untouched — and it handles everything the rule above misses, because it carries explicit mappings for letters that have no canonical decomposition.
 
 | Input | `[:Latin:] { [:Mn:]` | CLDR `Latin-ASCII` |
 |---|---|---|
@@ -116,9 +116,11 @@ The apostrophe and no-break-space rows matter here in particular: 26 of the app'
 
 The one risk of a more aggressive fold is collision, so it was measured rather than assumed: `Latin-ASCII; Lower` over **all 7,820 keys** in the app's four name-keyed tables across all eight locales yields **7,818 distinct folded keys and zero collisions** — no folded key maps to two identifiers.
 
-And we already implement it. [`unicode_transform`](https://hex.pm/packages/unicode_transform) 1.2.0 exposes it as `Unicode.Transform.transform(text, from: :latin, to: :ascii)`; its only runtime dependency is `unicode_set`, which this project already has. Its own test asserts that non-Latin text passes through unchanged, and its German expectations (`muß` to `muss`, `gleichermaßen` to `gleichermassen`) match ICU exactly.
+And we already implement it. [`unicode_transform`](https://hex.pm/packages/unicode_transform) 1.2.0 exposes it as `Unicode.Transform.transform(text, from: :latin, to: :ascii)`; its only runtime dependency is `unicode_set`, which this project already had. Its own test asserts that non-Latin text passes through unchanged, and its German expectations (`muß` to `muss`, `gleichermaßen` to `gleichermassen`) match ICU exactly.
 
-Three consequences for the facility. The fold should be CLDR's `Latin-ASCII` rather than anything hand-rolled, so `LocalizePad.Name.fold/1` is a step on the way and not the thing to lift. The `fold:` option stays per name space, and its default must be no folding rather than folding — a consumer who does not think about it should get exact matching, not silent corruption. And collation stays the right tool for *sorting* a name list, which is what it is for; it is simply not a matching key.
+Adopted here on 2026-12-11, which reached 635 table keys the hand-rolled fold could not: `st. john’s`, `n’djamena` and `lower prince’s quarter` among the cities, and 106 currency names per locale whose date ranges carry an en dash. Two notes for anyone lifting this. `Latin-ASCII` is the identity on every printable ASCII character, so an ASCII fast path in front of it is both correct and worth keeping — it holds the common case at 0.5 µs against 6 µs through the transform. And the transform raises a `FunctionClauseError` rather than failing on bytes that are not valid UTF-8, so the scrub and a `String.valid?/1` guard are prerequisites, not refinements.
+
+Three consequences for the facility. The fold is CLDR's `Latin-ASCII` rather than anything hand-rolled, so what `LocalizePad.Name.fold/1` contributes is the guards around it — the ASCII fast path, the validity check and the normalization — and not a folding algorithm of its own. The `fold:` option stays per name space, and its default must be no folding rather than folding — a consumer who does not think about it should get exact matching, not silent corruption. And collation stays the right tool for *sorting* a name list, which is what it is for; it is simply not a matching key.
 
 ## The other traps
 
@@ -175,9 +177,9 @@ iex> MyApp.Places.maximum_length()
 
 * [ ] Decide where it lives and what it is called, and settle the declaration shape.
 
-* [ ] Swap `LocalizePad.Name.fold/1` for CLDR `Latin-ASCII` via `unicode_transform`, which also fixes `ł`, `ø`, `ß`, `æ` and the curly apostrophe in 26 city keys.
+* [x] Fold with CLDR `Latin-ASCII` via `unicode_transform` rather than a hand-rolled rule. 2026-12-11.
 
-* [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 and script-restriction traps covered by tests. `LocalizePad.Text` is the working version to lift; the fold comes from `unicode_transform`.
+* [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 trap covered by tests. `LocalizePad.Name` and `LocalizePad.Text` are the working versions to lift; the fold itself comes from `unicode_transform`.
 
 * [ ] Build the index builder, keyed by the matched locale, with a compile-time collision report.
 

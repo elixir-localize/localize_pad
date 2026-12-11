@@ -42,35 +42,34 @@ defmodule LocalizePad.Name do
   def fold(name) do
     normalized = normalize(name)
 
-    # Most names reaching here are ASCII — every word of an English line is
-    # offered to the zone table — and an ASCII name folds to itself, so the
-    # work below is skipped rather than done and thrown away.
-    if ascii?(normalized) do
+    # CLDR's `Latin-ASCII` is the identity on every printable ASCII character,
+    # so a name that is already ASCII — nearly every word of an English line,
+    # and this runs on each of them — skips the transform rather than paying
+    # for a result equal to its input. The transform also raises rather than
+    # failing on bytes that are not text, which `normalize/1` passes through.
+    if ascii?(normalized) or not String.valid?(normalized) do
       normalized
     else
-      unaccented(normalized)
+      transformed(normalized)
     end
   end
 
-  # `characters_to_nfd_binary/1` answers an error tuple rather than a binary
-  # when the name is not valid UTF-8, and a tuple handed to `String.graphemes/1`
-  # raises. Every word of every line reaches here, and some of them are pasted
-  # from somewhere with a different encoding, so a name that is not text is
-  # returned as it came: there are no accents to fold off it, and the exact
-  # lookup remains the only one that can match it.
-  defp unaccented(normalized) do
-    case :unicode.characters_to_nfd_binary(normalized) do
-      decomposed when is_binary(decomposed) -> recomposed(decomposed)
-      _not_text -> normalized
-    end
-  end
-
-  defp recomposed(decomposed) do
-    folded = decomposed |> String.graphemes() |> Enum.map_join(&unaccent/1)
-
-    case :unicode.characters_to_nfc_binary(folded) do
-      composed when is_binary(composed) -> composed
-      _not_text -> folded
+  # CLDR's own rule for writing a Latin name in ASCII, rather than the recipe
+  # everybody reaches for. `NFD; [:Nonspacing Mark:] Remove; NFC` removes a
+  # mark wherever it sits, and dakuten, handakuten, Devanagari nukta, Arabic
+  # shadda and Hebrew dagesh are all nonspacing marks — so `アムステルダム`
+  # becomes a word that is not Amsterdam. `Latin-ASCII` touches Latin alone,
+  # and it also folds the letters a decomposition cannot reach: `ł`, `ø`, `ß`,
+  # `æ`, and the curly apostrophe CLDR writes in 26 of our city names.
+  #
+  # `Unicode.Transform.transform/2` resolves the transform by name on each
+  # call, which costs about 6 µs against 1 µs for the generated module behind
+  # it. The ASCII test above keeps it off the hot path, so the supported API is
+  # worth the difference.
+  defp transformed(normalized) do
+    case Unicode.Transform.transform(normalized, from: :latin, to: :ascii) do
+      {:ok, folded} -> folded
+      {:error, _reason} -> normalized
     end
   end
 
@@ -90,19 +89,5 @@ defmodule LocalizePad.Name do
 
   defp ascii?(name) do
     byte_size(name) == String.length(name)
-  end
-
-  # A mark is dropped only where it sits on a Latin letter. Japanese writes a
-  # voiced consonant as a kana and a combining mark — `ダ` is `タ` and U+3099 —
-  # so dropping marks everywhere turns `アムステルダム` into `アムステルタム`,
-  # which is a different word, and `ジャカルタ` into `シャカルタ`. In NFD a
-  # grapheme is a base and the marks belonging to it, so the grapheme's first
-  # character is the base to test.
-  defp unaccent(grapheme) do
-    if Regex.match?(~r/^\p{Latin}/u, grapheme) do
-      String.replace(grapheme, ~r/\p{Mn}/u, "")
-    else
-      grapheme
-    end
   end
 end
