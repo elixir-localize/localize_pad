@@ -24,7 +24,7 @@ Two lessons carry over. The mechanism is what is missing, so the contribution is
 
 * **So every consumer builds the reverse index itself**, and gets a different subset of it right. LocalizePad's nine tables are locale-aware, strip CLDR's format characters, fold accents as a second pass and match names that span several words. An app that writes its own will get some of that and not the rest, and will not know which.
 
-* **The hard parts are not obvious, and the standard answers are wrong.** See the folding section below: both the canonical ICU recipe and collation at primary strength silently destroy meaning in five scripts.
+* **The hard parts are not obvious, and two of the three standard answers are wrong.** See the folding section below: the canonical ICU recipe and collation at primary strength both silently destroy meaning in five scripts, while CLDR's `Latin-ASCII` transform is correct and almost nobody reaches for it.
 
 * **Unity stays as it is.** Decided 2026-12-11: Unity is an English utility and a proof of concept, so its hand-written abbreviation table and its English morphology are the right shape for it and do not want localizing. It is evidence that the matching gets rebuilt, not a consumer to convert.
 
@@ -65,9 +65,9 @@ The same seven things every time, pulled out of what LocalizePad now does.
 
 * **A closed rule** — a candidate spelling is accepted only if it is itself a known name, so an ordinary word is never promoted to an identifier. No trailing-s stripping, no prefix matching, no fuzzy.
 
-## Folding: both standard answers are wrong
+## Folding: the recipe everybody writes is wrong, and CLDR already ships the right one
 
-This is the part a consumer cannot derive and the strongest reason to use a library rather than write three lines of Unicode. Measured 2026-12-11.
+This is the part a consumer cannot derive and the strongest reason to use a library rather than write three lines of Unicode. Measured 2026-12-11, with every transform result verified against ICU 79 through `uconv`.
 
 **The canonical ICU recipe destroys meaning in five scripts.** `NFD; [:Nonspacing Mark:] Remove; NFC` is the recipe everybody reaches for, and every one of these phonemic marks is category `Mn`, so it removes them all.
 
@@ -91,9 +91,34 @@ This is the part a consumer cannot derive and the strongest reason to use a libr
 | `ジャカルタ` / `シャカルタ` | **equal** | differ |
 | `Reikiavik` / `Reykjavik` | differ | differ |
 
-**So the fold is restricted by script**: a combining mark is dropped only where it sits on a Latin letter, and every other script keeps its marks and is matched by the exact pass alone. `LocalizePad.Name.fold/1` is right on all seven marks and all ten pairs above, and that is what should be lifted.
+**So the fold has to be restricted by script**: a combining mark is dropped only where it sits on a Latin letter, and every other script keeps its marks and is matched by the exact pass alone. As a Unicode transform ruleset that is one line, and it does the right thing — verified against ICU 79 through `uconv`.
 
-Two consequences for the facility. The `fold:` option is per name space and per script rather than a global setting, and its default must be no folding rather than folding — a consumer who does not think about it should get exact matching, not silent corruption. And collation stays the right tool for *sorting* a name list, which is what it is for; it is simply not a matching key.
+```text
+::NFD; [:Latin:] { [:Mn:] > ; ::NFC;
+```
+
+**But CLDR already ships a better ruleset, and we should use it instead.** The `Latin-ASCII` transform is script-restricted by construction — non-Latin text passes through untouched — and it handles everything the rule above misses, because it carries explicit mappings for letters that have no canonical decomposition.
+
+| Input | `[:Latin:] { [:Mn:]` | CLDR `Latin-ASCII` |
+|---|---|---|
+| `Zürich` | `Zurich` | `Zurich` |
+| `Łódź` | `Łodz` | `Lodz` |
+| `ß` | `ß` | `ss` |
+| `Ø` | `Ø` | `O` |
+| `æ` | `æ` | `ae` |
+| `İstanbul` | `Istanbul` | `Istanbul` |
+| `Coeur d’Alene` | `Coeur d’Alene` | `Coeur d'Alene` |
+| `There<NBSP>and` | `There<NBSP>and` | `There and` |
+| `アムステルダム` | unchanged | unchanged |
+| `ज़` | unchanged | unchanged |
+
+The apostrophe and no-break-space rows matter here in particular: 26 of the app's city keys carry `’`, which nobody types. `Latin-ASCII` also reads Vietnamese and Turkish the way a person would write them in ASCII — `Đà Nẵng` to `Da Nang`, `Diyarbakır` to `Diyarbakir`.
+
+The one risk of a more aggressive fold is collision, so it was measured rather than assumed: `Latin-ASCII; Lower` over **all 7,820 keys** in the app's four name-keyed tables across all eight locales yields **7,818 distinct folded keys and zero collisions** — no folded key maps to two identifiers.
+
+And we already implement it. [`unicode_transform`](https://hex.pm/packages/unicode_transform) 1.2.0 exposes it as `Unicode.Transform.transform(text, from: :latin, to: :ascii)`; its only runtime dependency is `unicode_set`, which this project already has. Its own test asserts that non-Latin text passes through unchanged, and its German expectations (`muß` to `muss`, `gleichermaßen` to `gleichermassen`) match ICU exactly.
+
+Three consequences for the facility. The fold should be CLDR's `Latin-ASCII` rather than anything hand-rolled, so `LocalizePad.Name.fold/1` is a step on the way and not the thing to lift. The `fold:` option stays per name space, and its default must be no folding rather than folding — a consumer who does not think about it should get exact matching, not silent corruption. And collation stays the right tool for *sorting* a name list, which is what it is for; it is simply not a matching key.
 
 ## The other traps
 
@@ -150,7 +175,9 @@ iex> MyApp.Places.maximum_length()
 
 * [ ] Decide where it lives and what it is called, and settle the declaration shape.
 
-* [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 and script-restriction traps covered by tests. `LocalizePad.Name` and `LocalizePad.Text` are the working versions to lift.
+* [ ] Swap `LocalizePad.Name.fold/1` for CLDR `Latin-ASCII` via `unicode_transform`, which also fixes `ł`, `ø`, `ß`, `æ` and the curly apostrophe in 26 city keys.
+
+* [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 and script-restriction traps covered by tests. `LocalizePad.Text` is the working version to lift; the fold comes from `unicode_transform`.
 
 * [ ] Build the index builder, keyed by the matched locale, with a compile-time collision report.
 
