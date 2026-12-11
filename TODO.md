@@ -10,6 +10,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **Japanese relative dates** — `3日前` answers `3` and `2ヶ月前` refuses. Not a parser gap: `3日` alone tokenises to a *date* (the 3rd of the month), `日` and `ヶ月` are not units, and `日前` arrives as one glued `:word` token, so the deictic has to switch `N日` from a date to a duration in the tokenizer.
 
+* [ ] **A bare date in an interval picks its year independently of the other end** — `workdays from April 12 to June 15` is the moduledoc's own example and it fails once today is past April 12: the first endpoint resolves to next April (2027) and the second to this June (2026), so Tempo refuses an inverted interval. Both endpoints should resolve against one another, not each against today. Found 2026-12-11; the test and the example sheet both pass because they write the years out.
+
+* [ ] **An interval error renders as a blank answer** — the `Tempo.IntervalEndpointsError` from the item above reaches the line with no formatted value and nothing is shown, so the reader gets neither an answer nor a reason. Every other refusal shows something.
+
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
 * [ ] **The unknown-place message leaks a particle** — French answers `{:unknown_place, "Reykjavík le"}` and German `"Reykjavík am"`, because the message is built from the word run. Cosmetic, and only for a place that genuinely is not found.
