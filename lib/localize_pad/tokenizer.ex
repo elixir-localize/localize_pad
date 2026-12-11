@@ -46,7 +46,7 @@ defmodule LocalizePad.Tokenizer do
 
   """
 
-  alias LocalizePad.{Currency, Lexicon, SalesTax, Token, Units}
+  alias LocalizePad.{Currency, Lexicon, SalesTax, Text, Token, Units}
   alias LocalizePad.Temporal.{Calendars, Scanner, Zones}
 
   # Multi-character operators must be tried before their single-character
@@ -114,6 +114,7 @@ defmodule LocalizePad.Tokenizer do
   """
   @spec tokenize(String.t(), keyword()) :: {:ok, [Token.t()]}
   def tokenize(input, options \\ []) when is_binary(input) do
+    input = Text.scrub(input)
     locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
 
     # Dates and times are claimed from the raw text before the number scanner

@@ -50,6 +50,7 @@ defmodule LocalizePad.Line do
     Locales,
     Parser,
     Telemetry,
+    Text,
     Token,
     Tokenizer,
     Trip,
@@ -160,6 +161,7 @@ defmodule LocalizePad.Line do
   """
   @spec classify(non_neg_integer(), String.t(), Locales.locale()) :: t()
   def classify(index, source, locale \\ :en) when is_integer(index) and is_binary(source) do
+    source = Text.scrub(source)
     line = %__MODULE__{index: index, source: source}
     stripped = source |> String.replace(@trailing_comment, "") |> String.trim()
     {tags, body} = extract_tags(stripped)

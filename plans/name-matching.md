@@ -1,119 +1,117 @@
-# Matching a name somebody typed to the thing CLDR names
+# Matching what somebody typed to the thing CLDR names
 
 **Status:** draft, 2026-12-11
 
-Every one of these libraries has to turn a name a person wrote into an identifier: a unit, a currency, a time zone, a city, a territory, a calendar, a month, a weekday. Each has built its own matcher, each matcher is good at something the others are not, and none of them is shared. This is a proposal to build the matching once, in Localize, and a measurement of what that would remove from Unity and from LocalizePad.
+Every app that takes a name from a person has to turn it into an identifier — a unit, a currency, a country, a time zone, a city, a calendar, a month, a weekday. LocalizePad has now built that matching nine times over, and the ninth was the same twenty lines as the first. The matching is not specific to this app, CLDR supplies the data for most of what people name, and nothing in the Elixir ecosystem offers the reverse direction. This is a proposal to build it once and contribute it.
 
-## What exists today
+## Why it is worth contributing rather than keeping
 
-Three implementations, with evidence rather than impressions.
+* **Localize holds the data and exposes only the forward direction.** `Localize.Unit.display_name/2` gives the name for an identifier, per locale and per style. `Localize.Unit` offers `known_categories/0`, `known_units_by_category/0` and `known_usages/0`; nothing maps a name back to a unit. The same is true of territories, currencies and zones.
 
-* **Unity** — `Unity.Aliases` (424 lines) holds 144 hand-written abbreviations, plus an English plural derived at compile time for every CLDR unit, plus `Unity.Aliases.Plural` (262 lines) of run-time respelling candidates for SI prefixes and British spellings. There is no `locale` parameter anywhere in either module, so a German or Japanese unit name cannot resolve at all. **89 of the 144 hand-written abbreviations are character-for-character CLDR's own English short or narrow display name** for the unit they map to, which means CLDR already knows them and Unity is maintaining a copy.
+* **So every consumer builds the reverse index itself**, and gets a different subset of it right. LocalizePad's nine tables are locale-aware, strip CLDR's format characters, fold accents as a second pass and match names that span several words. An app that writes its own will get some of that and not the rest, and will not know which.
 
-* **LocalizePad** — nine compile-time tables, each a reverse index from a CLDR name to an identifier, in every locale the app supports. `LocalizePad.Name` normalizes and folds, `LocalizePad.Almanac` matches a name that spans several tokens, and the whole thing was built over the last three commits. It is locale-aware, which Unity is not; it has no morphology at all, which Unity does.
+* **The hard parts are not obvious until they bite.** The traps below cost this session several hours each, and none of them is discoverable from the API docs.
 
-* **Localize** — holds the data both of the others reverse-index, and exposes no reverse direction. `Localize.Unit` offers `known_categories/0`, `known_units_by_category/0` and `known_usages/0`; nothing maps a name back to a unit. `Localize.Unit.display_name/2` gives the name for an identifier, per locale and per style, and is what both reverse indexes are built from.
+* **Unity stays as it is.** Decided 2026-12-11: Unity is an English utility and a proof of concept, so its hand-written abbreviation table and its English morphology are the right shape for it and do not want localizing. It is evidence that the matching gets rebuilt, not a consumer to convert.
 
-So the data is in one place, the forward direction is in one place, and the reverse direction has been written twice with disjoint capabilities.
+## What CLDR actually gives you to match against
 
-## What the matching actually consists of
+Measured on CLDR 49 through Localize 1.14, which is what decides whether a name space is worth offering.
 
-Pulled out of what LocalizePad now does and what Unity does, a matcher for a CLDR name space is the same seven things every time.
+| Name space | Identifiers | Names in `en` | Good enough? |
+|---|---|---|---|
+| Territories | 295 | 295 | Yes |
+| Time zones | 451 IANA | 447 exemplar cities | Yes |
+| Currencies | 306 codes | 596 incl. plural forms | Yes |
+| Units | — | 568 | Yes |
+| Languages and scripts | 666 | 666 | Yes |
+| Calendars | 19 | 19 | Yes |
+| Months and weekdays | per calendar | per calendar and width | Yes |
+| Points of interest | none | none | **No — CLDR has none** |
 
-* **A reverse index per locale**, built at compile time from the forward names, keyed by a normalized form. Not lazily at run time: a lazy cache keyed by the locale CLDR *matched* while holding a value built from the locale *given* poisons itself, which is the defect that started this work.
+Territory and zone coverage is the strong case: 295 countries and 447 of 451 zones carry a localized name in every locale CLDR ships, and the counts hold up in `de` and `ja` (295 territories, 304 currencies, 642 and 645 language names).
+
+Points of interest are the weak case and should be said out loud rather than discovered. CLDR's only places are time-zone exemplar cities — 447 of them worldwide, chosen to name a zone rather than to be a gazetteer. LocalizePad's almanac matches places against exactly those, which is why `sunrise in York` answers nothing while `sunrise in New York` works. A facility built on CLDR should offer places as *zone cities*, name that limit, and leave a real gazetteer to a consumer that brings its own data.
+
+## What the matching consists of
+
+The same seven things every time, pulled out of what LocalizePad now does.
+
+* **A reverse index per locale**, built at compile time from the forward names. Not lazily at run time: a lazy cache keyed by the locale CLDR *matched* while holding a value built from the locale *given* poisons itself, which is the defect that started this work.
 
 * **Normalization** — case folding, trimming, and dropping the format characters CLDR writes into names. The German exemplar city for `Atlantic/Reykjavik` is `Reykja<U+00AD>vík`, with a soft hyphen nobody types.
 
-* **Accent folding, as a second pass only** — tried after every exact spelling in every locale has missed, so a name that matches exactly is never answered by somebody else's near-miss. Folding has to be restricted by script: kana writes a voiced consonant as a base plus a combining mark, so `ダ` is `タ` followed by U+3099 and folding marks everywhere turns Amsterdam into a word that is not Amsterdam.
+* **Accent folding as a second pass only**, after every exact spelling in every locale has missed, so a name that matches exactly is never answered by somebody else's near-miss. Spanish has 87 accented city keys; the Spanish name for Reykjavik is `Reikiavik` and the French is `Reykjavik`.
 
-* **A locale fallback chain** — the reader's own names first, then English, because half the world's software prints the IANA zone name and the ISO currency code and a pasted booking confirmation does not switch locale first.
+* **A locale fallback chain** — the reader's own names first, then English, because half the world's software prints the IANA zone name and the ISO currency code, and a pasted booking confirmation does not switch locale first.
 
-* **Multi-word names** — `New Salem, Dakota del Norte` is one name. It cannot be bounded by a word count: the longest names run to five words and carry commas, parentheses, hyphens and apostrophes. LocalizePad bounds the run by the longest name in the table in characters.
+* **Multi-word names** — `New Salem, Dakota del Norte` is one name. It cannot be bounded by a word count: the longest names run to five words and carry commas, parentheses, hyphens and apostrophes. Bound the run by the longest name in the table, in characters.
 
-* **Morphology, per language** — Unity's English plurals and respellings. This is the part that must stay pluggable rather than shared, because it is language-specific and because the rules differ by name space: a unit pluralizes, a city does not.
+* **Morphology, per language and per name space** — a unit pluralizes, a city does not. This stays a hook the consumer supplies rather than something the facility knows.
 
-* **A closed rule** — a candidate spelling is accepted only if it is itself a known name, so an ordinary word is never promoted. Unity states this explicitly and it is the right rule for all of them.
+* **A closed rule** — a candidate spelling is accepted only if it is itself a known name, so an ordinary word is never promoted to an identifier. No trailing-s stripping, no prefix matching.
 
-## The shape of the shared facility
+## The shape of it
 
 A name space is declared once, and the index, the normalization, the folding and the fallback come with it.
 
 ```elixir
-defmodule MyApp.Units do
+defmodule MyApp.Places do
   use Localize.Name.Index,
     locales: Localize.supported_locales(),
-    names: {Localize.Unit, :display_name, styles: [:long, :short, :narrow]},
-    identifiers: {Localize.Unit, :known_units},
-    fold: :latin,
-    morphology: MyApp.Units.English
+    names: {Localize.DateTime.Timezone, :exemplar_city},
+    identifiers: {Localize.DateTime.Timezone, :known_timezones},
+    fold: :latin
 end
 
-iex> MyApp.Units.resolve("Fuß", :de)
-{:ok, "foot"}
-iex> MyApp.Units.resolve("millilitres", :en)
-{:ok, "milliliter"}
-iex> MyApp.Units.maximum_length()
+iex> MyApp.Places.resolve("Reikiavik", :es)
+{:ok, "Atlantic/Reykjavik"}
+iex> MyApp.Places.resolve("Reykjavík", :de)
+{:ok, "Atlantic/Reykjavik"}
+iex> MyApp.Places.maximum_length()
 27
 ```
 
-`use` builds the tables at compile time into module constants, so there is no process, no cache and no run-time write. The three pieces a caller supplies are the name source, the identifier list and the optional morphology; everything else is the same for units, currencies, zones, territories, calendars and month and weekday names.
+`use` builds the tables at compile time into module constants, so there is no process, no cache and no run-time write. The three things a consumer supplies are the name source, the identifier list and the optional morphology; everything else is the same for every name space in the table above.
 
-Two things the facility must get right that are easy to miss.
+## Three traps the facility has to absorb
 
-* **A Unicode pattern raises on invalid UTF-8** rather than failing, so every normalizer needs to step around text that is not text. `String.replace(name, ~r/\p{Cf}/u, "")` raises `ArgumentError` on a line pasted from another encoding, and these functions sit on a render path.
+These are the ones that cost real time, and the reason a shared facility beats nine copies.
 
-* **The locale a table is keyed by is the locale CLDR matched**, not the one the caller named. `Localize.Locale.cldr_locale_id_from/1` is a matcher, so `:ru`, `:it` and `:"zh-Hant"` all answer `:en`, and the codomain includes `:und`, which `Localize.supported_locales/0` appends and the configured list does not.
+* **A Unicode pattern raises on invalid UTF-8** rather than failing. `String.replace(name, ~r/\p{Cf}/u, "")` raises `ArgumentError` on text pasted from another encoding, and so does `:unicode.characters_to_nfd_binary/1` by answering an error tuple that `String.graphemes/1` then chokes on. Matching sits on a render path, so every entry point needs the text scrubbed first.
 
-## What this removes from Unity
+* **Folding marks everywhere corrupts kana.** Japanese writes a voiced consonant as a base plus a combining mark — `ダ` is `タ` followed by U+3099 — so an unrestricted fold turns `アムステルダム` into a word that is not Amsterdam. Fold only where the mark sits on a Latin letter.
 
-* **Roughly 89 of the 144 hand-written abbreviations go away**, replaced by CLDR's own short and narrow display names, which the facility indexes without being told about them.
-
-* **The 55 that remain are genuinely hand-written** and stay: ASCII fallbacks for names CLDR spells with a non-ASCII character (`um` for `µm`, `ug` for `µg`), informal plurals (`lbs`), and symbols CLDR does not carry (`pc` for parsec).
-
-* **Unity becomes locale-aware, which today it cannot be.** `3 Meter in Fuß` resolves in LocalizePad and not in Unity, for no reason other than that Unity's resolver has no locale to resolve in. CLDR has the names: `hour` is `Std.` in German, `h` in French and `時間` in Japanese.
-
-* **The compile-time plural derivation and the alias table merge into one declaration.** `Unity.Aliases.Plural` keeps its rules, which are real English morphology and belong to Unity, but it stops owning the table and becomes the `morphology:` hook.
-
-* **Unity gains accent folding and format-character handling** that it does not have today, at no cost.
-
-## What this removes from LocalizePad
-
-* **Nine near-identical compile-time table modules collapse** into nine declarations. `Almanac.Cities`, `Units.Index`, `Currency.Names`, `Zones.Tables`, `Scanner.CalendarNames`, `Recurrence.Names` and `Lexicon.Tables` are the same twenty lines each with a different name source.
-
-* **`LocalizePad.Name` moves upstream** more or less unchanged, with its normalize, fold and folded-index.
-
-* **The multi-word run logic moves with it**, including the longest-name bound, which is the only part the app had to invent.
-
-* **What stays in the app** is the part that is genuinely the app's: which name spaces a line may mention, and in what order the tokenizer offers a word run to each of them.
+* **The locale a table is keyed by is the locale CLDR matched**, not the one the caller named. `Localize.Locale.cldr_locale_id_from/1` is a matcher, so `:ru`, `:it` and `:"zh-Hant"` all answer `:en`, and its codomain includes `:und`, which `Localize.supported_locales/0` appends and a configured locale list does not.
 
 ## What stays out
 
-* **Fuzzy matching, edit distance and did-you-mean.** The rule is exact, then folded, then nothing. A suggestion facility is a separate thing and should not be able to answer a lookup.
+* **Fuzzy matching, edit distance and did-you-mean.** The rule is exact, then folded, then nothing. A suggestion facility is a separate thing and must not be able to answer a lookup.
 
-* **Transliteration.** `Reikiavik` is CLDR's Spanish name for Reykjavik and resolves because Spanish says so, not because anything transliterated it.
+* **Transliteration.** `Reikiavik` resolves because Spanish CLDR says so, not because anything transliterated it.
 
-* **Anything that promotes an arbitrary word to a name.** No trailing-s stripping, no prefix matching.
+* **A gazetteer.** See the data table: CLDR's places are zone cities and nothing more.
 
 ## Open questions
 
-* **Where does it live** — a new `Localize.Name`, or inside each of `Localize.Unit`, `Localize.Currency` and the rest? One module that any name space declares against is less code; per-module resolvers are more discoverable from the thing being resolved.
+* **Where it lives** — a `Localize.Name` in Localize itself, or a sibling library that depends on it. Localize already carries the data and the locale machinery, which argues for inside; a matcher is a different concern from formatting, which argues for beside.
 
-* **How much does baking every locale cost a consumer.** LocalizePad's nine tables are about 1 MiB of module constants for eight locales. A consumer supporting forty locales would pay five times that, so the locale list has to be the consumer's choice and the default has to be the configured locales rather than all of CLDR.
+* **What it costs a consumer to bake.** LocalizePad's nine tables are about 1 MiB of module constants for eight locales. Forty locales would be five times that, so the locale list has to be the consumer's choice and the default has to be their configured locales rather than all of CLDR.
 
-* **Does folding ever collide** in a name space the app has not measured. Zero collisions in LocalizePad's four name-keyed tables across all eight locales, but the facility should check at compile time and say so rather than silently keeping whichever key sorted first.
+* **Whether folding ever collides** in a name space nobody has measured. Zero collisions across LocalizePad's four name-keyed tables in all eight locales, but the builder should check at compile time and report rather than silently keeping whichever key sorted first.
 
-* **Whether the morphology hook is per language or per name space**, since Unity needs English unit plurals and a currency name space would need none.
+* **Whether the index is a module or a term.** `use` gives compile-time constants and no run-time cost; a built struct a consumer holds is more flexible and puts the data on the heap.
 
 ## Tasks
 
-* [ ] Decide where the facility lives and settle the declaration shape.
+* [ ] Decide where it lives and settle the declaration shape.
 
-* [ ] Build `Localize.Name` — normalize, fold, folded index, with the invalid-UTF-8 and script-restriction traps covered by tests.
+* [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 and script-restriction traps covered by tests. `LocalizePad.Name` and `LocalizePad.Text` are the working versions to lift.
 
 * [ ] Build the index builder, keyed by the matched locale, with a compile-time collision report.
 
-* [ ] Port one LocalizePad name space to it as a proof, and compare the built table byte-for-byte against the existing one.
+* [ ] Port one LocalizePad name space as a proof, comparing the built table byte-for-byte against the existing one.
 
-* [ ] Port the remaining eight.
+* [ ] Port the remaining eight, and keep the byte-for-byte comparison as the test.
 
-* [ ] Port Unity's alias table, keeping the 55 hand-written entries and the English morphology as a hook, and verify every name that resolves today still resolves.
+* [ ] Write the guide, leading with what CLDR does and does not have names for.
