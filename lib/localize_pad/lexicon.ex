@@ -109,8 +109,8 @@ defmodule LocalizePad.Lexicon do
       # `:no_location`.
       to: ["en", "vers", "à"],
       per: ["par"],
-      after: ["après"],
-      before: ["avant"],
+      after: ["après", "dans"],
+      before: ["avant", "il y a"],
       # `20 % de 700`. `de` is one of the commonest words in French, so it
       # claims more lines here than `of` does in English — the cost of a
       # vocabulary-only lexicon.
@@ -121,7 +121,7 @@ defmodule LocalizePad.Lexicon do
       to: ["en", "a"],
       per: ["por"],
       after: ["después"],
-      before: ["antes"],
+      before: ["antes", "hace"],
       of: ["de"],
       intersect: ["y", "∩"]
     },

@@ -603,12 +603,18 @@ defmodule LocalizePad.SheetTest do
 
     test "it is never the unit in a position where no number precedes it" do
       # `in 3 weeks` once answered "3 inch-weeks" — a wrong answer, not a
-      # refusal, and the reader had to know the answer already to catch it.
-      sheet = Sheet.new("in 3 weeks", locale: :en)
+      # refusal, and the reader had to know the answer already to catch it. It
+      # is a date counted from today now, which is the reading a person means;
+      # what it has not been since is a length.
+      assert [line] = Sheet.new("in 3 weeks", locale: :en).lines
+      assert line.error == nil
+      refute line.formatted =~ "inch"
 
-      assert [line] = sheet.lines
-      assert line.formatted == nil
-      assert line.error == {:unexpected, "in"}
+      # A unit nobody counts from today keeps the refusal rather than quietly
+      # becoming inch-metres.
+      assert [other] = Sheet.new("in 3 meters", locale: :en).lines
+      assert other.formatted == nil
+      assert other.error == {:unexpected, "in"}
     end
 
     test "a genuine unit mismatch is still reported rather than retried away" do

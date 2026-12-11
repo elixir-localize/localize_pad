@@ -51,7 +51,7 @@ defmodule LocalizePad.Parser do
   """
 
   alias LocalizePad.{Almanac, Finance, Inversion, Token}
-  alias LocalizePad.Temporal.{Recurrence, Uncertain, Workdays}
+  alias LocalizePad.Temporal.{Recurrence, Relative, Uncertain, Workdays}
 
   # {left, right} binding powers. Right < left makes an operator
   # right-associative, which is why `:pow` is {11, 10}.
@@ -184,7 +184,13 @@ defmodule LocalizePad.Parser do
          # Last, so that a line which is a recurrence *and* names an event —
          # `sunrise every Monday` — keeps the reading it already had rather
          # than quietly losing its `every`.
-         :error <- Almanac.match(tokens, options) do
+         :error <- Almanac.match(tokens, options),
+         # Last of all, because a duration counted from today is what is left
+         # when nothing else claims the line: the word that makes it a date
+         # sits outside the duration rather than between two operands, so the
+         # expression parser below steps over it as noise and answers with the
+         # duration. See `LocalizePad.Temporal.Relative`.
+         :error <- Relative.match(tokens, options) do
       parse_expression_tokens(tokens, variables)
     else
       {:ok, node} -> {:ok, node}

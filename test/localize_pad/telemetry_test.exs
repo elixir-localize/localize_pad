@@ -43,9 +43,9 @@ defmodule LocalizePad.TelemetryTest do
     end
 
     test "the shape describes the grammar without the words" do
-      # `in 3 weeks` is recognisable as a phrase form from `keyword number
+      # `in 3 meters` is recognisable as a phrase form from `keyword number
       # unit` alone, which is the point: enough to act on, not enough to read.
-      assert [%{reason: :unexpected, shape: "keyword number unit"}] = refusals("in 3 weeks")
+      assert [%{reason: :unexpected, shape: "keyword number unit"}] = refusals("in 3 meters")
     end
 
     test "a line that evaluates reports nothing" do
@@ -84,7 +84,7 @@ defmodule LocalizePad.TelemetryTest do
     test "the word that stopped the parse is dropped, not passed through" do
       # The error itself is `{:unexpected, "in"}` — the most useful datum here
       # and also, literally, the user's text. Only the category survives.
-      sheet = Sheet.new("in 3 weeks", locale: :en)
+      sheet = Sheet.new("in 3 meters", locale: :en)
       assert [%{error: {:unexpected, "in"}}] = sheet.lines
 
       assert [%{reason: :unexpected} = metadata] = collect([])
