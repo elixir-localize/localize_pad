@@ -33,6 +33,7 @@ defmodule LocalizePad.Temporal.Zones do
   """
 
   alias LocalizePad.Locales
+  alias LocalizePad.Temporal.Zones.Tables
 
   defstruct [:name]
 
@@ -251,23 +252,17 @@ defmodule LocalizePad.Temporal.Zones do
     end
   end
 
-  # City name to zone, in the reader's language, built once per locale. English
-  # is not a special case: `London` reaches this the same way `Londres` does,
-  # because `exemplar_city/3` derives a name from the identifier wherever CLDR
-  # has none — which is most of them, English included.
+  # City name to zone, in the reader's language. English is not a special
+  # case: `London` reaches this the same way `Londres` does, because
+  # `exemplar_city/3` derives a name from the identifier wherever CLDR has
+  # none — which is most of them, English included.
+  #
+  # The table is built when `Zones.Tables` compiles; it was built lazily into
+  # `:persistent_term`, which collects the whole node on every write. The
+  # zones it covers are `@zones` below, a list in this file, and the names
+  # come from CLDR, so nothing in it changes while the node runs.
   defp cities(locale) do
-    id = Localize.Locale.cldr_locale_id_from(locale)
-    key = {__MODULE__, :cities, id}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build_cities(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
-    end
+    Tables.cities(locale)
   end
 
   # A country name means a zone only where the country *has* one zone. `Japan`
@@ -276,21 +271,12 @@ defmodule LocalizePad.Temporal.Zones do
   # clock. That is the same test CLDR applies when it chooses between a country
   # name and a city for a zone's display name.
   defp countries(locale) do
-    id = Localize.Locale.cldr_locale_id_from(locale)
-    key = {__MODULE__, :countries, id}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build_countries(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
-    end
+    Tables.countries(locale)
   end
 
-  defp build_countries(locale) do
+  @doc false
+  @spec build_countries(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def build_countries(locale) do
     territories = Localize.DateTime.Timezone.territories_by_timezone()
 
     for zone <- @zones,
@@ -303,7 +289,9 @@ defmodule LocalizePad.Temporal.Zones do
     end
   end
 
-  defp build_cities(locale) do
+  @doc false
+  @spec build_cities(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def build_cities(locale) do
     for zone <- @zones,
         {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
         into: %{} do
@@ -364,21 +352,16 @@ defmodule LocalizePad.Temporal.Zones do
   """
   @spec known_names() :: [String.t()]
   def known_names do
-    key = {__MODULE__, :known_names}
+    Tables.known_names()
+  end
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        names =
-          [cities(:en), @aliases, @countries, @airports]
-          |> Enum.flat_map(&Map.keys/1)
-          |> Enum.uniq()
-          |> Enum.sort_by(&(-String.length(&1)))
-
-        :persistent_term.put(key, names)
-        names
-
-      names ->
-        names
-    end
+  # The names written in this file rather than read from CLDR, in the order
+  # `known_names/0` has always listed them. `Zones.Tables` reads them while it
+  # compiles, because a module attribute cannot reach another module's
+  # attributes.
+  @doc false
+  @spec authored_names() :: [String.t()]
+  def authored_names do
+    Enum.flat_map([@aliases, @countries, @airports], &Map.keys/1)
   end
 end

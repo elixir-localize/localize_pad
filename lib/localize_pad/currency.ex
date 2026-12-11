@@ -28,6 +28,7 @@ defmodule LocalizePad.Currency do
 
   """
 
+  alias LocalizePad.Currency.Names
   alias LocalizePad.Locales
 
   # Symbols that name a currency outright. `$` is deliberately absent: it
@@ -183,22 +184,18 @@ defmodule LocalizePad.Currency do
   # Name to code, from CLDR's own currency names — the display name and both
   # plural forms, so `Australian dollar` and `Australian dollars` both resolve.
   # Nothing here is authored; the same data renders the answer.
+  #
+  # The table is built when `Currency.Names` compiles; it was built lazily into
+  # `:persistent_term`, which collects the whole node on every write. These are
+  # the names of currencies, not their rates: nothing about them changes while
+  # the node runs.
   defp names(locale) do
-    id = Localize.Locale.cldr_locale_id_from(locale)
-    key = {__MODULE__, :names, id}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        built = build_names(locale)
-        :persistent_term.put(key, built)
-        built
-
-      built ->
-        built
-    end
+    Names.get(locale)
   end
 
-  defp build_names(locale) do
+  @doc false
+  @spec build_names(Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def build_names(locale) do
     case Localize.Locale.get(locale, [:currencies]) do
       {:ok, currencies} ->
         for {code, currency} <- currencies,
