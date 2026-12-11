@@ -83,6 +83,16 @@ if config_env() == :prod do
     ],
     secret_key_base: secret_key_base
 
+  # Fly gives the app a `<name>.fly.dev` hostname besides the one above, and
+  # `:check_origin` allows only the one above — so a page fetched from the
+  # other name renders and then has every socket connection refused, looking
+  # like it works while doing nothing. `LocalizePadWeb.CanonicalHost` sends
+  # the reader to the name the socket accepts.
+  #
+  # It is switched on only when `PHX_HOST` actually named a host: with the
+  # fallback above it would send every reader to `example.com`.
+  config :localize_pad, :canonical_host_redirect, not is_nil(System.get_env("PHX_HOST"))
+
   # ## SSL Support
   #
   # To get SSL working, you will need to add the `https` key

@@ -15,6 +15,11 @@ defmodule LocalizePadWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  # First of all, before even a static file is served: a reader who arrived on
+  # a hostname other than the canonical one is sent to the canonical one, since
+  # the socket would refuse them on any other. Off outside production.
+  plug LocalizePadWeb.CanonicalHost
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # When code reloading is disabled (e.g., in production),

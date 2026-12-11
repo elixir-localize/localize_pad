@@ -32,6 +32,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Done
 
+* [x] **Redirect a reader who arrives on the `.fly.dev` hostname** — `:check_origin` allows only `PHX_HOST`, so the other name rendered a page that then refused every socket connection and retried forever. `LocalizePadWeb.CanonicalHost` sends them to the canonical host. 2026-12-11.
+
 * [x] **A `with` carries no `else`** — all 25 sites in `lib/` are gone, each by fixing the shape rather than the call site: a predicate chain became a multi-clause helper, a tagged chain kept its `with` and moved the conversion into a `case`, and a second alternative became a `case` branch. 2026-12-11.
 
 * [x] **A duration counted from today** — `in 3 days`, `3 weeks ago`, `vor 3 Tagen`, `dans 3 jours` and `hace 2 meses` are dates rather than durations, in English, German, French and Spanish. 2026-12-11.
