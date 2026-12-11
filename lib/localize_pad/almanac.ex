@@ -175,13 +175,20 @@ defmodule LocalizePad.Almanac do
   end
 
   defp date(%{date: fields}, options) do
-    with {:ok, resolved} <-
-           Temporal.resolve(fields, Keyword.take(options, [:reference_date])),
-         {:ok, date} <- Tempo.to_date(resolved) do
-      {:ok, date}
-    else
+    fields
+    |> Temporal.resolve(Keyword.take(options, [:reference_date]))
+    |> single_day()
+  end
+
+  defp single_day({:ok, resolved}) do
+    case Tempo.to_date(resolved) do
+      {:ok, date} -> {:ok, date}
       _coarser -> {:error, :not_a_day}
     end
+  end
+
+  defp single_day(_unresolved) do
+    {:error, :not_a_day}
   end
 
   defp today(zone) do

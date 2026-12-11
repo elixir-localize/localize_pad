@@ -448,16 +448,32 @@ defmodule LocalizePad.Temporal do
   end
 
   defp naive_date_time(%Tempo{} = tempo) do
-    with year when is_integer(year) <- Tempo.year(tempo),
-         month when is_integer(month) <- Tempo.month(tempo),
-         day when is_integer(day) <- Tempo.day(tempo),
-         hour when is_integer(hour) <- Tempo.hour(tempo),
-         {:ok, date} <- Date.new(year, month, day),
-         {:ok, time} <- Time.new(hour, Tempo.minute(tempo) || 0, Tempo.second(tempo) || 0),
-         {:ok, naive} <- NaiveDateTime.new(date, time) do
-      {:ok, naive}
-    else
-      _not_a_date_time -> :error
-    end
+    naive_from_parts(
+      Tempo.year(tempo),
+      Tempo.month(tempo),
+      Tempo.day(tempo),
+      Tempo.hour(tempo),
+      tempo
+    )
+  end
+
+  defp naive_from_parts(year, month, day, hour, tempo)
+       when is_integer(year) and is_integer(month) and is_integer(day) and is_integer(hour) do
+    naive_from_date(
+      Date.new(year, month, day),
+      Time.new(hour, Tempo.minute(tempo) || 0, Tempo.second(tempo) || 0)
+    )
+  end
+
+  defp naive_from_parts(_year, _month, _day, _hour, _tempo) do
+    :error
+  end
+
+  defp naive_from_date({:ok, date}, {:ok, time}) do
+    NaiveDateTime.new(date, time)
+  end
+
+  defp naive_from_date(_date, _time) do
+    :error
   end
 end

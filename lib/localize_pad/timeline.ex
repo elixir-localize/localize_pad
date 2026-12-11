@@ -142,10 +142,8 @@ defmodule LocalizePad.Timeline do
   def build(value, options \\ []) do
     locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
 
-    with {:ok, spans} <- spans(value),
-         [_at_least_one | _] <- spans do
-      {:ok, assemble(spans, locale)}
-    else
+    case spans(value) do
+      {:ok, [_at_least_one | _] = spans} -> {:ok, assemble(spans, locale)}
       _not_temporal -> :error
     end
   end
@@ -184,12 +182,18 @@ defmodule LocalizePad.Timeline do
   defp spans(_other), do: :error
 
   defp interval_span(interval) do
-    with {:ok, from} <- tempo_instant(Tempo.Interval.from(interval)),
-         {:ok, to} <- tempo_instant(Tempo.Interval.to(interval)) do
-      {from, to}
-    else
-      _unresolvable -> nil
-    end
+    from = tempo_instant(Tempo.Interval.from(interval))
+    to = tempo_instant(Tempo.Interval.to(interval))
+
+    instants_to_span(from, to)
+  end
+
+  defp instants_to_span({:ok, from}, {:ok, to}) do
+    {from, to}
+  end
+
+  defp instants_to_span(_from, _to) do
+    nil
   end
 
   defp tempo_instant(%Tempo{} = tempo) do

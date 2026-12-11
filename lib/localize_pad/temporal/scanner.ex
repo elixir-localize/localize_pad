@@ -172,17 +172,23 @@ defmodule LocalizePad.Temporal.Scanner do
 
   defp widest_match(text, words, locale, available) do
     available..1//-1
-    |> Enum.find_value(:error, fn window ->
-      source = window_source(text, words, window)
+    |> Enum.find_value(:error, &window_match(text, words, locale, &1))
+  end
 
-      with false <- spans_an_operator?(source),
-           true <- temporal_shape?(source, locale),
-           {:ok, fields} when is_map(fields) <- parse(source, locale) do
-        {:ok, fields, source, window}
-      else
-        _no_match -> nil
-      end
-    end)
+  defp window_match(text, words, locale, window) do
+    source = window_source(text, words, window)
+
+    if not spans_an_operator?(source) and temporal_shape?(source, locale) do
+      window_fields(parse(source, locale), source, window)
+    end
+  end
+
+  defp window_fields({:ok, fields}, source, window) when is_map(fields) do
+    {:ok, fields, source, window}
+  end
+
+  defp window_fields(_parsed, _source, _window) do
+    nil
   end
 
   defp window_source(text, words, window) do

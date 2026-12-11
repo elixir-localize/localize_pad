@@ -248,12 +248,17 @@ defmodule LocalizePad.Units do
   end
 
   defp singular(unit, locale) do
+    case singular_name(unit, locale) do
+      {:ok, name} -> name
+      _other -> nil
+    end
+  end
+
+  defp singular_name(unit, locale) do
     with {:ok, quantity} <- Localize.Unit.new(1, unit),
          {:ok, formatted} <- Localize.Unit.to_string(quantity, locale: locale),
          {:ok, one} <- Localize.Number.to_string(1, locale: locale) do
-      formatted |> String.replace_prefix(one, "") |> String.trim()
-    else
-      _other -> nil
+      {:ok, formatted |> String.replace_prefix(one, "") |> String.trim()}
     end
   end
 

@@ -449,17 +449,26 @@ defmodule LocalizePadWeb.SheetLive do
   defp detail_for(_sheet, nil, _locale), do: nil
 
   defp detail_for(sheet, index, locale) do
-    with %{value: value} = line when not is_nil(value) <- Enum.at(sheet.lines, index),
-         {:ok, parts} <- Value.detail(value, locale: locale) do
-      %{
-        line: line,
-        parts: parts,
-        kind: Value.kind(value),
-        timeline: timeline_for(value, locale)
-      }
-    else
-      _nothing_to_show -> nil
+    detail_of(Enum.at(sheet.lines, index), locale)
+  end
+
+  defp detail_of(%{value: value} = line, locale) when not is_nil(value) do
+    case Value.detail(value, locale: locale) do
+      {:ok, parts} ->
+        %{
+          line: line,
+          parts: parts,
+          kind: Value.kind(value),
+          timeline: timeline_for(value, locale)
+        }
+
+      _nothing_to_show ->
+        nil
     end
+  end
+
+  defp detail_of(_line, _locale) do
+    nil
   end
 
   # Most answers have no position in time, so most panels have no timeline.

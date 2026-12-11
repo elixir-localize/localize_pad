@@ -4,8 +4,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **A `with` carries no `else`** — 26 sites across `lib/` have one, and the house rule is that none does: an unmatched value already falls out of a `with` as the caller's return. Each needs its callee fixed to return a tagged tuple rather than the `else` translating at the call site, so this is 26 small changes rather than one sweep. `lib/localize_pad/inversion.ex` has four and `lib/localize_pad/trip.ex` three.
-
 * [ ] **Value attributes belong in one block before the first function** — 38 are defined after it across 13 files, 15 of them in `lib/localize_pad/lexicon.ex`. Elixir reads an attribute where it is used, so a mid-file constant silently partitions the module and a later edit that moves a function upward fails to compile.
 
 * [ ] **No licence** — the repository has no `LICENSE.md`, and the standard is that all licence information lives in exactly that file. Needs a licence chosen before it can be written.
@@ -24,11 +22,13 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Deferred
 
-* [ ] **Where a CLDR name matcher lives** — the matching built here (places, zones, currencies, units) looks reusable, and nothing in Elixir or elsewhere does it. Deferred until the shape is decided. Surveyed in [plans/name-matching.md](plans/name-matching.md).
+* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, an expression engine over it, and `localize_pad` as the web app. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md).
 
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A `with` carries no `else`** — all 25 sites in `lib/` are gone, each by fixing the shape rather than the call site: a predicate chain became a multi-clause helper, a tagged chain kept its `with` and moved the conversion into a `case`, and a second alternative became a `case` branch. 2026-12-11.
 
 * [x] **A duration counted from today** — `in 3 days`, `3 weeks ago`, `vor 3 Tagen`, `dans 3 jours` and `hace 2 meses` are dates rather than durations, in English, German, French and Spanish. 2026-12-11.
 

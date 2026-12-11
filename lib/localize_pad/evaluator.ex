@@ -537,13 +537,14 @@ defmodule LocalizePad.Evaluator do
   # days", "26 Tage". Seconds are the right internal answer and the wrong thing
   # to show someone.
   defp apply_operator(:sub, %Tempo{} = left, %Tempo{} = right) do
-    with {:ok, from} <- Tempo.to_date(left),
-         {:ok, to} <- Tempo.to_date(right) do
-      Localize.Duration.new(from, to)
-    else
+    case {Tempo.to_date(left), Tempo.to_date(right)} do
+      {{:ok, from}, {:ok, to}} ->
+        Localize.Duration.new(from, to)
+
       # Time-only values have no date to span across, so they get the
       # clock-time reading instead.
-      _not_a_date -> clock_span(left, right)
+      _not_a_date ->
+        clock_span(left, right)
     end
   end
 
@@ -600,10 +601,8 @@ defmodule LocalizePad.Evaluator do
   # When the second time is earlier on the clock it means the following day,
   # so `4pm to 3am` is eleven hours rather than negative thirteen.
   defp clock_span(left, right, zone \\ "Etc/UTC") do
-    with {:ok, from} <- Temporal.to_time(left),
-         {:ok, to} <- Temporal.to_time(right) do
-      Window.new(from, to, zone: zone)
-    else
+    case {Temporal.to_time(left), Temporal.to_time(right)} do
+      {{:ok, from}, {:ok, to}} -> Window.new(from, to, zone: zone)
       _not_a_time -> Tempo.duration(left, right)
     end
   end

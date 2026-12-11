@@ -109,34 +109,46 @@ defmodule LocalizePad.Inversion do
 
   # `20 is 10% of what` — the whole a known percentage was taken from.
   defp whole(tokens, words, locale) do
-    with true <- hole_follows?(tokens, words, locale, :of),
-         [part | _rest] <- values(tokens),
-         %Percentage{} = percentage <- find(tokens, :percentage) do
-      {:ok, {:inversion, :whole, %{part: part, percentage: percentage, locale: locale}}}
+    if hole_follows?(tokens, words, locale, :of) do
+      whole_question(values(tokens), find(tokens, :percentage), locale)
     else
-      _no_match -> :error
+      :error
     end
+  end
+
+  defp whole_question([part | _rest], %Percentage{} = percentage, locale) do
+    {:ok, {:inversion, :whole, %{part: part, percentage: percentage, locale: locale}}}
+  end
+
+  defp whole_question(_values, _percentage, _locale) do
+    :error
   end
 
   # `$30/day is what per year` — the same amount stated over a different period.
   defp rate(tokens, _words, locale) do
-    with %Rate{} = value <- find(tokens, :rate_value),
-         {:ok, target} <- last_unit_after_hole(tokens, locale) do
-      {:ok, {:inversion, :rate, %{rate: value, target: target, locale: locale}}}
-    else
-      _no_match -> :error
-    end
+    rate_question(find(tokens, :rate_value), last_unit_after_hole(tokens, locale), locale)
+  end
+
+  defp rate_question(%Rate{} = value, {:ok, target}, locale) do
+    {:ok, {:inversion, :rate, %{rate: value, target: target, locale: locale}}}
+  end
+
+  defp rate_question(_value, _target, _locale) do
+    :error
   end
 
   # `180 is what % of 200`, and its two siblings. The preposition is the whole
   # question, so a line with none of them is refused.
   defp percentage(tokens, words, locale) do
-    with {:ok, kind} <- comparison(words),
-         [part, whole | _rest] <- values(tokens) do
-      {:ok, {:inversion, kind, %{part: part, whole: whole, locale: locale}}}
-    else
-      _no_match -> :error
-    end
+    percentage_question(comparison(words), values(tokens), locale)
+  end
+
+  defp percentage_question({:ok, kind}, [part, whole | _rest], locale) do
+    {:ok, {:inversion, kind, %{part: part, whole: whole, locale: locale}}}
+  end
+
+  defp percentage_question(_comparison, _values, _locale) do
+    :error
   end
 
   defp comparison(words) do
@@ -200,13 +212,21 @@ defmodule LocalizePad.Inversion do
   # than looked up: the tokenizer has no reason to join them when the line is
   # not yet known to be a rate question.
   defp find(tokens, :rate_value) do
-    with %{kind: :money, value: amount} <- Enum.find(tokens, &(&1.kind == :money)),
-         %{kind: :unit, value: per} <- Enum.find(tokens, &(&1.kind == :unit)),
-         {:ok, unit} <- Localize.Unit.new(1, per) do
-      %Rate{amount: amount, per: unit}
-    else
-      _not_a_rate -> nil
+    rate_value(
+      Enum.find(tokens, &(&1.kind == :money)),
+      Enum.find(tokens, &(&1.kind == :unit))
+    )
+  end
+
+  defp rate_value(%{kind: :money, value: amount}, %{kind: :unit, value: per}) do
+    case Localize.Unit.new(1, per) do
+      {:ok, unit} -> %Rate{amount: amount, per: unit}
+      _not_a_unit -> nil
     end
+  end
+
+  defp rate_value(_money, _unit) do
+    nil
   end
 
   @doc """

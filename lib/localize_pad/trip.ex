@@ -200,34 +200,54 @@ defmodule LocalizePad.Trip do
     written = body |> String.trim() |> String.split(" ", trim: true)
     lowered = Enum.map(written, &String.downcase/1)
 
-    with [count, stay, at | place] when place != [] <- lowered,
-         {nights, ""} <- Integer.parse(count),
-         true <- stay in vocabulary.stays,
-         true <- at in vocabulary.at do
-      {:ok, nights, written |> Enum.drop(3) |> Enum.join(" ")}
+    stop(lowered, written, vocabulary)
+  end
+
+  defp stop([count, stay, at | place], written, vocabulary) when place != [] do
+    if stay in vocabulary.stays and at in vocabulary.at do
+      nights(Integer.parse(count), written)
     else
-      _not_a_stop -> :error
+      :error
     end
+  end
+
+  defp stop(_lowered, _written, _vocabulary) do
+    :error
+  end
+
+  defp nights({nights, ""}, written) do
+    {:ok, nights, written |> Enum.drop(3) |> Enum.join(" ")}
+  end
+
+  defp nights(_parsed, _written) do
+    :error
   end
 
   # `東京に3泊`, `Tokyo 3 nights`.
   defp reversed(body, vocabulary) do
     trimmed = String.trim(body)
 
-    Enum.find_value(vocabulary.stays, :error, fn stay ->
-      with true <- String.ends_with?(String.downcase(trimmed), stay),
-           head <- String.slice(trimmed, 0, String.length(trimmed) - String.length(stay)),
-           {place, count} <- split_count(head),
-           true <- place != "" do
-        {:ok, count, place}
-      else
-        _no -> nil
-      end
-    end)
+    Enum.find_value(vocabulary.stays, :error, &stop_before(trimmed, &1))
   end
 
   # The digits at the end of what is left, and the place before them, with any
   # place-marking particle taken off.
+  defp stop_before(trimmed, stay) do
+    if String.ends_with?(String.downcase(trimmed), stay) do
+      head = String.slice(trimmed, 0, String.length(trimmed) - String.length(stay))
+
+      stop_count(split_count(head))
+    end
+  end
+
+  defp stop_count({place, count}) when place != "" do
+    {:ok, count, place}
+  end
+
+  defp stop_count(_split) do
+    nil
+  end
+
   defp split_count(head) do
     case Regex.run(~r/^(.*?)[\s]*(\d+)$/u, String.trim(head)) do
       [_whole, place, count] -> {String.trim(place), String.to_integer(count)}
@@ -362,11 +382,15 @@ defmodule LocalizePad.Trip do
   defp dates(%Line{}, _locale), do: []
 
   defp resolve(fields, _locale) do
-    with {:ok, tempo} <- Temporal.resolve(fields, []),
-         {:ok, date} <- Tempo.to_date(tempo) do
-      date
-    else
+    case resolved(fields) do
+      {:ok, date} -> date
       _not_a_day -> nil
+    end
+  end
+
+  defp resolved(fields) do
+    with {:ok, tempo} <- Temporal.resolve(fields, []) do
+      Tempo.to_date(tempo)
     end
   end
 

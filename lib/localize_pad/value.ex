@@ -289,11 +289,15 @@ defmodule LocalizePad.Value do
   # option follows the house convention of complete words, so translate at the
   # boundary rather than leaking the abbreviation into the public API.
   defp format_occurrence(tempo, locale) do
-    with {:ok, date} <- Tempo.to_date(tempo),
-         {:ok, formatted} <- Localize.Date.to_string(date, locale: locale, format: :medium) do
-      formatted
-    else
-      _other -> nil
+    case occurrence(tempo, locale) do
+      {:ok, formatted} -> formatted
+      _not_a_day -> nil
+    end
+  end
+
+  defp occurrence(tempo, locale) do
+    with {:ok, date} <- Tempo.to_date(tempo) do
+      Localize.Date.to_string(date, locale: locale, format: :medium)
     end
   end
 

@@ -201,13 +201,18 @@ defmodule LocalizePad.Currency do
   # CLDR's *narrow* symbol is what decides it, because the standard symbol
   # disambiguates between currencies that share one — `A$` for Australia — and
   # would reject the very locales this is meant to serve.
+  # A locale whose money is not a dollar still has to mean something by `$`,
+  # and the US dollar is the least surprising reading.
   defp dollar(locale) do
-    with {:ok, currency} <- Localize.Currency.currency_from_locale(locale),
-         {:ok, "$"} <- Localize.Currency.symbol(currency, :narrow) do
-      {:ok, currency}
-    else
-      # A locale whose money is not a dollar still has to mean something by
-      # `$`, and the US dollar is the least surprising reading.
+    case Localize.Currency.currency_from_locale(locale) do
+      {:ok, currency} -> dollar_of(currency)
+      _no_currency -> {:ok, :USD}
+    end
+  end
+
+  defp dollar_of(currency) do
+    case Localize.Currency.symbol(currency, :narrow) do
+      {:ok, "$"} -> {:ok, currency}
       _not_a_dollar -> {:ok, :USD}
     end
   end

@@ -89,15 +89,20 @@ defmodule LocalizePad.Temporal.Uncertain do
     approximate? = Enum.any?(words, &(&1 in vocabulary.approximate))
     before_era? = Enum.any?(words, &(&1 in vocabulary.before_era))
 
-    with true <- approximate? or before_era?,
-         year when is_integer(year) <- find_year(tokens) do
-      sign = if before_era?, do: "-", else: ""
-      qualifier = if approximate?, do: "~", else: ""
-
-      "#{sign}#{pad(year)}#{qualifier}"
-    else
-      _no_year -> nil
+    if approximate? or before_era? do
+      qualified_year(find_year(tokens), approximate?, before_era?)
     end
+  end
+
+  defp qualified_year(year, approximate?, before_era?) when is_integer(year) do
+    sign = if before_era?, do: "-", else: ""
+    qualifier = if approximate?, do: "~", else: ""
+
+    "#{sign}#{pad(year)}#{qualifier}"
+  end
+
+  defp qualified_year(_year, _approximate?, _before_era?) do
+    nil
   end
 
   defp find_year(tokens) do

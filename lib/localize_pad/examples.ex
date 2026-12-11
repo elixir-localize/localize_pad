@@ -152,12 +152,17 @@ defmodule LocalizePad.Examples do
   """
   @spec sample(Locales.locale()) :: {String.t(), Locales.locale()}
   def sample(locale) do
+    case sample_source(locale) do
+      {:ok, source} -> {source, locale}
+      _no_sample_for_this_language -> english_sample()
+    end
+  end
+
+  defp sample_source(locale) do
     with {:ok, language} <- language(locale),
          {:ok, contents} <- File.read(Path.join(sample_directory(), "#{language}.md")),
          {:ok, source, _tag} <- Sheet.from_markdown(contents) do
-      {source, locale}
-    else
-      _no_sample_for_this_language -> english_sample()
+      {:ok, source}
     end
   end
 
@@ -187,16 +192,23 @@ defmodule LocalizePad.Examples do
   end
 
   defp load(entry) do
-    with {:ok, contents} <- File.read(Path.join(directory(), entry)),
-         {:ok, source, locale} <- Sheet.from_markdown(contents) do
-      %{
-        id: Path.rootname(entry),
-        title: title(source, entry),
-        source: source,
-        locale: locale
-      }
-    else
-      _unreadable -> nil
+    case loaded(entry) do
+      {:ok, source, locale} ->
+        %{
+          id: Path.rootname(entry),
+          title: title(source, entry),
+          source: source,
+          locale: locale
+        }
+
+      _unreadable ->
+        nil
+    end
+  end
+
+  defp loaded(entry) do
+    with {:ok, contents} <- File.read(Path.join(directory(), entry)) do
+      Sheet.from_markdown(contents)
     end
   end
 

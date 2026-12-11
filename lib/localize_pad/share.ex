@@ -94,12 +94,8 @@ defmodule LocalizePad.Share do
     # language with no data has to be refused rather than quietly read in
     # another one.
     with {:ok, compressed} <- Base.url_decode64(encoded, padding: false),
-         {:ok, payload} <- gunzip(compressed),
-         [locale, source] <- String.split(payload, @separator, parts: 2),
-         {:ok, tag} <- LocalizePad.Locales.resolve(locale) do
-      {:ok, source, tag}
-    else
-      _not_a_sheet -> :error
+         {:ok, payload} <- gunzip(compressed) do
+      sheet_from(String.split(payload, @separator, parts: 2))
     end
   end
 
@@ -107,6 +103,17 @@ defmodule LocalizePad.Share do
 
   # `:zlib.gunzip/1` raises on anything that is not gzip, and this is fed
   # directly from a URL.
+  defp sheet_from([locale, source]) do
+    case LocalizePad.Locales.resolve(locale) do
+      {:ok, tag} -> {:ok, source, tag}
+      _not_a_locale -> :error
+    end
+  end
+
+  defp sheet_from(_payload) do
+    :error
+  end
+
   defp gunzip(compressed) do
     {:ok, :zlib.gunzip(compressed)}
   rescue

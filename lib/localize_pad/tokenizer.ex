@@ -823,8 +823,6 @@ defmodule LocalizePad.Tokenizer do
          {:error, _reason} <- Unity.Aliases.resolve(downcased),
          :error <- localized_unit(word, locale) do
       {:error, :unknown_unit}
-    else
-      {:ok, unit} -> {:ok, unit}
     end
   end
 

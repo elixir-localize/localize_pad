@@ -594,12 +594,18 @@ defmodule LocalizePad.Sheet do
   # the sheet then opens in the reader's own locale, which is visible in the
   # header, rather than in a language it silently substituted.
   defp stated_locale(markdown) do
-    with [_whole, name] <- Regex.run(~r/^Locale:\s*`([^`]+)`/m, markdown),
-         {:ok, tag} <- Locales.resolve(name) do
-      tag
-    else
+    case Regex.run(~r/^Locale:\s*`([^`]+)`/m, markdown) do
+      [_whole, name] -> resolved_locale(Locales.resolve(name))
       _unstated -> nil
     end
+  end
+
+  defp resolved_locale({:ok, tag}) do
+    tag
+  end
+
+  defp resolved_locale(_unhonourable) do
+    nil
   end
 
   defp column_width(%__MODULE__{lines: lines}) do
@@ -776,11 +782,17 @@ defmodule LocalizePad.Sheet do
   # is the sheet's own way of writing this measure. A unit whose value is a
   # list — `5 foot 10 inch` — has no single number to order by and refuses.
   defp order_units([first | _rest] = values) do
-    with {:ok, converted} <- convert_each(values, &Unit.convert(&1, first.name)),
-         true <- Enum.all?(converted, &comparable_amount?/1) do
+    case convert_each(values, &Unit.convert(&1, first.name)) do
+      {:ok, converted} -> ordered_units(converted)
+      _unconvertible -> :error
+    end
+  end
+
+  defp ordered_units(converted) do
+    if Enum.all?(converted, &comparable_amount?/1) do
       {:ok, Enum.sort_by(converted, &decimal(&1.value), {:asc, Decimal})}
     else
-      _incomparable -> :error
+      :error
     end
   end
 
