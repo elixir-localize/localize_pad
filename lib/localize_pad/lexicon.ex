@@ -102,7 +102,12 @@ defmodule LocalizePad.Lexicon do
       intersect: ["und", "∩"]
     },
     fr: %{
-      to: ["en", "vers"],
+      # `à` is the French `:to`, as `a` is the Spanish one below. Without it a
+      # French reader could only name a place the zone table already knew:
+      # `lever du soleil à Paris` worked because the tokenizer resolves
+      # `Paris` to a zone on its own, while every other city answered
+      # `:no_location`.
+      to: ["en", "vers", "à"],
       per: ["par"],
       after: ["après"],
       before: ["avant"],

@@ -37,11 +37,22 @@ defmodule LocalizePad.Almanac.Cities do
                for zone <- Almanac.zones(),
                    {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
                    into: %{} do
-                 {city |> String.trim() |> String.downcase(), zone}
+                 {Almanac.normalize_place(city), zone}
                end
 
              {id, cities}
            end)
+
+  # The longest name in any locale, in characters. A reader's words are
+  # gathered up to this length and no further, which is what bounds the search
+  # for a name written in several of them. Counting words instead cannot work:
+  # a name holds commas, parentheses, hyphens and a katakana middle dot, and
+  # how many tokens those become is the tokenizer's business, not this table's.
+  @maximum_length @cities
+                  |> Map.values()
+                  |> Enum.flat_map(&Map.keys/1)
+                  |> Enum.map(&String.length/1)
+                  |> Enum.max()
 
   @doc false
   @spec get(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
@@ -50,5 +61,11 @@ defmodule LocalizePad.Almanac.Cities do
       {:ok, id} -> Map.get(@cities, id, %{})
       {:error, _reason} -> %{}
     end
+  end
+
+  @doc false
+  @spec maximum_length() :: pos_integer()
+  def maximum_length do
+    @maximum_length
   end
 end

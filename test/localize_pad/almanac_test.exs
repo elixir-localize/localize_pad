@@ -97,6 +97,62 @@ defmodule LocalizePad.AlmanacTest do
     end
   end
 
+  describe "a place written in more than one word" do
+    test "two words are one name" do
+      assert answer("sunset in Port Moresby on June 21, 2026") == "6:00\u202FPM"
+    end
+
+    test "four words are one name" do
+      # The place-word window was three, so this could never be matched even
+      # though the code that read it named this very city.
+      assert answer("sunrise in Ho Chi Minh City on June 21, 2026") == "5:32\u202FAM"
+    end
+
+    test "a comma inside the name does not end it" do
+      # IANA disambiguates three North Dakota zones by state, and CLDR writes
+      # the state after a comma. The comma is an operator token, so a name
+      # assembled from words alone stopped at `New Salem`.
+      assert answer("sunrise in New Salem, North Dakota on June 21, 2026") == "5:51\u202FAM"
+    end
+
+    test "hyphens inside the name do not end it either" do
+      assert answer("sunrise in Port-au-Prince on June 21, 2026") == "6:13\u202FAM"
+    end
+
+    test "a place that is not one is still reported as typed" do
+      assert error("sunrise in Atlantis on June 21, 2026") == {:unknown_place, "Atlantis"}
+    end
+  end
+
+  describe "a place written in the reader's own language" do
+    test "the German name is matched through CLDR's soft hyphen" do
+      # CLDR writes the German exemplar city for `Atlantic/Reykjavik` as
+      # `Reykja\u00ADvík`, with a soft hyphen where the word may break. Nobody
+      # types one, so the name a reader writes has to reach the table without
+      # it — and the answer has to agree with the English one.
+      assert answers("Sonnenaufgang in Reykjavík am 21. Juni 2026", locale: :de) == ["02:54"]
+      assert answer("sunrise in Reykjavik on June 21, 2026") == "2:54\u202FAM"
+    end
+
+    test "a French place is found after à" do
+      # `à` is the French `:to`. Without it only a city the tokenizer already
+      # resolved to a zone could be named, and every other answered
+      # `:no_location`.
+      assert answers("coucher du soleil à Port Moresby le 21 juin 2026", locale: :fr) == ["18:00"]
+    end
+
+    test "a French name in parentheses is one name" do
+      assert answers("lever du soleil à New Salem (Dakota du Nord) le 21 juin 2026",
+               locale: :fr
+             ) == ["05:51"]
+    end
+
+    test "a Spanish name of four words is one name" do
+      assert answers("amanecer en Ciudad Ho Chi Minh el 21 de junio de 2026", locale: :es) ==
+               ["5:32"]
+    end
+  end
+
   describe "the phase of the moon" do
     test "is named, drawn and measured" do
       # A full moon on the winter solstice of 2026, near enough.

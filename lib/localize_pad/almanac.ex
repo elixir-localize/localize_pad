@@ -406,7 +406,7 @@ defmodule LocalizePad.Almanac do
   defp named_place(tokens, locale) do
     case tokens |> Enum.drop_while(&(not preposition?(&1, locale))) |> Enum.drop(1) do
       [] -> nil
-      following -> following |> words() |> lookup(locale)
+      following -> lookup(following, locale)
     end
   end
 
@@ -419,30 +419,85 @@ defmodule LocalizePad.Almanac do
 
   defp preposition?(_token, _locale), do: false
 
-  # `Port Moresby` and `Ho Chi Minh City` are one name in several words, so the
-  # longest run wins, exactly as the tokenizer matches multi-word zone names.
-  @maximum_place_words 3
-
-  defp words(tokens) do
-    tokens
-    |> Enum.take(@maximum_place_words)
-    |> Enum.take_while(&(&1.kind == :word))
-    |> Enum.map(&String.trim(&1.source))
+  @doc false
+  @spec normalize_place(String.t()) :: String.t()
+  def normalize_place(name) do
+    # CLDR's names carry typesetting hints a reader never types: the German
+    # exemplar city for `Atlantic/Reykjavik` is `Reykja\u00ADvík`, with a soft
+    # hyphen in the middle, so `Reykjavík` as anyone would write it did not
+    # match it. Every format character is dropped from the key and from the
+    # name looked up alike, which collapses no two names in any locale.
+    #
+    # `Almanac.Cities` keys its table through this function at compile time,
+    # which is why it lives here rather than there: a module attribute cannot
+    # call its own module's functions, and `Cities` already compiles after
+    # this module.
+    name
+    |> String.replace(~r/\p{Cf}/u, "")
+    |> String.trim()
+    |> String.downcase()
   end
 
-  defp lookup([], _locale), do: nil
+  # `Port Moresby`, `Ho Chi Minh City` and `New Salem, North Dakota` are each
+  # one name in several words, so the longest run wins — exactly as the
+  # tokenizer matches multi-word zone names.
+  #
+  # The run is bounded by the longest name in the table rather than by a count
+  # of words. A count cannot bound it: `New Salem (Dakota du Nord)` is five
+  # words and seven tokens, `Saint-Jean de Terre-Neuve` three words and more
+  # tokens again, and how a name's commas, parentheses and hyphens are split
+  # is the tokenizer's business. Counting words stopped at three, so neither
+  # of those names could ever be matched.
+  # Longest first, so the longest name that matches wins.
+  defp runs(tokens) do
+    limit = Cities.maximum_length()
+
+    tokens
+    |> Stream.scan({"", nil}, &appended/2)
+    |> Stream.map(fn {text, _ending} -> text end)
+    |> Enum.take_while(&(String.length(&1) <= limit))
+    |> Enum.reverse()
+  end
+
+  # A token's text appended to the run before it, with a space wherever the
+  # reader left one — which the tokenizer records as a gap between the end of
+  # one token and the start of the next. Reassembling the line this way is
+  # what lets a name hold the punctuation CLDR writes into it.
+  defp appended(%Token{} = token, {text, ending}) do
+    {text <> separator(ending, token) <> token.source, token.start + token.length}
+  end
+
+  defp separator(nil, _token) do
+    ""
+  end
+
+  defp separator(ending, %Token{start: start}) when start > ending do
+    " "
+  end
+
+  defp separator(_ending, _token) do
+    ""
+  end
 
   # Matched in lower case and reported as typed. The reader wrote `Atlantis`
   # and the message that comes back should say `Atlantis`.
-  defp lookup(words, locale) do
+  defp lookup(tokens, locale) do
     found =
-      Enum.find_value(length(words)..1//-1, fn count ->
-        name = words |> Enum.take(count) |> Enum.join(" ") |> String.downcase()
+      Enum.find_value(runs(tokens), fn run ->
+        name = normalize_place(run)
 
         Map.get(cities(locale), name) || Map.get(cities(:en), name)
       end)
 
-    found || {:unknown, Enum.join(words, " ")}
+    found || {:unknown, words(tokens)}
+  end
+
+  # The name to report when nothing matched: the words the reader typed, and
+  # not the punctuation or the date that may follow them.
+  defp words(tokens) do
+    tokens
+    |> Enum.take_while(&(&1.kind == :word))
+    |> Enum.map_join(" ", &String.trim(&1.source))
   end
 
   # Every city IANA names a zone for, in the reader's own language. The table
