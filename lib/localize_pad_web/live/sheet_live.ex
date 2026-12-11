@@ -635,7 +635,7 @@ defmodule LocalizePadWeb.SheetLive do
                 locales is not a list anyone can enumerate. The suggestions
                 cover the common cases; the field accepts any valid BCP 47
                 tag, which is the only way `en-AU` can be asked for. --%>
-          <form :if={@show_locale} phx-change="set_locale" phx-submit="set_locale">
+          <form :if={@show_locale} id="locale" phx-change="set_locale" phx-submit="set_locale">
             <label class="flex items-center gap-2 text-sm">
               <span class="opacity-60">Locale</span>
               <input
