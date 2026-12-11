@@ -59,7 +59,7 @@ defmodule LocalizePad.Almanac do
     sigils: [domain: "answers"]
 
   alias LocalizePad.Almanac.Cities
-  alias LocalizePad.{Lexicon, Temporal, Token}
+  alias LocalizePad.{Lexicon, Name, Temporal, Token}
 
   @typedoc "The events this module answers for."
   @type event :: :sunrise | :sunset | :moonrise | :moonset | :moon_phase
@@ -419,25 +419,6 @@ defmodule LocalizePad.Almanac do
 
   defp preposition?(_token, _locale), do: false
 
-  @doc false
-  @spec normalize_place(String.t()) :: String.t()
-  def normalize_place(name) do
-    # CLDR's names carry typesetting hints a reader never types: the German
-    # exemplar city for `Atlantic/Reykjavik` is `Reykja\u00ADvík`, with a soft
-    # hyphen in the middle, so `Reykjavík` as anyone would write it did not
-    # match it. Every format character is dropped from the key and from the
-    # name looked up alike, which collapses no two names in any locale.
-    #
-    # `Almanac.Cities` keys its table through this function at compile time,
-    # which is why it lives here rather than there: a module attribute cannot
-    # call its own module's functions, and `Cities` already compiles after
-    # this module.
-    name
-    |> String.replace(~r/\p{Cf}/u, "")
-    |> String.trim()
-    |> String.downcase()
-  end
-
   # `Port Moresby`, `Ho Chi Minh City` and `New Salem, North Dakota` are each
   # one name in several words, so the longest run wins — exactly as the
   # tokenizer matches multi-word zone names.
@@ -482,14 +463,21 @@ defmodule LocalizePad.Almanac do
   # Matched in lower case and reported as typed. The reader wrote `Atlantis`
   # and the message that comes back should say `Atlantis`.
   defp lookup(tokens, locale) do
-    found =
-      Enum.find_value(runs(tokens), fn run ->
-        name = normalize_place(run)
-
-        Map.get(cities(locale), name) || Map.get(cities(:en), name)
-      end)
+    found = Enum.find_value(runs(tokens), &zone_for(&1, locale))
 
     found || {:unknown, words(tokens)}
+  end
+
+  # The reader's own language first, then English, because somebody pasting a
+  # booking confirmation is not switching locale first. The exact spelling is
+  # tried in both before either is tried with its accents folded away, so a
+  # name that matched exactly can never be answered by a folded near-miss.
+  defp zone_for(run, locale) do
+    name = Name.normalize(run)
+    folded = Name.fold(run)
+
+    Map.get(cities(locale), name) || Map.get(cities(:en), name) ||
+      Map.get(Cities.folded(locale), folded) || Map.get(Cities.folded(:en), folded)
   end
 
   # The name to report when nothing matched: the words the reader typed, and

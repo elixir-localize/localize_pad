@@ -151,6 +151,25 @@ defmodule LocalizePad.AlmanacTest do
       assert answers("amanecer en Ciudad Ho Chi Minh el 21 de junio de 2026", locale: :es) ==
                ["5:32"]
     end
+
+    test "a name typed without its accents is still the place" do
+      # CLDR spells a city as its own language does. Somebody who types
+      # `Bogota` for `Bogotá` is not making a mistake, and the exact spelling
+      # has to keep working too.
+      assert answers("amanecer en Bogota el 21 de junio de 2026", locale: :es) == ["5:46"]
+      assert answers("amanecer en Bogotá el 21 de junio de 2026", locale: :es) == ["5:46"]
+      assert answers("Sonnenaufgang in Zurich am 21. Juni 2026", locale: :de) == ["05:29"]
+      assert answers("Sonnenaufgang in Zürich am 21. Juni 2026", locale: :de) == ["05:29"]
+      assert answer("sunrise in Sao Paulo on June 21, 2026") == "6:47\u202FAM"
+      assert answer("sunrise in São Paulo on June 21, 2026") == "6:47\u202FAM"
+    end
+
+    test "a Japanese name keeps its voiced consonants" do
+      # Folding accents must not reach kana: `アムステルダム` would become
+      # `アムステルタム`, which is not Amsterdam.
+      assert answers("アムステルダムの日の出 2026年6月21日", locale: :ja) == ["8:40"]
+      assert answers("東京の日の出 2026年6月21日", locale: :ja) == ["6:40"]
+    end
   end
 
   describe "the phase of the moon" do

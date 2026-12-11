@@ -17,6 +17,7 @@ defmodule LocalizePad.Currency.Names do
   # is no cycle.
 
   alias LocalizePad.Currency
+  alias LocalizePad.Name
 
   @locales LocalizePad.Locales.Baked.locales()
 
@@ -33,11 +34,26 @@ defmodule LocalizePad.Currency.Names do
             {id, Currency.build_names(locale)}
           end)
 
+  # The same names with their accents folded away, read only after the exact
+  # name has missed.
+  @folded (for {id, names} <- @names, into: %{} do
+             {id, Name.folded_index(names)}
+           end)
+
   @doc false
   @spec get(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
   def get(locale) do
     case Localize.Locale.cldr_locale_id_from(locale) do
       {:ok, id} -> Map.get(@names, id, %{})
+      {:error, _reason} -> %{}
+    end
+  end
+
+  @doc false
+  @spec folded(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def folded(locale) do
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> Map.get(@folded, id, %{})
       {:error, _reason} -> %{}
     end
   end

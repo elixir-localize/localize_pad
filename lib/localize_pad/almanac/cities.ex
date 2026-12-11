@@ -16,6 +16,7 @@ defmodule LocalizePad.Almanac.Cities do
   # the part CLDR has translated.
 
   alias LocalizePad.Almanac
+  alias LocalizePad.Name
 
   @locales LocalizePad.Locales.Baked.locales()
 
@@ -37,10 +38,20 @@ defmodule LocalizePad.Almanac.Cities do
                for zone <- Almanac.zones(),
                    {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
                    into: %{} do
-                 {Almanac.normalize_place(city), zone}
+                 {Name.normalize(city), zone}
                end
 
              {id, cities}
+           end)
+
+  # The same names with their accents folded away, tried only after the exact
+  # name has missed. CLDR writes the city as its own language spells it, so a
+  # reader who types `Bogota` for `Bogotá` or `Reykjavik` for `Reykjavík` is
+  # not making a mistake. No two names in any locale fold to one today; if
+  # ever two do, the first by name wins and the exact spelling still reaches
+  # both.
+  @folded (for {id, cities} <- @cities, into: %{} do
+             {id, Name.folded_index(cities)}
            end)
 
   # The longest name in any locale, in characters. A reader's words are
@@ -59,6 +70,15 @@ defmodule LocalizePad.Almanac.Cities do
   def get(locale) do
     case Localize.Locale.cldr_locale_id_from(locale) do
       {:ok, id} -> Map.get(@cities, id, %{})
+      {:error, _reason} -> %{}
+    end
+  end
+
+  @doc false
+  @spec folded(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def folded(locale) do
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> Map.get(@folded, id, %{})
       {:error, _reason} -> %{}
     end
   end

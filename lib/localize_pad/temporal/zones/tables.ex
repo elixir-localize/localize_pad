@@ -16,6 +16,7 @@ defmodule LocalizePad.Temporal.Zones.Tables do
   # compiles after `Zones`, which depends on it only at run time, so there is
   # no cycle.
 
+  alias LocalizePad.Name
   alias LocalizePad.Temporal.Zones
 
   @locales LocalizePad.Locales.Baked.locales()
@@ -40,15 +41,17 @@ defmodule LocalizePad.Temporal.Zones.Tables do
                 {id, Zones.build_countries(locale)}
               end)
 
-  # English cities first, then the names written in `Zones` — the order
-  # `known_names/0` has always returned, which matters because `sort_by/2` is
-  # stable and many names are the same length.
-  @known_names @cities
-               |> Map.fetch!(:en)
-               |> Map.keys()
-               |> Kernel.++(Zones.authored_names())
-               |> Enum.uniq()
-               |> Enum.sort_by(&(-String.length(&1)))
+  # The same names with their accents folded away, tried only after every
+  # exact name has missed. CLDR writes a city and a country as its own
+  # language spells them, so a reader who types `Bogota` for `Bogotá` or
+  # `Zurich` for `Zürich` is not making a mistake.
+  @folded_cities (for {id, cities} <- @cities, into: %{} do
+                    {id, Name.folded_index(cities)}
+                  end)
+
+  @folded_countries (for {id, countries} <- @countries, into: %{} do
+                       {id, Name.folded_index(countries)}
+                     end)
 
   @doc false
   @spec cities(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
@@ -69,8 +72,20 @@ defmodule LocalizePad.Temporal.Zones.Tables do
   end
 
   @doc false
-  @spec known_names() :: [String.t()]
-  def known_names do
-    @known_names
+  @spec folded_cities(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def folded_cities(locale) do
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> Map.get(@folded_cities, id, %{})
+      {:error, _reason} -> %{}
+    end
+  end
+
+  @doc false
+  @spec folded_countries(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
+  def folded_countries(locale) do
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, id} -> Map.get(@folded_countries, id, %{})
+      {:error, _reason} -> %{}
+    end
   end
 end

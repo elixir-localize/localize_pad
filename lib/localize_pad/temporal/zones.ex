@@ -33,6 +33,7 @@ defmodule LocalizePad.Temporal.Zones do
   """
 
   alias LocalizePad.Locales
+  alias LocalizePad.Name
   alias LocalizePad.Temporal.Zones.Tables
 
   defstruct [:name]
@@ -204,6 +205,10 @@ defmodule LocalizePad.Temporal.Zones do
     "zrh" => "Europe/Zurich"
   }
 
+  @folded_aliases Name.folded_index(@aliases)
+  @folded_country_names Name.folded_index(@countries)
+  @folded_airports Name.folded_index(@airports)
+
   @doc """
   Resolves a name to a zone.
 
@@ -233,22 +238,9 @@ defmodule LocalizePad.Temporal.Zones do
   """
   @spec resolve(String.t(), Locales.locale()) :: {:ok, t()} | :error
   def resolve(name, locale \\ :en) when is_binary(name) do
-    key = name |> String.trim() |> String.downcase()
-
-    # The reader's own names first, then the identifier-derived ones. A German
-    # sheet should understand `Tokio`, and it should not stop understanding
-    # `Tokyo` — the IANA name is what half the world's software prints, and
-    # somebody pasting a booking confirmation is not switching locale first.
-    with :error <- Map.fetch(cities(locale), key),
-         :error <- Map.fetch(cities(:en), key),
-         :error <- Map.fetch(@aliases, key),
-         :error <- Map.fetch(countries(locale), key),
-         :error <- Map.fetch(countries(:en), key),
-         :error <- Map.fetch(@countries, key),
-         :error <- Map.fetch(@airports, key) do
-      via_calendrical(name)
-    else
-      {:ok, zone} -> {:ok, %__MODULE__{name: zone}}
+    case zone_for(name, locale) do
+      nil -> via_calendrical(name)
+      zone -> {:ok, %__MODULE__{name: zone}}
     end
   end
 
@@ -274,6 +266,31 @@ defmodule LocalizePad.Temporal.Zones do
     Tables.countries(locale)
   end
 
+  # The reader's own names first, then the identifier-derived ones. A German
+  # sheet should understand `Tokio`, and it should not stop understanding
+  # `Tokyo` — the IANA name is what half the world's software prints, and
+  # somebody pasting a booking confirmation is not switching locale first.
+  #
+  # Every exact name is tried before any folded one, so a name that matched
+  # exactly can never be answered instead by a near-miss on somebody else's
+  # accents.
+  defp zone_for(name, locale) do
+    exact_zone(Name.normalize(name), locale) || folded_zone(Name.fold(name), locale)
+  end
+
+  defp exact_zone(key, locale) do
+    Map.get(cities(locale), key) || Map.get(cities(:en), key) || Map.get(@aliases, key) ||
+      Map.get(countries(locale), key) || Map.get(countries(:en), key) ||
+      Map.get(@countries, key) || Map.get(@airports, key)
+  end
+
+  defp folded_zone(key, locale) do
+    Map.get(Tables.folded_cities(locale), key) || Map.get(Tables.folded_cities(:en), key) ||
+      Map.get(@folded_aliases, key) || Map.get(Tables.folded_countries(locale), key) ||
+      Map.get(Tables.folded_countries(:en), key) || Map.get(@folded_country_names, key) ||
+      Map.get(@folded_airports, key)
+  end
+
   @doc false
   @spec build_countries(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
   def build_countries(locale) do
@@ -285,7 +302,7 @@ defmodule LocalizePad.Temporal.Zones do
         Localize.DateTime.Timezone.timezone_count_for_territory(territory) == {:ok, 1},
         {:ok, name} <- [Localize.Territory.display_name(territory, locale: locale)],
         into: %{} do
-      {name |> String.trim() |> String.downcase(), zone}
+      {Name.normalize(name), zone}
     end
   end
 
@@ -295,7 +312,7 @@ defmodule LocalizePad.Temporal.Zones do
     for zone <- @zones,
         {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
         into: %{} do
-      {city |> String.trim() |> String.downcase(), zone}
+      {Name.normalize(city), zone}
     end
   end
 
@@ -333,35 +350,4 @@ defmodule LocalizePad.Temporal.Zones do
   """
   @spec zones() :: [String.t()]
   def zones, do: @zones
-
-  @doc """
-  Returns every name this module recognises.
-
-  Used by the tokenizer to match multi-word names such as `New York` before
-  their individual words are classified.
-
-  ### Returns
-
-  * A list of lowercased names, longest first.
-
-  ### Examples
-
-      iex> "new york" in LocalizePad.Temporal.Zones.known_names()
-      true
-
-  """
-  @spec known_names() :: [String.t()]
-  def known_names do
-    Tables.known_names()
-  end
-
-  # The names written in this file rather than read from CLDR, in the order
-  # `known_names/0` has always listed them. `Zones.Tables` reads them while it
-  # compiles, because a module attribute cannot reach another module's
-  # attributes.
-  @doc false
-  @spec authored_names() :: [String.t()]
-  def authored_names do
-    Enum.flat_map([@aliases, @countries, @airports], &Map.keys/1)
-  end
 end

@@ -326,6 +326,40 @@ defmodule LocalizePad.LanguagesTest do
       # The United States has twenty-nine, so its name says nothing about which.
       assert Zones.resolve("Vereinigte Staaten", :de) == :error
     end
+
+    test "a zone name typed without its accents still resolves" do
+      assert {:ok, %Zones{name: "Europe/Zurich"}} = Zones.resolve("Zurich", :de)
+      assert {:ok, %Zones{name: "Europe/Zurich"}} = Zones.resolve("Zürich", :de)
+      assert {:ok, %Zones{name: "America/Sao_Paulo"}} = Zones.resolve("Sao Paulo", :en)
+      assert {:ok, %Zones{name: "America/Sao_Paulo"}} = Zones.resolve("São Paulo", :en)
+      assert {:ok, %Zones{name: "America/Bogota"}} = Zones.resolve("Bogota", :es)
+    end
+
+    test "a zone name CLDR writes with a soft hyphen resolves without one" do
+      # The German name for `Atlantic/Reykjavik` carries a soft hyphen where
+      # the word may break. Nobody types one.
+      assert {:ok, %Zones{name: "Atlantic/Reykjavik"}} = Zones.resolve("Reykjavík", :de)
+      assert {:ok, %Zones{name: "Atlantic/Reykjavik"}} = Zones.resolve("Reykjavik", :de)
+    end
+
+    test "a Japanese zone name keeps its voiced consonants" do
+      assert {:ok, %Zones{name: "Europe/Amsterdam"}} = Zones.resolve("アムステルダム", :ja)
+      assert {:ok, %Zones{name: "Asia/Jakarta"}} = Zones.resolve("ジャカルタ", :ja)
+      assert {:ok, %Zones{name: "Europe/Berlin"}} = Zones.resolve("ベルリン", :ja)
+    end
+
+    test "an ordinary word is still not a zone" do
+      assert Zones.resolve("breakfast", :en) == :error
+      assert Zones.resolve("Frühstück", :de) == :error
+    end
+
+    test "a currency name typed without its accents still resolves" do
+      alias LocalizePad.Currency
+
+      assert Currency.resolve_name("dólares australianos", :es) == {:ok, :AUD}
+      assert Currency.resolve_name("dolares australianos", :es) == {:ok, :AUD}
+      assert Currency.resolve_name("Australian dollars", :en) == {:ok, :AUD}
+    end
   end
 
   describe "ordinals come from the locale's rule sets, so the paradigm comes with them" do

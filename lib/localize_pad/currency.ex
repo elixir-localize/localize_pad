@@ -30,6 +30,7 @@ defmodule LocalizePad.Currency do
 
   alias LocalizePad.Currency.Names
   alias LocalizePad.Locales
+  alias LocalizePad.Name
 
   # Symbols that name a currency outright. `$` is deliberately absent: it
   # depends on the locale and is resolved separately.
@@ -153,32 +154,12 @@ defmodule LocalizePad.Currency do
   """
   @spec resolve_name(String.t(), Locales.locale()) :: {:ok, atom()} | :error
   def resolve_name(name, locale) when is_binary(name) do
-    Map.fetch(names(locale), normalize(name))
-  end
-
-  @doc """
-  Every currency name this locale knows, longest first.
-
-  Used by the tokenizer to match `Australian dollar` before its words are
-  classified separately.
-
-  ### Arguments
-
-  * `locale` - the locale whose currency names apply.
-
-  ### Returns
-
-  * A list of lowercased names.
-
-  ### Examples
-
-      iex> "australian dollar" in LocalizePad.Currency.known_names(:en)
-      true
-
-  """
-  @spec known_names(Locales.locale()) :: [String.t()]
-  def known_names(locale) do
-    locale |> names() |> Map.keys() |> Enum.sort_by(&(-String.length(&1)))
+    # The exact name first, then the same name with its accents folded away:
+    # CLDR writes `dólares australianos`, and a reader who types `dolares` is
+    # not making a mistake.
+    with :error <- Map.fetch(names(locale), Name.normalize(name)) do
+      Map.fetch(Names.folded(locale), Name.fold(name))
+    end
   end
 
   # Name to code, from CLDR's own currency names — the display name and both
@@ -203,15 +184,13 @@ defmodule LocalizePad.Currency do
             name <- [currency.name | Map.values(currency.count || %{})],
             is_binary(name),
             into: %{} do
-          {normalize(name), code}
+          {Name.normalize(name), code}
         end
 
       _absent ->
         %{}
     end
   end
-
-  defp normalize(name), do: name |> String.trim() |> String.downcase()
 
   # `$` means the reader's own dollar — but only where the reader's currency is
   # actually written `$`. That holds for the US, Australia, Canada, Singapore
