@@ -1,5 +1,8 @@
 # How much of the localized expression is CLDR, and how much is a hand-authored lexicon
 
+**Status:** reference, 2026-12-11
+
+
 The thesis behind LocalizePad is that a locale can be added for a page of operator words rather than a translation project, because everything *except* those words comes from CLDR. This is the measurement of that claim.
 
 ## The answer

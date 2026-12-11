@@ -134,7 +134,15 @@ defmodule LocalizePad.MixProject do
         "esbuild localize_pad --minify",
         "phx.digest"
       ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      # The gates that are run at the end of a batch. Dialyzer is deliberately
+      # absent: CI runs it, and it is too slow to sit in front of every commit.
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --unused",
+        "format",
+        "credo --strict",
+        "test"
+      ]
     ]
   end
 end

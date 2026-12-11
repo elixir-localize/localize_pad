@@ -192,8 +192,6 @@ defmodule LocalizePad.Parser do
          # duration. See `LocalizePad.Temporal.Relative`.
          :error <- Relative.match(tokens, options) do
       parse_expression_tokens(tokens, variables)
-    else
-      {:ok, node} -> {:ok, node}
     end
   end
 

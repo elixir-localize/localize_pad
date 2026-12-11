@@ -1,8 +1,8 @@
 # LocalizePad — a conversational, localized notepad calculator
 
-A plan for a Soulver-style notepad calculator built on Unity, Localize, Money and Tempo, deployed as a Phoenix/LiveView app.
+**Status:** in progress, 2026-12-11
 
-Status: research + design. No code written yet. Decisions marked **[DECIDE]** need your call.
+A plan for a Soulver-style notepad calculator built on Unity, Localize, Money and Tempo, deployed as a Phoenix/LiveView app. The app is built and deployed; what remains open is tracked in [TODO.md](../TODO.md), and the decisions marked **[DECIDE]** below that are still open need a call.
 
 ---
 
