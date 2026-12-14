@@ -20,6 +20,11 @@ defmodule LocalizePad.Refusal do
   @doc """
   A short, localized explanation of a refusal.
 
+  A message that drops the reader's own words into a frame isolates them, as
+  TR35's default bidi strategy asks: the `\\u2068` and `\\u2069` below are
+  the isolates around `{$example}`, and they are what keeps a right-to-left
+  name from reordering the sentence it sits in.
+
   ### Arguments
 
   * `reason` - the reason from `t:LocalizePad.Line.t/0`'s `:error`.
@@ -35,7 +40,10 @@ defmodule LocalizePad.Refusal do
   ### Examples
 
       iex> LocalizePad.Refusal.message({:undeclared_rate, "VAT"}, locale: :en)
-      "no rate declared — add VAT = 20%"
+      "no rate declared — add \\u2068VAT = 20%\\u2069"
+
+      iex> LocalizePad.Refusal.message({:interval, :order}, locale: :en)
+      "ends before it starts — name the years, or swap the ends"
 
       iex> LocalizePad.Refusal.message(:no_expression, locale: :en)
       nil
@@ -96,7 +104,37 @@ defmodule LocalizePad.Refusal do
     with_locale(options, fn -> ~t"when? — add #{example = "trip from March 3"}" end)
   end
 
-  def message(_reason, _options), do: nil
+  # An interval whose ends do not make a span. Unlike most refusals this one
+  # always speaks: `:no_expression` fires on every line of prose, so a message
+  # there would be noise on every sheet, but these fire only when the reader
+  # has written something interval-shaped and it did not work.
+  #
+  # Two causes, one message, because the reader cannot tell them apart from
+  # what they typed: a span late in the year whose ends were read into
+  # different years — `April 12 to June 15` written in December makes April
+  # 2027 — and a span written back to front.
+  def message({:interval, :order}, options) do
+    with_locale(options, fn -> ~t"ends before it starts — name the years, or swap the ends" end)
+  end
+
+  def message({:interval, :calendars}, options) do
+    with_locale(options, fn -> ~t"two calendars in one span — write both ends in one" end)
+  end
+
+  def message({:interval, :zones}, options) do
+    with_locale(options, fn -> ~t"two zones in one span — write both ends in one" end)
+  end
+
+  # `:open`, `:duration`, `:empty` and `:not_values`: the ends are not two
+  # points in time, and naming which is not something the reader can act on.
+  # What they can act on is the shape the line wanted.
+  def message({:interval, _reason}, options) do
+    with_locale(options, fn -> ~t"not a span — try two dates, earliest first" end)
+  end
+
+  def message(_reason, _options) do
+    nil
+  end
 
   defp with_locale(options, fun) do
     locale =

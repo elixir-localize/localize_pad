@@ -21,7 +21,7 @@ msgstr "nein"
 msgid "yes"
 msgstr "ja"
 
-#: lib/localize_pad/value.ex:314
+#: lib/localize_pad/value.ex:318
 #, elixir-autogen, icu-format
 msgid "{$count} dates · {$listed} …"
 msgstr ""
@@ -42,22 +42,22 @@ msgstr "welcher Ort? — versuche {$example}"
 msgid "where is {$name}?"
 msgstr "wo liegt {$name}?"
 
-#: lib/localize_pad/trip.ex:313
+#: lib/localize_pad/trip.ex:423
 #, elixir-autogen, icu-format
 msgid "{$nights} nights"
 msgstr ".input {$nights :number}\n.match $nights\none {{{$nights} Nacht}}\n*   {{{$nights} Nächte}}\n"
 
-#: lib/localize_pad/trip.ex:333
+#: lib/localize_pad/trip.ex:443
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, exactly"
 msgstr ".input {$nights :number}\n.match $nights\none {{{$nights} Nacht, genau}}\n*   {{{$nights} Nächte, genau}}\n"
 
-#: lib/localize_pad/trip.ex:328
+#: lib/localize_pad/trip.ex:438
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$over} over"
 msgstr ".input {$nights :number}\n.input {$over :number}\n.match $nights\none {{{$nights} Nacht, {$over} zu viel}}\n*   {{{$nights} Nächte, {$over} zu viel}}\n"
 
-#: lib/localize_pad/trip.ex:320
+#: lib/localize_pad/trip.ex:430
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$spare} to spare"
 msgstr ".input {$nights :number}\n.input {$spare :number}\n.match $nights\none {{{$nights} Nacht, {$spare} übrig}}\n*   {{{$nights} Nächte, {$spare} übrig}}\n"
@@ -92,47 +92,67 @@ msgstr "der Mond geht dort an diesem Tag nicht auf"
 msgid "the moon does not set there that day"
 msgstr "der Mond geht dort an diesem Tag nicht unter"
 
-#: lib/localize_pad/almanac.ex:255
+#: lib/localize_pad/almanac.ex:267
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "Erstes Viertel"
 
-#: lib/localize_pad/almanac.ex:257
+#: lib/localize_pad/almanac.ex:269
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "Vollmond"
 
-#: lib/localize_pad/almanac.ex:259
+#: lib/localize_pad/almanac.ex:271
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "Letztes Viertel"
 
-#: lib/localize_pad/almanac.ex:253
+#: lib/localize_pad/almanac.ex:265
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "Neumond"
 
-#: lib/localize_pad/almanac.ex:260
+#: lib/localize_pad/almanac.ex:272
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "Abnehmende Sichel"
 
-#: lib/localize_pad/almanac.ex:258
+#: lib/localize_pad/almanac.ex:270
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "Abnehmender Dreiviertelmond"
 
-#: lib/localize_pad/almanac.ex:254
+#: lib/localize_pad/almanac.ex:266
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "Zunehmende Sichel"
 
-#: lib/localize_pad/almanac.ex:256
+#: lib/localize_pad/almanac.ex:268
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "Zunehmender Dreiviertelmond"
 
-#: lib/localize_pad/almanac.ex:240
+#: lib/localize_pad/almanac.ex:252
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · {$lit} beleuchtet"
+
+#: lib/localize_pad/refusal.ex:109
+#, elixir-autogen, icu-format
+msgid "ends before it starts — name the years, or swap the ends"
+msgstr "endet vor dem Anfang — nenne die Jahre oder vertausche die Enden"
+
+#: lib/localize_pad/refusal.ex:124
+#, elixir-autogen, icu-format
+msgid "not a span — try two dates, earliest first"
+msgstr "kein Zeitraum — versuche zwei Daten, das frühere zuerst"
+
+#: lib/localize_pad/refusal.ex:113
+#, elixir-autogen, icu-format
+msgid "two calendars in one span — write both ends in one"
+msgstr "zwei Kalender in einem Zeitraum — schreibe beide Enden in einem Kalender"
+
+#: lib/localize_pad/refusal.ex:117
+#, elixir-autogen, icu-format
+msgid "two zones in one span — write both ends in one"
+msgstr "zwei Zeitzonen in einem Zeitraum — schreibe beide Enden in einer Zeitzone"

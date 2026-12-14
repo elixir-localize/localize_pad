@@ -21,7 +21,7 @@ msgstr "いいえ"
 msgid "yes"
 msgstr "はい"
 
-#: lib/localize_pad/value.ex:314
+#: lib/localize_pad/value.ex:318
 #, elixir-autogen, icu-format
 msgid "{$count} dates · {$listed} …"
 msgstr ""
@@ -42,22 +42,22 @@ msgstr "どこの場所ですか — {$example} のように書いてくださ�
 msgid "where is {$name}?"
 msgstr "{$name} はどこですか"
 
-#: lib/localize_pad/trip.ex:313
+#: lib/localize_pad/trip.ex:423
 #, elixir-autogen, icu-format
 msgid "{$nights} nights"
 msgstr ".input {$nights :number}\n{{{$nights} 泊}}\n"
 
-#: lib/localize_pad/trip.ex:333
+#: lib/localize_pad/trip.ex:443
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, exactly"
 msgstr ".input {$nights :number}\n{{{$nights} 泊、ちょうど}}\n"
 
-#: lib/localize_pad/trip.ex:328
+#: lib/localize_pad/trip.ex:438
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$over} over"
 msgstr ".input {$nights :number}\n.input {$over :number}\n{{{$nights} 泊、{$over} 泊超過}}\n"
 
-#: lib/localize_pad/trip.ex:320
+#: lib/localize_pad/trip.ex:430
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$spare} to spare"
 msgstr ".input {$nights :number}\n.input {$spare :number}\n{{{$nights} 泊、{$spare} 泊の余裕}}\n"
@@ -92,47 +92,67 @@ msgstr "その日、そこでは月の出がありません"
 msgid "the moon does not set there that day"
 msgstr "その日、そこでは月の入りがありません"
 
-#: lib/localize_pad/almanac.ex:255
+#: lib/localize_pad/almanac.ex:267
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "上弦の月"
 
-#: lib/localize_pad/almanac.ex:257
+#: lib/localize_pad/almanac.ex:269
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "満月"
 
-#: lib/localize_pad/almanac.ex:259
+#: lib/localize_pad/almanac.ex:271
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "下弦の月"
 
-#: lib/localize_pad/almanac.ex:253
+#: lib/localize_pad/almanac.ex:265
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "新月"
 
-#: lib/localize_pad/almanac.ex:260
+#: lib/localize_pad/almanac.ex:272
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "有明月"
 
-#: lib/localize_pad/almanac.ex:258
+#: lib/localize_pad/almanac.ex:270
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "十六夜月"
 
-#: lib/localize_pad/almanac.ex:254
+#: lib/localize_pad/almanac.ex:266
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "三日月"
 
-#: lib/localize_pad/almanac.ex:256
+#: lib/localize_pad/almanac.ex:268
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "十三夜月"
 
-#: lib/localize_pad/almanac.ex:240
+#: lib/localize_pad/almanac.ex:252
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · 輝面比 {$lit}"
+
+#: lib/localize_pad/refusal.ex:109
+#, elixir-autogen, icu-format
+msgid "ends before it starts — name the years, or swap the ends"
+msgstr "終わりが始まりより前です — 年を書くか、前後を入れ替えてください"
+
+#: lib/localize_pad/refusal.ex:124
+#, elixir-autogen, icu-format
+msgid "not a span — try two dates, earliest first"
+msgstr "期間になりません — 日付を二つ、早い方を先に書いてください"
+
+#: lib/localize_pad/refusal.ex:113
+#, elixir-autogen, icu-format
+msgid "two calendars in one span — write both ends in one"
+msgstr "一つの期間に二つの暦があります — 両端を同じ暦で書いてください"
+
+#: lib/localize_pad/refusal.ex:117
+#, elixir-autogen, icu-format
+msgid "two zones in one span — write both ends in one"
+msgstr "一つの期間に二つのタイムゾーンがあります — 両端を同じゾーンで書いてください"

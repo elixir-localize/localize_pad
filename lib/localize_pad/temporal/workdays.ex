@@ -31,6 +31,7 @@ defmodule LocalizePad.Temporal.Workdays do
   """
 
   alias LocalizePad.{Lexicon, Token}
+  alias Tempo.IntervalEndpointsError
 
   @type node_type :: {:workdays, atom(), map()}
 
@@ -180,7 +181,7 @@ defmodule LocalizePad.Temporal.Workdays do
   def evaluate(:between, slots, options) do
     with {:ok, from} <- resolve(slots.from, options),
          {:ok, to} <- resolve(slots.to, options),
-         {:ok, interval} <- Tempo.Interval.new(from: from, to: to) do
+         {:ok, interval} <- interval(from, to) do
       Tempo.count_workdays(interval, slots.territory)
     end
   end
@@ -196,6 +197,21 @@ defmodule LocalizePad.Temporal.Workdays do
          {:ok, date} <- Tempo.to_date(tempo) do
       Localize.Calendar.localize(date, :day_of_week, locale: slots.locale)
     end
+  end
+
+  # Tempo's own error names both endpoints as `~o` sigils, which the reader
+  # neither wrote nor can read. Only the reason is theirs to act on, so that
+  # is what travels on as the line's error.
+  defp interval(from, to) do
+    retag(Tempo.Interval.new(from: from, to: to))
+  end
+
+  defp retag({:error, %IntervalEndpointsError{reason: reason}}) do
+    {:error, {:interval, reason}}
+  end
+
+  defp retag(result) do
+    result
   end
 
   defp resolve(fields, options) do

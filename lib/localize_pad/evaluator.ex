@@ -539,7 +539,7 @@ defmodule LocalizePad.Evaluator do
   defp apply_operator(:sub, %Tempo{} = left, %Tempo{} = right) do
     case {Tempo.to_date(left), Tempo.to_date(right)} do
       {{:ok, from}, {:ok, to}} ->
-        Localize.Duration.new(from, to)
+        span(Localize.Duration.new(from, to), from, to)
 
       # Time-only values have no date to span across, so they get the
       # clock-time reading instead.
@@ -550,6 +550,27 @@ defmodule LocalizePad.Evaluator do
 
   defp apply_operator(operator, left, right) do
     {:error, {:unsupported_operation, operator, describe(left), describe(right)}}
+  end
+
+  # `Localize.Duration.new/2` refuses with an `ArgumentError` whose message is
+  # written for a developer, in English, and names the dates as `~D` sigils.
+  # It refuses for one of two reasons, and both are visible in the operands
+  # themselves, so the reason is read from those rather than from the message
+  # — which would tie this to Localize's wording and break on a reword.
+  defp span({:error, _reason}, from, to) do
+    {:error, {:interval, span_reason(from, to)}}
+  end
+
+  defp span(result, _from, _to) do
+    result
+  end
+
+  defp span_reason(%{calendar: calendar}, %{calendar: other}) when calendar != other do
+    :calendars
+  end
+
+  defp span_reason(_from, _to) do
+    :order
   end
 
   # ── Prepositional phrases ───────────────────────────────────────────────

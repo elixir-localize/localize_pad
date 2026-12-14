@@ -10,6 +10,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **Japanese relative dates** — `3日前` answers `3` and `2ヶ月前` refuses. Not a parser gap: `3日` alone tokenises to a *date* (the 3rd of the month), `日` and `ヶ月` are not units, and `日前` arrives as one glued `:word` token, so the deictic has to switch `N日` from a date to a duration in the tokenizer.
 
+* [ ] **A Japanese date is silently ignored in an almanac line** — `アムステルダムの日の出 2026年6月21日` answers 8:41, exactly what the same line answers with no date at all, while `sunrise in Amsterdam on June 21, 2026` answers 5:18. The date never binds, so every Japanese almanac line reports today. Found 2026-12-12.
+
+* [ ] **`almanac_test.exs:167` asserts a value that changes every day** — because of the item above it pins *today's* Amsterdam sunrise, so it passed at 8:40 on 11 December and failed at 8:41 on the 12th. The Tokyo line beside it has the same flaw and rots more slowly only because sunrise moves little near the solstice. Fixing the date binding fixes the test; until then it fails daily.
+
 * [ ] **A bare date in an interval picks its year independently of the other end** — `workdays from April 12 to June 15` is the moduledoc's own example and it fails once today is past April 12: the first endpoint resolves to next April (2027) and the second to this June (2026), so Tempo refuses an inverted interval. Both endpoints should resolve against one another, not each against today. Found 2026-12-11; the test and the example sheet both pass because they write the years out.
 
 * [ ] **An interval error renders as a blank answer** — the `Tempo.IntervalEndpointsError` from the item above reaches the line with no formatted value and nothing is shown, so the reader gets neither an answer nor a reason. Every other refusal shows something.
