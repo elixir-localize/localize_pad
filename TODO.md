@@ -10,11 +10,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **Japanese relative dates** — `3日前` answers `3` and `2ヶ月前` refuses. Not a parser gap: `3日` alone tokenises to a *date* (the 3rd of the month), `日` and `ヶ月` are not units, and `日前` arrives as one glued `:word` token, so the deictic has to switch `N日` from a date to a duration in the tokenizer.
 
-* [ ] **A Japanese date is silently ignored in an almanac line** — `アムステルダムの日の出 2026年6月21日` answers 8:41, exactly what the same line answers with no date at all, while `sunrise in Amsterdam on June 21, 2026` answers 5:18. The date never binds, so every Japanese almanac line reports today. `Almanac.match/2` returns `date: nil` for the line, with or without the date, which is where to start. Found 2026-12-12.
-
 * [ ] **A bare date in an interval picks its year independently of the other end** — `workdays from April 12 to June 15` is the moduledoc's own example and it fails once today is past April 12: the first endpoint resolves to next April (2027) and the second to this June (2026), so Tempo refuses an inverted interval. Both endpoints should resolve against one another, not each against today. Found 2026-12-11; the test and the example sheet both pass because they write the years out.
-
-* [ ] **An interval error renders as a blank answer** — the `Tempo.IntervalEndpointsError` from the item above reaches the line with no formatted value and nothing is shown, so the reader gets neither an answer nor a reason. Every other refusal shows something.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
@@ -33,6 +29,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A Japanese date binds** — the scanner's CJK candidate span began at the kanji before the date, so `東京 2026年6月21日` was carved whole and `日の出2026年6月21日` as `出2026年6月21日`, neither of which parses. The span now begins at the digit. Era dates worked for the first time in the same change: `parse_era/3` asked for CLDR's `:japanese` calendar type where a module is required, so every era date had failed twice and reached the reader as a bare number. 2026-12-14.
 
 * [x] **An almanac test no longer asks the clock** — `a Japanese name keeps its voiced consonants` pinned today's Amsterdam sunrise and so failed every day the sun moved. It now asserts what it claims, at `Almanac.match/2`: `アムステルダム` resolves to `Europe/Amsterdam`, the devoiced `アムステルタム` resolves to nothing at all. 2026-12-14.
 

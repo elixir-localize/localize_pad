@@ -186,13 +186,30 @@ defmodule LocalizePad.AlmanacTest do
       assert place("アムステルタムの日の出", locale: :ja) == nil
       assert place("東京の日の出", locale: :ja) == "Asia/Tokyo"
 
-      # And the line answers end to end. The time itself cannot be pinned
-      # here: `2026年6月21日` is dropped on the way in, so the answer is for
-      # today whatever date the line names. That is a defect of its own, and
-      # it is recorded in `TODO.md` rather than papered over with whatever
-      # time the clock happens to give.
-      assert [answer] = answers("アムステルダムの日の出", locale: :ja)
-      assert answer =~ ~r/\d/
+      # And the line answers end to end, for the date it names rather than for
+      # today. The dates are the same published ones the English lines above
+      # are checked against, which is the point: a Japanese sheet and an
+      # English one asking the same question agree to the minute.
+      assert answers("アムステルダムの日の出 2026年6月21日", locale: :ja) == ["5:18"]
+      assert answers("東京の日の出 2026年6月21日", locale: :ja) == ["4:25"]
+      assert answers("東京の日の入 2026年6月21日", locale: :ja) == ["19:00"]
+    end
+
+    test "a Japanese date binds, spaced or not" do
+      # The date used to be dropped, so every Japanese almanac line answered
+      # for today whatever date it named. Both spellings have to work: a
+      # Japanese line writes no space before the date as readily as it writes
+      # one.
+      assert answers("東京の日の出 2026年6月21日", locale: :ja) == ["4:25"]
+      assert answers("東京の日の出2026年6月21日", locale: :ja) == ["4:25"]
+
+      # A day without a year binds too, but to whichever June 21 is nearest
+      # today, so only the binding is asserted here and not the time. The
+      # year-less form is the one that always worked: no year means no 年,
+      # and 年 is what the broken span needed to match.
+      assert place("東京の日の出 6月21日", locale: :ja) == "Asia/Tokyo"
+      assert [answer] = answers("東京の日の出 6月21日", locale: :ja)
+      assert answer =~ ~r/^\d{1,2}:\d{2}$/
     end
   end
 

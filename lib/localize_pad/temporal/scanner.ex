@@ -33,6 +33,7 @@ defmodule LocalizePad.Temporal.Scanner do
 
   """
 
+  alias Calendrical.Japanese
   alias LocalizePad.Temporal.Scanner.CalendarNames
 
   # Longest candidate window, in words. The binding case is Spanish:
@@ -217,9 +218,15 @@ defmodule LocalizePad.Temporal.Scanner do
   # does. Gated on the era shape rather than tried for everything: a second
   # parse of every failed window would widen the net that the shape filter
   # exists to keep narrow.
+  #
+  # The calendar is the module, not CLDR's `:japanese` calendar type. The type
+  # was what this asked for until 2026-12-14, and `Localize` answered every
+  # such call with `UnknownCalendarError`, so no era date had ever parsed: the
+  # second attempt failed as surely as the first and `令和8年7月3日` reached the
+  # reader as the number 8.
   defp parse_era(source, locale, reason) do
     if Regex.match?(@era_year, source) do
-      case Calendrical.parse(source, locale: locale, calendar: :japanese, as: :map) do
+      case Calendrical.parse(source, locale: locale, calendar: Japanese, as: :map) do
         {:ok, fields} -> {:ok, fields}
         _still_not_a_date -> {:error, reason}
       end
@@ -286,7 +293,18 @@ defmodule LocalizePad.Temporal.Scanner do
 
   # A full CJK date, longest form first. Used to carve candidates out of an
   # unspaced run; the shape filter above decides whether one is worth parsing.
-  @date_cjk_span ~r/\p{Han}{1,4}\s*\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日/u
+  #
+  # The candidate begins at a digit, never at the era name before it. A
+  # `\p{Han}{1,4}` prefix looks right for `令和8年7月3日` and is wrong in every
+  # other line, because nothing in the shape of a kanji distinguishes an era
+  # name from the end of the word before: `東京 2026年6月21日` carved
+  # `東京 2026年6月21日`, and `日の出2026年6月21日` carved `出2026年6月21日`,
+  # both of them spans that begin mid-word and that no calendar can parse.
+  #
+  # An era date loses nothing by it. The candidate is `8年7月3日`, `令和` is
+  # left as the word before it, and `claim/4` widens the window back across
+  # the two — which is how the era reaches `parse_era/3` at all.
+  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日/u
 
   # Byte offsets and lengths of each candidate window.
   #

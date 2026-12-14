@@ -81,6 +81,60 @@ defmodule LocalizePad.TemporalTest do
     end
   end
 
+  describe "a date written the CJK way" do
+    # 年 is "year", 月 "month", 日 "day", and a Japanese line writes no spaces
+    # around them. The candidate span has to be carved out of the run before
+    # anything can parse it.
+    test "stands alone" do
+      assert [{:temporal, fields, "2026年6月21日"}] = Scanner.scan("2026年6月21日", locale: :ja)
+      assert {fields.year, fields.month, fields.day} == {2026, 6, 21}
+    end
+
+    test "is found after a word written in kanji" do
+      # The candidate must begin at the digit. It once began at the last kanji
+      # of the word before — `東京 2026年6月21日` was carved whole and
+      # `日の出2026年6月21日` as `出2026年6月21日` — and a span starting
+      # mid-word parses as nothing, so the date was dropped and its digits
+      # went on to be read as arithmetic.
+      assert [{:text, "東京 "}, {:temporal, fields, "2026年6月21日"}] =
+               Scanner.scan("東京 2026年6月21日", locale: :ja)
+
+      assert {fields.year, fields.month, fields.day} == {2026, 6, 21}
+
+      assert [{:text, "日の出"}, {:temporal, _fields, "2026年6月21日"}] =
+               Scanner.scan("日の出2026年6月21日", locale: :ja)
+
+      assert [{:text, "東京の日の出 "}, {:temporal, _fields, "2026年6月21日"}] =
+               Scanner.scan("東京の日の出 2026年6月21日", locale: :ja)
+    end
+
+    test "names its era, and the era decides the year" do
+      # Reiwa 8 is 2026. The era name is left outside the candidate and the
+      # window is widened back across it, which is the only way `parse_era/3`
+      # is ever reached.
+      assert [{:temporal, fields, "令和8年7月3日"}] = Scanner.scan("令和8年7月3日", locale: :ja)
+      assert {fields.year, fields.month, fields.day} == {2026, 7, 3}
+      assert fields.calendar == Calendrical.Japanese
+
+      # Heisei 31 ended on 30 April 2019, its last day.
+      assert [{:temporal, fields, "平成31年4月30日"}] = Scanner.scan("平成31年4月30日", locale: :ja)
+      assert {fields.year, fields.month, fields.day} == {2019, 4, 30}
+    end
+
+    test "is still a date with a question after it" do
+      # `令和8年7月3日は平日` is a date *and* a question, which is why the span
+      # is carved rather than the whole run offered to the parser.
+      assert [{:temporal, _fields, "令和8年7月3日"}, {:text, "は平日"}] =
+               Scanner.scan("令和8年7月3日は平日", locale: :ja)
+    end
+
+    test "but a year with no era is not a Japanese year" do
+      # `8年7月3日` is year 8, and nothing here should quietly make it 2026.
+      assert [{:temporal, fields, "8年7月3日"}] = Scanner.scan("8年7月3日", locale: :ja)
+      assert fields.year == 8
+    end
+  end
+
   describe "the missing year" do
     # Soulver's rule, and ours: a date with no year means whichever adjacent
     # year puts it nearest to today. These use a fixed reference so the suite
