@@ -83,6 +83,13 @@ defmodule LocalizePad.Units do
   # The counter `ka`, as Japanese writes it in front of 月 for a month. See
   # `inflections/2`.
   @month_counters ~w(ヶ ヵ カ ケ 箇)
+  # The prefixes people write, against the units people prefix.
+  @prefixes ~w(kilo milli centi micro nano mega giga tera deci hecto)
+
+  @prefixable ~w(
+    meter gram liter second byte bit watt joule hertz ampere volt ohm
+    pascal newton tonne calorie mole
+  )
 
   @doc """
   Whether a unit name is also an ordinary English word.
@@ -171,14 +178,6 @@ defmodule LocalizePad.Units do
     # index, which is what building it produced.
     Index.get(locale)
   end
-
-  # The prefixes people write, against the units people prefix.
-  @prefixes ~w(kilo milli centi micro nano mega giga tera deci hecto)
-
-  @prefixable ~w(
-    meter gram liter second byte bit watt joule hertz ampere volt ohm
-    pascal newton tonne calorie mole
-  )
 
   @doc false
   @spec build(LocalizePad.Locales.locale()) :: %{String.t() => String.t()}

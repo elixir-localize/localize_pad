@@ -356,50 +356,6 @@ defmodule LocalizePad.Lexicon do
       maximum: ["最大", "最大値"]
     }
   }
-
-  @doc """
-  The function a word names, when that word is alone on a line.
-
-  ### Arguments
-
-  * `word` - the line's whole text, trimmed.
-
-  * `locale` - the locale whose vocabulary to read.
-
-  ### Returns
-
-  * `{:ok, function}` where function is `:sum`, `:average`, `:median`,
-    `:count`, `:minimum` or `:maximum`.
-
-  * `:error` when the word names no function in this locale, which is what
-    makes `somme` a calculation on a French sheet and prose on an English one.
-
-  ### Examples
-
-      iex> LocalizePad.Lexicon.aggregate("sum", :en)
-      {:ok, :sum}
-
-      iex> LocalizePad.Lexicon.aggregate("Mean", :en)
-      {:ok, :average}
-
-      iex> LocalizePad.Lexicon.aggregate("Durchschnitt", :de)
-      {:ok, :average}
-
-      iex> LocalizePad.Lexicon.aggregate("breakfast", :en)
-      :error
-
-  """
-  @spec aggregate(String.t(), Locales.locale()) :: {:ok, aggregate()} | :error
-  def aggregate(word, locale \\ :en) when is_binary(word) do
-    word = String.downcase(word)
-
-    @aggregates
-    |> Map.get(language(locale), @aggregates.en)
-    |> Enum.find_value(:error, fn {function, words} ->
-      if word in words, do: {:ok, function}
-    end)
-  end
-
   # The events `LocalizePad.Almanac` answers for, in the reader's own words.
   #
   # Most are compounds — `Sonnenaufgang`, `lever du soleil`, `salida del sol`,
@@ -450,69 +406,6 @@ defmodule LocalizePad.Lexicon do
     }
   }
 
-  @doc """
-  The sun or moon event a line names, if it names one.
-
-  ### Arguments
-
-  * `words` - the line's words, in order.
-
-  * `locale` - the locale whose vocabulary to read.
-
-  ### Returns
-
-  * `{:ok, event}` where event is `:sunrise`, `:sunset`, `:moonrise`,
-    `:moonset` or `:moon_phase`.
-
-  * `:error` when the line names none, which is nearly every line.
-
-  ### Examples
-
-      iex> LocalizePad.Lexicon.almanac_event(["sunrise", "tomorrow"], :en)
-      {:ok, :sunrise}
-
-      iex> LocalizePad.Lexicon.almanac_event(["lever", "du", "soleil"], :fr)
-      {:ok, :sunrise}
-
-      iex> LocalizePad.Lexicon.almanac_event(["月", "の", "出"], :ja)
-      {:ok, :moonrise}
-
-      iex> LocalizePad.Lexicon.almanac_event(["breakfast"], :en)
-      :error
-
-  """
-  @spec almanac_event([String.t()], Locales.locale()) :: {:ok, atom()} | :error
-  def almanac_event(words, locale \\ :en) when is_list(words) do
-    words = Enum.map(words, &String.downcase/1)
-    spaced = Enum.join(words, " ")
-    tight = Enum.join(words)
-
-    @almanac
-    |> Map.get(language(locale), @almanac.en)
-    |> almanac_forms()
-    |> Enum.find_value(:error, fn {form, event} ->
-      if names_event?(form, words, spaced, tight), do: {:ok, event}
-    end)
-  end
-
-  # Longest first, so `phase of the moon` is read as the phase rather than
-  # `moon` alone being caught by a shorter form.
-  defp almanac_forms(table) do
-    for({event, forms} <- table, form <- forms, do: {form, event})
-    |> Enum.sort_by(fn {form, _event} -> -String.length(form) end)
-  end
-
-  defp names_event?(form, words, spaced, tight) do
-    cond do
-      String.contains?(form, " ") -> String.contains?(spaced, form)
-      form in words -> true
-      latin_script?(form) -> false
-      true -> String.contains?(tight, form)
-    end
-  end
-
-  defp latin_script?(form), do: String.match?(form, ~r/[a-z]/u)
-
   # The words `LocalizePad.Trip` is built from: the noun that opens an
   # itinerary, the words that close one, the units a stay is counted in, and
   # the preposition that puts a stay somewhere.
@@ -555,37 +448,6 @@ defmodule LocalizePad.Lexicon do
     }
   }
 
-  @doc """
-  The trip vocabulary for a locale.
-
-  ### Arguments
-
-  * `locale` - the locale whose vocabulary to read.
-
-  ### Returns
-
-  * A map with `:opens`, `:ends`, `:stays` and `:at`, each a list of lowercased
-    forms.
-
-  ### Examples
-
-      iex> LocalizePad.Lexicon.trip(:de).opens
-      ["reise"]
-
-      iex> "nuits" in LocalizePad.Lexicon.trip(:fr).stays
-      true
-
-  """
-  @spec trip(Locales.locale()) :: %{
-          opens: [String.t()],
-          ends: [String.t()],
-          stays: [String.t()],
-          at: [String.t()]
-        }
-  def trip(locale \\ :en) do
-    Map.get(@trip, language(locale), @trip.en)
-  end
-
   # The taxes a sheet can name. Every territory calls its own something else,
   # and the abbreviation is what people write: `VAT` in Britain, `MwSt` in
   # Germany, `TVA` in France, `IVA` in Spain, `消費税` in Japan.
@@ -619,62 +481,6 @@ defmodule LocalizePad.Lexicon do
     },
     ja: %{approximate: ["約", "頃", "ごろ", "circa"], before_era: ["紀元前", "bce", "bc"]}
   }
-
-  @doc """
-  Whether a word names a sales tax.
-
-  ### Arguments
-
-  * `word` - the word to test.
-
-  * `locale` - the locale whose vocabulary to read.
-
-  ### Returns
-
-  * `true` or `false`.
-
-  ### Examples
-
-      iex> LocalizePad.Lexicon.tax?("VAT", :en)
-      true
-
-      iex> LocalizePad.Lexicon.tax?("MwSt", :de)
-      true
-
-      iex> LocalizePad.Lexicon.tax?("breakfast", :en)
-      false
-
-  """
-  @spec tax?(String.t(), Locales.locale()) :: boolean()
-  def tax?(word, locale \\ :en) when is_binary(word) do
-    String.downcase(word) in Map.get(@taxes, language(locale), @taxes.en)
-  end
-
-  @doc """
-  The words that qualify a year as uncertain.
-
-  ### Arguments
-
-  * `locale` - the locale whose vocabulary to read.
-
-  ### Returns
-
-  * A map with `:approximate` and `:before_era`, each a list of lowercased
-    forms.
-
-  ### Examples
-
-      iex> "ungefähr" in LocalizePad.Lexicon.uncertainty(:de).approximate
-      true
-
-      iex> "紀元前" in LocalizePad.Lexicon.uncertainty(:ja).before_era
-      true
-
-  """
-  @spec uncertainty(Locales.locale()) :: %{approximate: [String.t()], before_era: [String.t()]}
-  def uncertainty(locale \\ :en) do
-    Map.get(@uncertainty, language(locale), @uncertainty.en)
-  end
 
   # The financial phrases. Only the nouns and qualifiers are here, because only
   # they are words: the amount, the rate and the term are recognised by *type*
@@ -772,34 +578,6 @@ defmodule LocalizePad.Lexicon do
     }
   }
 
-  @doc """
-  The financial vocabulary for a locale.
-
-  ### Arguments
-
-  * `locale` - the locale whose vocabulary to read.
-
-  ### Returns
-
-  * A map with `:repayment`, `:interest`, `:present_value`, `:joins`,
-    `:total` and `:compounding` — each a list of lowercased forms — and
-    `:frequencies`, a map from form to `:daily`, `:weekly`, `:monthly`,
-    `:quarterly` or `:annually`.
-
-  ### Examples
-
-      iex> "zinsen" in LocalizePad.Lexicon.finance(:de).interest
-      true
-
-      iex> LocalizePad.Lexicon.finance(:fr).frequencies["mensuelle"]
-      :monthly
-
-  """
-  @spec finance(Locales.locale()) :: map()
-  def finance(locale \\ :en) do
-    Map.get(@finance, language(locale), @finance.en)
-  end
-
   # Words that name the reader's own units as a conversion target: `42 km in
   # preferred units`. The answer comes from CLDR's unit preferences for the
   # sheet's territory, so `en-AU` keeps kilometres where `en-US` gets miles.
@@ -886,6 +664,231 @@ defmodule LocalizePad.Lexicon do
       "土地" => :land
     }
   }
+
+  # 1 to 5 across every ordinal rule set the locale has. Anything the locale
+  # cannot spell is simply absent rather than guessed at.
+  @ordinal_positions 1..5
+
+  @doc """
+  The function a word names, when that word is alone on a line.
+
+  ### Arguments
+
+  * `word` - the line's whole text, trimmed.
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * `{:ok, function}` where function is `:sum`, `:average`, `:median`,
+    `:count`, `:minimum` or `:maximum`.
+
+  * `:error` when the word names no function in this locale, which is what
+    makes `somme` a calculation on a French sheet and prose on an English one.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.aggregate("sum", :en)
+      {:ok, :sum}
+
+      iex> LocalizePad.Lexicon.aggregate("Mean", :en)
+      {:ok, :average}
+
+      iex> LocalizePad.Lexicon.aggregate("Durchschnitt", :de)
+      {:ok, :average}
+
+      iex> LocalizePad.Lexicon.aggregate("breakfast", :en)
+      :error
+
+  """
+  @spec aggregate(String.t(), Locales.locale()) :: {:ok, aggregate()} | :error
+  def aggregate(word, locale \\ :en) when is_binary(word) do
+    word = String.downcase(word)
+
+    @aggregates
+    |> Map.get(language(locale), @aggregates.en)
+    |> Enum.find_value(:error, fn {function, words} ->
+      if word in words, do: {:ok, function}
+    end)
+  end
+
+  @doc """
+  The sun or moon event a line names, if it names one.
+
+  ### Arguments
+
+  * `words` - the line's words, in order.
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * `{:ok, event}` where event is `:sunrise`, `:sunset`, `:moonrise`,
+    `:moonset` or `:moon_phase`.
+
+  * `:error` when the line names none, which is nearly every line.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.almanac_event(["sunrise", "tomorrow"], :en)
+      {:ok, :sunrise}
+
+      iex> LocalizePad.Lexicon.almanac_event(["lever", "du", "soleil"], :fr)
+      {:ok, :sunrise}
+
+      iex> LocalizePad.Lexicon.almanac_event(["月", "の", "出"], :ja)
+      {:ok, :moonrise}
+
+      iex> LocalizePad.Lexicon.almanac_event(["breakfast"], :en)
+      :error
+
+  """
+  @spec almanac_event([String.t()], Locales.locale()) :: {:ok, atom()} | :error
+  def almanac_event(words, locale \\ :en) when is_list(words) do
+    words = Enum.map(words, &String.downcase/1)
+    spaced = Enum.join(words, " ")
+    tight = Enum.join(words)
+
+    @almanac
+    |> Map.get(language(locale), @almanac.en)
+    |> almanac_forms()
+    |> Enum.find_value(:error, fn {form, event} ->
+      if names_event?(form, words, spaced, tight), do: {:ok, event}
+    end)
+  end
+
+  # Longest first, so `phase of the moon` is read as the phase rather than
+  # `moon` alone being caught by a shorter form.
+  defp almanac_forms(table) do
+    for({event, forms} <- table, form <- forms, do: {form, event})
+    |> Enum.sort_by(fn {form, _event} -> -String.length(form) end)
+  end
+
+  defp names_event?(form, words, spaced, tight) do
+    cond do
+      String.contains?(form, " ") -> String.contains?(spaced, form)
+      form in words -> true
+      latin_script?(form) -> false
+      true -> String.contains?(tight, form)
+    end
+  end
+
+  defp latin_script?(form), do: String.match?(form, ~r/[a-z]/u)
+
+  @doc """
+  The trip vocabulary for a locale.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A map with `:opens`, `:ends`, `:stays` and `:at`, each a list of lowercased
+    forms.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.trip(:de).opens
+      ["reise"]
+
+      iex> "nuits" in LocalizePad.Lexicon.trip(:fr).stays
+      true
+
+  """
+  @spec trip(Locales.locale()) :: %{
+          opens: [String.t()],
+          ends: [String.t()],
+          stays: [String.t()],
+          at: [String.t()]
+        }
+  def trip(locale \\ :en) do
+    Map.get(@trip, language(locale), @trip.en)
+  end
+
+  @doc """
+  Whether a word names a sales tax.
+
+  ### Arguments
+
+  * `word` - the word to test.
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * `true` or `false`.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.tax?("VAT", :en)
+      true
+
+      iex> LocalizePad.Lexicon.tax?("MwSt", :de)
+      true
+
+      iex> LocalizePad.Lexicon.tax?("breakfast", :en)
+      false
+
+  """
+  @spec tax?(String.t(), Locales.locale()) :: boolean()
+  def tax?(word, locale \\ :en) when is_binary(word) do
+    String.downcase(word) in Map.get(@taxes, language(locale), @taxes.en)
+  end
+
+  @doc """
+  The words that qualify a year as uncertain.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A map with `:approximate` and `:before_era`, each a list of lowercased
+    forms.
+
+  ### Examples
+
+      iex> "ungefähr" in LocalizePad.Lexicon.uncertainty(:de).approximate
+      true
+
+      iex> "紀元前" in LocalizePad.Lexicon.uncertainty(:ja).before_era
+      true
+
+  """
+  @spec uncertainty(Locales.locale()) :: %{approximate: [String.t()], before_era: [String.t()]}
+  def uncertainty(locale \\ :en) do
+    Map.get(@uncertainty, language(locale), @uncertainty.en)
+  end
+
+  @doc """
+  The financial vocabulary for a locale.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A map with `:repayment`, `:interest`, `:present_value`, `:joins`,
+    `:total` and `:compounding` — each a list of lowercased forms — and
+    `:frequencies`, a map from form to `:daily`, `:weekly`, `:monthly`,
+    `:quarterly` or `:annually`.
+
+  ### Examples
+
+      iex> "zinsen" in LocalizePad.Lexicon.finance(:de).interest
+      true
+
+      iex> LocalizePad.Lexicon.finance(:fr).frequencies["mensuelle"]
+      :monthly
+
+  """
+  @spec finance(Locales.locale()) :: map()
+  def finance(locale \\ :en) do
+    Map.get(@finance, language(locale), @finance.en)
+  end
 
   @doc """
   Returns the moment a word names relative to the present, if any.
@@ -1494,10 +1497,6 @@ defmodule LocalizePad.Lexicon do
 
     Map.merge(cardinals, ordinals)
   end
-
-  # 1 to 5 across every ordinal rule set the locale has. Anything the locale
-  # cannot spell is simply absent rather than guessed at.
-  @ordinal_positions 1..5
 
   defp generated_ordinals(locale) do
     for position <- @ordinal_positions,

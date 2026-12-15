@@ -86,4 +86,4 @@ Currency conversion needs an [Open Exchange Rates](https://openexchangerates.org
 
 ## License
 
-Not yet chosen. The libraries this app is built on are Apache-2.0, but LocalizePad is an application rather than a library and its licensing is a separate decision.
+Apache-2.0, the same as the libraries LocalizePad is built on. The vendored JavaScript under `assets/vendor/` is MIT, the time zone table is public domain, and the Unicode data the build compiles in is covered by the Unicode License v3 — see [LICENSE.md](https://github.com/elixir-localize/localize_pad/blob/main/LICENSE.md) for each notice in full.

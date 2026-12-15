@@ -75,6 +75,8 @@ defmodule LocalizePad.Sheet do
   alias Localize.Unit
   alias LocalizePad.{Evaluator, Line, Locales, Text, Trip, Value}
 
+  @exported_answer ~r/[ ]{3}\/\/ .*$/
+
   @type t :: %__MODULE__{
           locale: Locales.tag(),
           prefer_local: boolean(),
@@ -562,8 +564,6 @@ defmodule LocalizePad.Sheet do
       _no_fence -> markdown
     end
   end
-
-  @exported_answer ~r/[ ]{3}\/\/ .*$/
 
   # The padding that aligned the answer column goes with the answer. Trailing
   # whitespace means nothing to a sheet — `Line.classify/2` trims it anyway —

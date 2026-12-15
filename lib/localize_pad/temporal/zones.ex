@@ -208,6 +208,13 @@ defmodule LocalizePad.Temporal.Zones do
   @folded_aliases Name.folded_index(@aliases)
   @folded_country_names Name.folded_index(@countries)
   @folded_airports Name.folded_index(@airports)
+  # Names shaped like a zone identifier rather than an English word: an
+  # all-caps abbreviation (`PST`, `JST`), an IANA path (`Asia/Tokyo`), a GMT
+  # offset, or a CLDR zone name (`Pacific Time`).
+  #
+  # The shape test matters for cost as much as for correctness — without it,
+  # every word of every line would be handed to the zone resolver.
+  @zone_shaped ~r/^([A-Z]{2,5}|.+\/.+|(GMT|UTC)[-+].+|.*\bTime)$/u
 
   @doc """
   Resolves a name to a zone.
@@ -315,14 +322,6 @@ defmodule LocalizePad.Temporal.Zones do
       {Name.normalize(city), zone}
     end
   end
-
-  # Names shaped like a zone identifier rather than an English word: an
-  # all-caps abbreviation (`PST`, `JST`), an IANA path (`Asia/Tokyo`), a GMT
-  # offset, or a CLDR zone name (`Pacific Time`).
-  #
-  # The shape test matters for cost as much as for correctness — without it,
-  # every word of every line would be handed to the zone resolver.
-  @zone_shaped ~r/^([A-Z]{2,5}|.+\/.+|(GMT|UTC)[-+].+|.*\bTime)$/u
 
   defp via_calendrical(name) do
     if Regex.match?(@zone_shaped, name) do

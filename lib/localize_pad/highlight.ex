@@ -45,6 +45,18 @@ defmodule LocalizePad.Highlight do
   @type segment :: {atom() | [atom()] | nil, String.t()}
 
   @trailing_comment ~r{//.*$}u
+  # TEMPORARY, for a demo. Delete with the toggle in `LocalizePadWeb.SheetLive`.
+  #
+  # Only these classes can be marked, because only in these did our grammar win
+  # the reading. `:variable` and `:definition` are the sheet's own names — the
+  # units example declares `height` precisely to show the word is still yours,
+  # and underlining it would say the opposite. `:unit` is a CLDR display name:
+  # the `week` in `$99 per week` is the unit, not the `week` in our
+  # day-of-the-week word set, and the highlighter has already decided which.
+  #
+  # Prose needs no rule. A word nobody wrote down is not in the set, so
+  # `Friday`, `Tokio` and `Australian dollars` stay unmarked.
+  @markable [:word, :keyword, :operator, :preference, :tax, nil]
 
   @doc """
   Breaks a line of source into segments.
@@ -96,19 +108,6 @@ defmodule LocalizePad.Highlight do
     |> Enum.reject(fn {_class, text} -> text == "" end)
     |> mark_authored(locale, Keyword.get(options, :mark_authored, false))
   end
-
-  # TEMPORARY, for a demo. Delete with the toggle in `LocalizePadWeb.SheetLive`.
-  #
-  # Only these classes can be marked, because only in these did our grammar win
-  # the reading. `:variable` and `:definition` are the sheet's own names — the
-  # units example declares `height` precisely to show the word is still yours,
-  # and underlining it would say the opposite. `:unit` is a CLDR display name:
-  # the `week` in `$99 per week` is the unit, not the `week` in our
-  # day-of-the-week word set, and the highlighter has already decided which.
-  #
-  # Prose needs no rule. A word nobody wrote down is not in the set, so
-  # `Friday`, `Tokio` and `Australian dollars` stay unmarked.
-  @markable [:word, :keyword, :operator, :preference, :tax, nil]
 
   defp mark_authored(segments, _locale, false), do: segments
 

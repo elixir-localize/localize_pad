@@ -81,6 +81,26 @@ defmodule LocalizePad.Temporal.Scanner do
   # A digit, a quarter marker, or Han — the last because a CJK date may open
   # with its era name.
   @starts_date ~r/^(\p{Nd}|[qQ][1-4]\b|\p{Han})/u
+  # `June 12, 2026 + 3 weeks` is a date and then some arithmetic, never one
+  # span, so the windows that reach across the `+` cannot be dates and need not
+  # be parsed to find that out. Spaces are required around the operator, which
+  # is what keeps `2026-06-15` and `12/02/1988` intact.
+  @operator_between ~r/\s[-+*\/×÷]\s/u
+
+  # A full CJK date, longest form first. Used to carve candidates out of an
+  # unspaced run; the shape filter above decides whether one is worth parsing.
+  #
+  # The candidate begins at a digit, never at the era name before it. A
+  # `\p{Han}{1,4}` prefix looks right for `令和8年7月3日` and is wrong in every
+  # other line, because nothing in the shape of a kanji distinguishes an era
+  # name from the end of the word before: `東京 2026年6月21日` carved
+  # `東京 2026年6月21日`, and `日の出2026年6月21日` carved `出2026年6月21日`,
+  # both of them spans that begin mid-word and that no calendar can parse.
+  #
+  # An era date loses nothing by it. The candidate is `8年7月3日`, `令和` is
+  # left as the word before it, and `claim/4` widens the window back across
+  # the two — which is how the era reaches `parse_era/3` at all.
+  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日/u
 
   @type segment :: {:text, String.t()} | {:temporal, map(), String.t()}
 
@@ -235,12 +255,6 @@ defmodule LocalizePad.Temporal.Scanner do
     end
   end
 
-  # `June 12, 2026 + 3 weeks` is a date and then some arithmetic, never one
-  # span, so the windows that reach across the `+` cannot be dates and need not
-  # be parsed to find that out. Spaces are required around the operator, which
-  # is what keeps `2026-06-15` and `12/02/1988` intact.
-  @operator_between ~r/\s[-+*\/×÷]\s/u
-
   defp spans_an_operator?(source), do: Regex.match?(@operator_between, source)
 
   # A window is only worth offering to the parser if it looks like a date or a
@@ -290,21 +304,6 @@ defmodule LocalizePad.Temporal.Scanner do
 
   defp prepend_text(segments, ""), do: segments
   defp prepend_text(segments, text), do: [{:text, text} | segments]
-
-  # A full CJK date, longest form first. Used to carve candidates out of an
-  # unspaced run; the shape filter above decides whether one is worth parsing.
-  #
-  # The candidate begins at a digit, never at the era name before it. A
-  # `\p{Han}{1,4}` prefix looks right for `令和8年7月3日` and is wrong in every
-  # other line, because nothing in the shape of a kanji distinguishes an era
-  # name from the end of the word before: `東京 2026年6月21日` carved
-  # `東京 2026年6月21日`, and `日の出2026年6月21日` carved `出2026年6月21日`,
-  # both of them spans that begin mid-word and that no calendar can parse.
-  #
-  # An era date loses nothing by it. The candidate is `8年7月3日`, `令和` is
-  # left as the word before it, and `claim/4` widens the window back across
-  # the two — which is how the era reaches `parse_era/3` at all.
-  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日/u
 
   # Byte offsets and lengths of each candidate window.
   #

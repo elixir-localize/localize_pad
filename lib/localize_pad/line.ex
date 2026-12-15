@@ -123,6 +123,10 @@ defmodule LocalizePad.Line do
   # whitespace. At least one letter is required so that `14:45 ` is a time
   # rather than a label.
   @label ~r/^\s*([^:\n]*\p{L}[^:\n]*):\s+(.*)$/u
+  # Errors that say the units disagreed, rather than that the line was
+  # malformed. Only these are worth a second reading — a missing operand will
+  # still be missing however the words are read.
+  @disagreements [:incompatible, :unsupported_operation]
 
   @doc """
   Classifies a line of source text.
@@ -278,11 +282,6 @@ defmodule LocalizePad.Line do
         |> put_dependencies(nil, variables, context)
     end
   end
-
-  # Errors that say the units disagreed, rather than that the line was
-  # malformed. Only these are worth a second reading — a missing operand will
-  # still be missing however the words are read.
-  @disagreements [:incompatible, :unsupported_operation]
 
   # `19 + 22 in cash` parses as twenty-two inches, because that is what `in`
   # after a number usually means and the parser has nothing else to go on. It

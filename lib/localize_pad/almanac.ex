@@ -85,6 +85,22 @@ defmodule LocalizePad.Almanac do
                     into: %{} do
                   {String.trim(zone), LocalizePad.Almanac.Point.parse(point)}
                 end)
+  # The emoji's sectors, so the name and the picture cannot disagree. Astro
+  # picks the emoji by 45° sectors centred on the cardinal phases, which is
+  # also where the names belong: a moon 22° past new is still a new moon to
+  # look at, and the quarter is a sector rather than an instant nobody's line
+  # will land on.
+  @phase_names [
+    {22.5, :new_moon},
+    {67.5, :waxing_crescent},
+    {112.5, :first_quarter},
+    {157.5, :waxing_gibbous},
+    {202.5, :full_moon},
+    {247.5, :waning_gibbous},
+    {292.5, :last_quarter},
+    {337.5, :waning_crescent},
+    {360.0, :new_moon}
+  ]
 
   @doc """
   Answers a matched line.
@@ -224,23 +240,6 @@ defmodule LocalizePad.Almanac do
       _other -> {:error, :not_a_day}
     end
   end
-
-  # The emoji's sectors, so the name and the picture cannot disagree. Astro
-  # picks the emoji by 45° sectors centred on the cardinal phases, which is
-  # also where the names belong: a moon 22° past new is still a new moon to
-  # look at, and the quarter is a sector rather than an instant nobody's line
-  # will land on.
-  @phase_names [
-    {22.5, :new_moon},
-    {67.5, :waxing_crescent},
-    {112.5, :first_quarter},
-    {157.5, :waxing_gibbous},
-    {202.5, :full_moon},
-    {247.5, :waning_gibbous},
-    {292.5, :last_quarter},
-    {337.5, :waning_crescent},
-    {360.0, :new_moon}
-  ]
 
   defp describe_phase(moment, locale) do
     angle = Astro.lunar_phase_at(moment)

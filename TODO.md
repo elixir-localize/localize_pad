@@ -4,10 +4,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **Value attributes belong in one block before the first function** — 38 are defined after it across 13 files, 15 of them in `lib/localize_pad/lexicon.ex`. Elixir reads an attribute where it is used, so a mid-file constant silently partitions the module and a later edit that moves a function upward fails to compile.
-
-* [ ] **No licence** — the repository has no `LICENSE.md`, and the standard is that all licence information lives in exactly that file. Needs a licence chosen before it can be written.
-
 * [ ] **The inverted-span message advises the thing that causes it** — `{:interval, :order}` says "ends before it starts — name the years, or swap the ends", written when a span could invert because its ends took different years. The far end now takes its year from the near one, so naming the years is the only way left to invert a span and the advice is backwards; it should say to swap the ends. The msgid is translated into de, fr, es and ja, so rewording it orphans five translations and needs five new ones.
 
 * [ ] **`last day of the month` has no reading** — five tokens with no month name in them (`word(last) unit(day) keyword(of) word(the) unit(month)`), where `last of June` now works because a month is named. It needs a relative month, which `this month` and `next month` want too, and the German, French, Spanish and Japanese forms all refuse alongside it.
@@ -31,6 +27,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **`LICENSE.md` records every licence the app carries** — Apache-2.0, with the vendored daisyUI and topbar (MIT), `priv/almanac/zone.tab` (public domain), and separately the Heroicons and Unicode data the build compiles in rather than the repository carrying. The README's `## License` no longer says the licence is unchosen. 2026-12-15.
+
+* [x] **Value attributes sit in one block before the first function** — 24 across 11 files, 8 of them in `lexicon.ex`, each moved with the comment that explains it. The earlier count of 38 included seven HEEx assigns in templates, which are not attributes at all. 2026-12-15.
 
 * [x] **The unknown-place message drops the date's particle** — `{:unknown_place, "Nulleparte le"}`, `"Nirgendwo am"` and `"Ningunaparte el"` came back with the particle stuck to the reader's word. A word standing immediately before a date introduces the date, in every locale; English stopped on its own only because `on` carries a role. 2026-12-15.
 

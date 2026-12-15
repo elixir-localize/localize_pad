@@ -42,6 +42,18 @@ defmodule LocalizePad.Rate do
 
   alias Localize.Unit
 
+  # Mean Gregorian lengths, in days. See the moduledoc on why these are stated
+  # here rather than asked of Localize.
+  @days_per %{
+    "second" => 1 / 86_400,
+    "minute" => 1 / 1_440,
+    "hour" => 1 / 24,
+    "day" => 1,
+    "week" => 7,
+    "month" => 365.2425 / 12,
+    "year" => 365.2425
+  }
+
   defstruct [:amount, :per]
 
   @type t :: %__MODULE__{amount: Money.t(), per: Unit.t()}
@@ -119,18 +131,6 @@ defmodule LocalizePad.Rate do
       new(amount, target)
     end
   end
-
-  # Mean Gregorian lengths, in days. See the moduledoc on why these are stated
-  # here rather than asked of Localize.
-  @days_per %{
-    "second" => 1 / 86_400,
-    "minute" => 1 / 1_440,
-    "hour" => 1 / 24,
-    "day" => 1,
-    "week" => 7,
-    "month" => 365.2425 / 12,
-    "year" => 365.2425
-  }
 
   defp ratio(from, to) do
     case {Map.fetch(@days_per, from), Map.fetch(@days_per, to)} do

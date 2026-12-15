@@ -80,6 +80,30 @@ defmodule LocalizePad.Tokenizer do
     ";" => :semicolon,
     "%" => :percent
   }
+  # The suffixes English writes an ordinal with. Which number takes which is
+  # CLDR's business, not this list's — see `written_ordinal?/2`.
+  @ordinal_suffixes ~w(st nd rd th)
+
+  @maximum_currency_words 4
+
+  # A tax may be more than one token, and for two different reasons. `sales
+  # tax` is two words in English, and `消費税` is one word that the segmenter's
+  # dictionary hands back as `消費` and `税` — so both are matched over runs of
+  # word tokens rather than one at a time, exactly as zone names are. Until
+  # this existed, `sales tax` was in the vocabulary and could never match.
+  #
+  # Longest run first, so a two-word name is not lost to a one-word one.
+  @maximum_tax_words 2
+
+  # `New York` and `Hong Kong` are two words each, so zone names are matched
+  # over runs of word tokens rather than one at a time. Longest run first, so
+  # `New York` wins over a hypothetical `York`.
+  @maximum_zone_words 3
+
+  # Languages written without word spaces. Splitting on whitespace yields one
+  # enormous token, so these are segmented against the locale's own vocabulary
+  # instead.
+  @unspaced ~w(ja zh th ko lo km my)
 
   @doc """
   Tokenizes a line of text.
@@ -314,8 +338,6 @@ defmodule LocalizePad.Tokenizer do
   # scanner takes the digits and leaves the suffix behind. Ordinals matter for
   # recurrence phrases — `4th Thursday of November` — so put them back
   # together.
-  @ordinal_suffixes ~w(st nd rd th)
-
   defp join_ordinals([]), do: []
 
   # The suffix may already have been classified. `st` is Unity's abbreviation
@@ -624,8 +646,6 @@ defmodule LocalizePad.Tokenizer do
     [token | mark_currency_names(rest, locale)]
   end
 
-  @maximum_currency_words 4
-
   defp longest_currency_name(tokens, locale) do
     words = tokens |> Enum.take(@maximum_currency_words) |> Enum.take_while(&(&1.kind == :word))
 
@@ -731,15 +751,6 @@ defmodule LocalizePad.Tokenizer do
     end)
   end
 
-  # A tax may be more than one token, and for two different reasons. `sales
-  # tax` is two words in English, and `消費税` is one word that the segmenter's
-  # dictionary hands back as `消費` and `税` — so both are matched over runs of
-  # word tokens rather than one at a time, exactly as zone names are. Until
-  # this existed, `sales tax` was in the vocabulary and could never match.
-  #
-  # Longest run first, so a two-word name is not lost to a one-word one.
-  @maximum_tax_words 2
-
   defp join_taxes([], _locale), do: []
 
   defp join_taxes([%Token{kind: :word} | _rest] = tokens, locale) do
@@ -781,11 +792,6 @@ defmodule LocalizePad.Tokenizer do
 
     for joiner <- [" ", ""], do: {Enum.map_join(taken, joiner, & &1.source), length}
   end
-
-  # `New York` and `Hong Kong` are two words each, so zone names are matched
-  # over runs of word tokens rather than one at a time. Longest run first, so
-  # `New York` wins over a hypothetical `York`.
-  @maximum_zone_words 3
 
   defp join_zones([], _locale), do: []
 
@@ -837,11 +843,6 @@ defmodule LocalizePad.Tokenizer do
     |> Enum.flat_map(&split_words(&1, locale))
     |> Enum.map(&classify(&1, locale))
   end
-
-  # Languages written without word spaces. Splitting on whitespace yields one
-  # enormous token, so these are segmented against the locale's own vocabulary
-  # instead.
-  @unspaced ~w(ja zh th ko lo km my)
 
   # An operator match is already a single piece; anything else splits on
   # whitespace into candidate words.
