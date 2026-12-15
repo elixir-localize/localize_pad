@@ -78,6 +78,42 @@ defmodule LocalizePad.RecurrenceTest do
     end
   end
 
+  describe "a position no month can hold" do
+    # The first to the fifth, or backwards from the last to the fifth-last.
+    test "a position within the month is read" do
+      assert rule("1st Monday") =~ "BYDAY=1MO"
+      assert rule("5th Friday") =~ "BYDAY=5FR"
+      assert rule("last Monday") =~ "BYDAY=-1MO"
+    end
+
+    # RFC 5545 takes the number without complaint and answers with no dates at
+    # all, so these showed an empty answer and said nothing about why.
+    #
+    # `:error` is also what proves the refusal does not fall through to the
+    # clauses that read no ordinal: those would answer `{:ok, _}` with every
+    # Monday, and every Thursday in November.
+    test "and one beyond it is refused rather than answered emptily" do
+      assert match?(:error, matched("6th Monday"))
+      assert match?(:error, matched("21st Monday"))
+      assert match?(:error, matched("31st Monday"))
+      assert match?(:error, matched("6th Thursday of November"))
+      assert match?(:error, matched("21st Thursday of November"))
+    end
+
+    # A day of the month is not a position, and runs to thirty-one.
+    test "but a day of the month is untouched" do
+      assert rule("every Friday the 13th") =~ "BYMONTHDAY=13"
+      assert rule("every Friday the 31st") =~ "BYMONTHDAY=31"
+    end
+
+    # `BYSETPOS` counts weekdays rather than one weekday's turns, so a month
+    # holds twenty-odd of them and six is an ordinary position there.
+    test "nor is a position among all the weekdays bounded the same way" do
+      assert rule("6th weekday of every month") =~ "BYSETPOS=6"
+      assert rule("last weekday of every month") =~ "BYSETPOS=-1"
+    end
+  end
+
   describe "the dates themselves" do
     test "Friday the 13th in 2027 happens exactly once" do
       assert dates("every Friday the 13th in 2027") == [~D[2027-08-13]]

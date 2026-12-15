@@ -81,6 +81,37 @@ defmodule LocalizePad.TemporalTest do
     end
   end
 
+  describe "a weekday is a constraint, not a component" do
+    # Nothing here honours a weekday, so a date that carries one is refused
+    # rather than answered without it: `21st Monday` answered with the 21st,
+    # which may well be a Wednesday.
+    test "a date carrying a weekday is refused" do
+      assert Temporal.resolve(%{calendar: Calendar.ISO, day: 21, day_of_week: 1}) ==
+               {:error, {:unsupported_temporal, :day_of_week}}
+
+      assert is_nil(shown("21st Monday"))
+      assert is_nil(shown("6th Monday"))
+      assert is_nil(shown("13th Friday"))
+    end
+
+    # A weekday on its own always refused, by carrying no component at all.
+    test "as a weekday on its own always was" do
+      assert is_nil(shown("Monday"))
+    end
+
+    # The forms that do read a weekday are recurrences, matched before a date
+    # is built, so they never reach `resolve/2`.
+    test "but the recurrences that read one are untouched" do
+      assert shown("1st Monday") =~ "dates"
+      assert shown("Friday the 13th") =~ "dates"
+      assert shown("Monday the 21st") =~ "dates"
+    end
+
+    test "and a date with no weekday in it is untouched" do
+      assert shown("21st June") =~ "June 21"
+    end
+  end
+
   describe "a day of the month written with of" do
     # `1st June` is one run of text the date scanner claims whole. The `of`
     # breaks the run, so the pieces arrive apart and the tokenizer has to put
@@ -114,16 +145,29 @@ defmodule LocalizePad.TemporalTest do
     end
 
     # `last` is -1, counted from the end of the month rather than from its
-    # start, so the day it names takes the year — and the year is chosen by
-    # measuring each candidate against its own last day, which is why this
-    # lands in the same year `30th of June` does.
+    # start. The value keeps the -1, because Tempo models the last day of a
+    # month directly; only the year choice needs the day named, and it is
+    # named per candidate year so the nearest one is measured truly.
     test "the last day of the month is a day too" do
       assert shown("last of June") == shown("30th of June")
       assert shown("the last of June") == shown("30th of June")
-      assert shown("last of December") =~ "December 31"
     end
 
-    test "and it is February that proves it takes the year" do
+    # Each of these picks a different year, and each has to land where the
+    # named day lands. Without naming the day per candidate, every year looks
+    # invalid and the choice falls back to this one.
+    test "and it picks the year the named day would" do
+      for {last, named} <- [
+            {"last of January", "31st of January"},
+            {"last of February", "28th of February"},
+            {"last of June", "30th of June"},
+            {"last of December", "31st of December"}
+          ] do
+        assert shown(last) == shown(named)
+      end
+    end
+
+    test "February is what proves the year is taken" do
       assert shown("last of February 2027") =~ "February 28"
       assert shown("last of February 2028") =~ "February 29"
     end

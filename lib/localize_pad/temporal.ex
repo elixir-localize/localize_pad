@@ -97,9 +97,20 @@ defmodule LocalizePad.Temporal do
       Map.has_key?(fields, :week) ->
         {:error, {:unsupported_temporal, :week}}
 
+      # A weekday is a constraint on the day rather than a field of it, and
+      # nothing here honours one: `to_components/1` reads the components of a
+      # date and a weekday is not among them. Dropping it answered `21st
+      # Monday` and `13th Friday` with the bare day — a confident date that
+      # may well be a Wednesday — so it is refused instead, which is what a
+      # weekday on its own has always done by having no component at all.
+      #
+      # The forms that do read a weekday never arrive here: `Friday the 13th`
+      # and `1st Monday` are recurrences, matched before a date is built.
+      Map.has_key?(fields, :day_of_week) ->
+        {:error, {:unsupported_temporal, :day_of_week}}
+
       true ->
-        with {:ok, tempo} <-
-               fields |> supply_year(reference) |> name_last_day() |> to_components() |> build() do
+        with {:ok, tempo} <- fields |> supply_year(reference) |> to_components() |> build() do
           apply_parsed_zone(tempo, Map.get(fields, :time_zone), options)
         end
     end
@@ -151,24 +162,11 @@ defmodule LocalizePad.Temporal do
   # settle on its own: February's last day is the 28th in 2027 and the 29th in
   # 2028, so it takes the year.
   #
-  # The year is chosen first, each candidate measured against its own last
-  # day, and only then is the day named — so `last of June` is as far from
-  # today as `30th of June` is, and picks the same year.
-  defp name_last_day(%{year: year, month: month, day: -1} = fields) do
-    Map.put(fields, :day, day_named(year, month, -1))
-  end
-
-  defp name_last_day(fields) do
-    fields
-  end
-
-  # Tempo carries `2027Y6M-1D` and resolves it to 30 June on its own, so this
-  # is not a gap being worked around: a reader who asks for the last of June
-  # is asking which day that is, and every other date the sheet shows is a day
-  # rather than an expression naming one. Localize cannot format the negative
-  # form in any case — `Localize.DateTime.to_string/2` answers
-  # `DateTimeInvalidInputError` for it — so leaving it unnamed would show the
-  # reader nothing at all.
+  # Only the year choice needs the day named. The value itself keeps the -1,
+  # because Tempo models the last day of a month directly and resolves it on
+  # its own — `~o"2027Y2M-1D"` renders as 28 February and shifts, compares and
+  # bounds an interval exactly as the named day does. Naming it here would
+  # throw away what the reader actually said for no gain.
   defp day_named(year, month, -1) do
     year
     |> Date.new!(month, 1)

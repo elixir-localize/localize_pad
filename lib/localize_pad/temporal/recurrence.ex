@@ -261,6 +261,28 @@ defmodule LocalizePad.Temporal.Recurrence do
     {:ok, "FREQ=MONTHLY;BYMONTHDAY=#{day};BYDAY=#{weekday}"}
   end
 
+  # An ordinal that picks a weekday out of a month runs from the first to the
+  # fifth, or backwards from the last to the fifth-last. No month holds a
+  # sixth Monday, let alone a twenty-first — but RFC 5545 takes the number
+  # without complaint and answers with no dates at all, so `21st Monday` and
+  # `6th Thursday of November` showed the reader an empty answer and said
+  # nothing about why.
+  #
+  # This stands as a clause of its own rather than a guard on the two below,
+  # because a guard that merely failed would fall through to the clauses that
+  # read no ordinal: `21st Monday` would have answered with every Monday and
+  # `21st Thursday of November` with every Thursday in November, which is a
+  # confident wrong answer in place of a blank one.
+  #
+  # It comes after the clause above, where the ordinal is a day of the month
+  # rather than a position — `every Friday the 13th` is a thirteenth, and
+  # `every Friday the 31st` a thirty-first.
+  defp compose(%{weekday: weekday, ordinal: ordinal})
+       when is_binary(weekday) and is_integer(ordinal) and
+              not (ordinal in -5..-1 or ordinal in 1..5) do
+    :error
+  end
+
   # `4th Thursday of November` — Thanksgiving, as a rule.
   defp compose(%{weekday: weekday, month: month, ordinal: ordinal})
        when is_binary(weekday) and is_integer(month) and is_integer(ordinal) do

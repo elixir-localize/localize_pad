@@ -18,8 +18,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A spelled day stops at `fifth`** — `twenty-first of June` is not read, because `generated_ordinals/1` spells only `@ordinal_positions`, which is 1..5. The written forms (`21st of June`) have no such bound.
 
-* [ ] **An impossible ordinal weekday answers with nothing rather than refusing** — `21st Monday` compiles to `BYDAY=21MO`, no month has a 21st Monday, and the line answers with an empty set of dates instead of saying it cannot be read. Pre-existing in `en`; it reaches every locale now that `1st Monday` is read everywhere. An ordinal above 5, or below -5, is the bound.
-
 * [ ] **A working day has no recurrence rule of its own** — `every workday`, `jeden Werktag`, `chaque jour ouvrable` and `cada día laborable` all refuse, in every locale and always have. The rule is `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`, and it needs two shapes: a bare weekday word with no unit beside it (`every workday`), and a weekday word qualifying a period (`chaque jour ouvrable`). `LocalizePad.Lexicon.weekday?/2` already reads the word in all five locales, and `last weekday of every month` already uses that expansion.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
@@ -39,6 +37,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A position no month can hold is refused** — `21st Monday` and `6th Thursday of November` answered with an empty set of dates. The bound is the first to the fifth and the last to the fifth-last, refused as a clause of its own so it cannot fall through to a rule that drops the ordinal; a date carrying a weekday it cannot honour is refused with it, where `21st Monday` had answered with the 21st. 2026-12-15.
 
 * [x] **`last of June` names the last day** — it answered with the bare month before. The day arrives as -1, counted from the end, and the year is chosen by measuring each candidate against its own last day, so February gives the 28th in 2027 and the 29th in 2028. 2026-12-15.
 
