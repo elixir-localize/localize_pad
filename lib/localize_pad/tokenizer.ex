@@ -753,7 +753,7 @@ defmodule LocalizePad.Tokenizer do
   defp segment(text, locale) do
     case Unicode.String.split(text, break: :word, locale: language(locale), trim: true) do
       pieces when is_list(pieces) ->
-        pieces
+        Enum.flat_map(pieces, &split_compound(&1, locale))
 
       # The dictionaries are downloaded rather than vendored, so a checkout
       # that has not run `mix unicode.string.download.dictionaries` gets an
@@ -761,6 +761,67 @@ defmodule LocalizePad.Tokenizer do
       # prose rather than failing it.
       _unavailable ->
         [text]
+    end
+  end
+
+  # Repairs a compound the dictionary keeps whole.
+  #
+  # `日前` ("days before") is a Japanese word in its own right, and so are
+  # `年前`, `日後` and `年後`, so UAX #29 with ICU's Japanese dictionary returns
+  # each of them as one piece. That is correct segmentation and the wrong
+  # tokens: a notepad reads `3日前` as a quantity and a direction, and one token
+  # carrying both is neither, so the line answered `3` — the duration intact
+  # and the word that made it a date lost inside a noise token. The other
+  # spellings of the same phrase were never glued, since `ヶ月前` and `時間前`
+  # are not dictionary words, which is what made the gap look arbitrary.
+  #
+  # So a piece that is exactly a unit name followed by a direction is split
+  # back into the two. Both halves are read from tables already built — CLDR's
+  # unit names for this locale, and the lexicon's own roles — so nothing here
+  # knows a word of Japanese, and a compound neither table recognises is left
+  # as the dictionary returned it.
+  #
+  # Only reached for a language written without word spaces, because only
+  # those are segmented by dictionary at all.
+  defp split_compound(piece, locale) do
+    if unit?(piece, locale) do
+      [piece]
+    else
+      halves(piece, locale)
+    end
+  end
+
+  # A piece that already names a unit is never taken apart, however it
+  # decomposes. `光年` is a light-year and also `光` and `年`, two units; the whole
+  # is what the reader wrote.
+  defp halves(piece, locale) do
+    graphemes = String.graphemes(piece)
+
+    Enum.find_value(1..(length(graphemes) - 1)//1, [piece], &compound(graphemes, locale, &1))
+  end
+
+  defp compound(graphemes, locale, at) do
+    {left, right} = Enum.split(graphemes, at)
+    name = Enum.join(left)
+    direction = Enum.join(right)
+
+    if unit?(name, locale) and direction?(direction, locale) do
+      [name, direction]
+    end
+  end
+
+  defp unit?(word, locale) do
+    match?({:ok, _identifier}, resolve_unit(word, locale))
+  end
+
+  # The roles that can be glued to the end of a unit name, because they follow
+  # their operand rather than introduce one. A particle such as `の` or `は`
+  # opens the phrase after the unit and is no part of the word before it, so
+  # splitting on one would invent a boundary rather than restore it.
+  defp direction?(word, locale) do
+    case Lexicon.role(word, lexicon_locale(locale)) do
+      {:ok, role} -> role in [:before, :after]
+      :error -> false
     end
   end
 

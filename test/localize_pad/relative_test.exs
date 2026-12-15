@@ -1,7 +1,8 @@
 defmodule LocalizePad.RelativeTest do
   use ExUnit.Case, async: true
 
-  alias LocalizePad.Sheet
+  alias LocalizePad.{Sheet, Tokenizer}
+  alias LocalizePad.Temporal.Relative
 
   doctest LocalizePad.Temporal.Relative
 
@@ -21,6 +22,7 @@ defmodule LocalizePad.RelativeTest do
         :day -> Date.add(today, count)
         :week -> Date.add(today, count * 7)
         :month -> shift_months(today, count)
+        :year -> Date.shift(today, year: count)
       end
 
     {:ok, formatted} = Localize.Date.to_string(date, locale: locale, format: :long)
@@ -29,6 +31,16 @@ defmodule LocalizePad.RelativeTest do
 
   defp shift_months(date, count) do
     Date.shift(date, month: count)
+  end
+
+  # Whether the line is a duration counted from today, before any date is
+  # computed from it. The answer alone cannot say: a date and a duration both
+  # format as text, and a Japanese sheet explains a bare day field in a
+  # sentence of its own.
+  defp relative(line) do
+    {:ok, tokens} = Tokenizer.tokenize(line, locale: :ja)
+
+    Relative.match(tokens, locale: :ja)
   end
 
   describe "a duration counted from today" do
@@ -52,6 +64,44 @@ defmodule LocalizePad.RelativeTest do
       assert answer("in 2 months", :en) == expected(2, :month, :en)
       assert answer("2 months ago", :en) == expected(-2, :month, :en)
       assert answer("vor 2 Monaten", :de) == expected(-2, :month, :de)
+    end
+  end
+
+  describe "a duration counted from today, written in Japanese" do
+    # 前 is "before" and 後 "after", and both follow the duration as English
+    # `ago` does. The unit is where this failed: every Japanese unit of time
+    # is written in one or two characters — 日, 年, 分, 秒, 時間, 週間, か月 —
+    # and the unit index dropped every name shorter than three, which is a
+    # rule about alphabetic scripts applied to one where a character is a
+    # word. So `3日前` had no unit to be three of and answered `3`.
+    test "reads the past and the future" do
+      assert answer("3日前", :ja) == expected(-3, :day, :ja)
+      assert answer("3日後", :ja) == expected(3, :day, :ja)
+    end
+
+    test "counts a unit larger than a day" do
+      assert answer("2週間前", :ja) == expected(-2, :week, :ja)
+      assert answer("2週間後", :ja) == expected(2, :week, :ja)
+      assert answer("2か月前", :ja) == expected(-2, :month, :ja)
+      assert answer("1年前", :ja) == expected(-1, :year, :ja)
+      assert answer("1年後", :ja) == expected(1, :year, :ja)
+    end
+
+    # CLDR records `か月` and a reader types `ヶ月`, with `ヵ月`, `カ月` and `ケ月`
+    # all in use and `箇月` the character the small kana stand in for. One
+    # word, six spellings, and only CLDR's was a unit.
+    test "takes any spelling of the month counter" do
+      for counter <- ~w(か ヶ ヵ カ ケ 箇) do
+        assert answer("2#{counter}月前", :ja) == expected(-2, :month, :ja)
+      end
+    end
+
+    # `3日` on its own is the third of the month, and making 日 a unit must not
+    # quietly turn it into a duration. The two readings differ by the one
+    # character that says which side of today it falls on.
+    test "but a day with no direction is a date, not a duration" do
+      assert relative("3日") == :error
+      assert {:ok, _counted} = relative("3日前")
     end
   end
 

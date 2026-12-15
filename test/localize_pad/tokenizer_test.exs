@@ -50,6 +50,45 @@ defmodule LocalizePad.TokenizerTest do
     end
   end
 
+  describe "a word the dictionary keeps whole" do
+    # A language written without word spaces is segmented by ICU's dictionary,
+    # and `日前` ("days before") is a word in it — as are `年前`, `日後` and
+    # `年後`. That is correct segmentation and the wrong tokens: a notepad
+    # reads `3日前` as a quantity and a direction, and one token carrying both
+    # is neither, so the line answered `3` with the direction lost inside a
+    # noise token.
+    test "splits a direction glued behind a unit name" do
+      assert kinds("3日前", :ja) == [number: 3, unit: "day", keyword: :before]
+      assert kinds("3日後", :ja) == [number: 3, unit: "day", keyword: :after]
+      assert kinds("3年前", :ja) == [number: 3, unit: "year", keyword: :before]
+      assert kinds("3年後", :ja) == [number: 3, unit: "year", keyword: :after]
+    end
+
+    # These four were the only ones glued. `ヶ月前` and `時間前` are not
+    # dictionary words, so they always split on their own, which is what made
+    # the gap look arbitrary rather than like one rule misfiring.
+    test "and leaves the spellings that were never glued alone" do
+      assert kinds("3ヶ月前", :ja) == [number: 3, unit: "month", keyword: :before]
+      assert kinds("3時間前", :ja) == [number: 3, unit: "hour", keyword: :before]
+      assert kinds("3週間前", :ja) == [number: 3, unit: "week", keyword: :before]
+    end
+
+    # A piece that already names a unit is never taken apart, however it
+    # decomposes. `光年` is a light-year, and also `光` and `年`, two units in
+    # their own right.
+    test "but never splits a word that is itself a unit" do
+      assert kinds("3光年", :ja) == [number: 3, unit: "light-year"]
+    end
+
+    # Nothing is split on a particle. `の` opens the phrase after the unit and
+    # is no part of the word before it, so a split there would invent a
+    # boundary rather than restore one — and `日の出` is a sunrise, which the
+    # almanac has to keep seeing whole.
+    test "and splits nothing on a particle" do
+      assert kinds("日の出", :ja) == [word: "日の出"]
+    end
+  end
+
   describe "operators" do
     test "reads arithmetic operators" do
       assert kinds("2 + 2") == [number: 2, operator: :plus, number: 2]

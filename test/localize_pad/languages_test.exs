@@ -44,8 +44,20 @@ defmodule LocalizePad.LanguagesTest do
     end
 
     test "and `per` likewise" do
-      assert answer("1日あたり100", "ja") == "100"
-      assert answer("1週間ごと100", "ja") == "100"
+      # A rate, and the unit it is counted in survives into the answer. It
+      # read as a bare `100` until 2026-12-15, which proved nothing about the
+      # particle: `日` and `週間` were not units in Japanese at all, so the
+      # quantity they measured vanished and only the other operand was left.
+      assert answer("1日あたり100", "ja") == "100 per-day"
+      assert answer("1週間ごと100", "ja") == "100 per-week"
+
+      # Which is what an English sheet answers for the same sentence, the
+      # particle being the only difference between them.
+      assert answer("100 per day", "en") == "100 per-day"
+      assert answer("100 per week", "en") == "100 per-week"
+
+      # And the rate is really divided, rather than the number passed through.
+      assert answer("2日あたり100", "ja") == "50 per-day"
     end
 
     test "while `を` needs no swap, sitting where English puts `to`" do

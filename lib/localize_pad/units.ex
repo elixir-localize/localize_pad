@@ -76,6 +76,14 @@ defmodule LocalizePad.Units do
     stone stones
   )
 
+  # Characters that carry a whole word on their own, so that a name written
+  # with any of them is a word however short it looks. See `indexable?/1`.
+  @ideographic ~r/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u
+
+  # The counter `ka`, as Japanese writes it in front of 月 for a month. See
+  # `inflections/2`.
+  @month_counters ~w(ヶ ヵ カ ケ 箇)
+
   @doc """
   Whether a unit name is also an ordinary English word.
 
@@ -199,17 +207,35 @@ defmodule LocalizePad.Units do
     end)
   end
 
-  # A unit contributes its plural display name and its singular form. Names
-  # shorter than three characters are dropped: they are abbreviations that
-  # collide with ordinary words far more often than they help, and Unity's
-  # alias table already covers the ones worth having.
+  # A unit contributes its plural display name and its singular form.
   defp names_for(unit, locale, language) do
     [display_name(unit, locale), singular(unit, locale)]
     |> Enum.reject(&is_nil/1)
     |> Enum.flat_map(&[&1 | inflections(&1, language)])
-    |> Enum.filter(&(String.length(&1) >= 3))
+    |> Enum.filter(&indexable?/1)
     |> Enum.map(&{normalize(&1), unit})
     |> Enum.uniq()
+  end
+
+  # Whether a name is worth indexing at all.
+  #
+  # A name of one or two letters is an abbreviation rather than a word —
+  # German's `em`, and `°R` for degree Rankine in several locales — and those
+  # collide with ordinary words far more often than they help, while Unity's
+  # alias table already covers the ones worth having.
+  #
+  # That premise is about alphabetic scripts, where two letters is no word. It
+  # is false wherever one character is one, and a plain length test was
+  # therefore a Latin rule applied to every script: every Japanese unit of time
+  # is written in one or two characters — 日, 年, 分, 秒, 時間, 週間, か月 — so
+  # 44 of Japanese's 230 names were dropped, its whole time vocabulary among
+  # them, and `3日前` had no unit to be three of.
+  #
+  # Measuring the script instead costs nothing anywhere else. English has no
+  # display name this short, Chinese and Korean have none either, and `em` and
+  # `°R` are still dropped — they are letters, whatever locale names them.
+  defp indexable?(name) do
+    String.length(name) >= 3 or Regex.match?(@ideographic, name)
   end
 
   # German's dative plural takes an `-n`, and prepositions govern it: `nach 3
@@ -226,6 +252,24 @@ defmodule LocalizePad.Units do
   # `Map.put_new/3` means an invented form can never displace a real name.
   defp inflections(name, "de") do
     if String.ends_with?(name, "n"), do: [], else: [name <> "n"]
+  end
+
+  # Japanese writes the counter `ka` five ways and CLDR records one of them.
+  # `か月` is the display name for a month; `ヶ月` is what a reader reaches for,
+  # with `ヵ月`, `カ月` and `ケ月` all in use and `箇月` the character the small kana
+  # abbreviate. The glyph differs, the word does not, so `2ヶ月前` was not a
+  # duration while `2か月前` was.
+  #
+  # Bounded exactly as the German clause above: `か月` is the only Japanese unit
+  # name that contains `か` at all, so this adds five spellings of one word to
+  # a table already known to be units, and `Map.put_new/3` means none of them
+  # can displace a name CLDR wrote.
+  defp inflections(name, "ja") do
+    if String.contains?(name, "か月") do
+      Enum.map(@month_counters, &String.replace(name, "か月", &1 <> "月"))
+    else
+      []
+    end
   end
 
   defp inflections(_name, _language), do: []
