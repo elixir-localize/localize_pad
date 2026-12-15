@@ -718,10 +718,7 @@ defmodule LocalizePadWeb.SheetLive do
                 line.kind in [:heading, :comment] && "opacity-30",
                 MapSet.member?(@ruled, line.index) && "sheet-rule"
               ]}
-              title={
-                line.error &&
-                  (Refusal.message(line.error, locale: @locale) || inspect(line.error))
-              }
+              title={line.error && Refusal.message(line.error, locale: @locale)}
             >
               <%= cond do %>
                 <% line.formatted -> %>

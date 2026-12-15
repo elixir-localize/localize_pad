@@ -109,10 +109,14 @@ defmodule LocalizePad.Refusal do
   # there would be noise on every sheet, but these fire only when the reader
   # has written something interval-shaped and it did not work.
   #
-  # Two causes, one message, because the reader cannot tell them apart from
-  # what they typed: a span late in the year whose ends were read into
-  # different years — `April 12 to June 15` written in December makes April
-  # 2027 — and a span written back to front.
+  # A span written back to front, which since the far end takes its year from
+  # the near one is the only way left to write one: two years stated, the
+  # second before the first. The other cause this message was written for — a
+  # span late in the year whose ends were read into *different* years, so that
+  # `April 12 to June 15` written in December made April 2027 and June 2026 —
+  # is gone, which leaves "name the years" advising the reader to do the one
+  # thing that still produces this. Reworded in `TODO.md`, where it costs five
+  # translations.
   def message({:interval, :order}, options) do
     with_locale(options, fn -> ~t"ends before it starts — name the years, or swap the ends" end)
   end

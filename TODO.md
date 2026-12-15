@@ -8,9 +8,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **No licence** — the repository has no `LICENSE.md`, and the standard is that all licence information lives in exactly that file. Needs a licence chosen before it can be written.
 
-* [ ] **A unit name reaches the answer untranslated** — `1日あたり100` answers `100 per-day`, and so do `100 per day` in English and `100 pro Tag` in German. The rate is right and the name is a raw CLDR identifier rather than anything a reader of any of the three would write.
-
-* [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
+* [ ] **The inverted-span message advises the thing that causes it** — `{:interval, :order}` says "ends before it starts — name the years, or swap the ends", written when a span could invert because its ends took different years. The far end now takes its year from the near one, so naming the years is the only way left to invert a span and the advice is backwards; it should say to swap the ends. The msgid is translated into de, fr, es and ja, so rewording it orphans five translations and needs five new ones.
 
 * [ ] **`last day of the month` has no reading** — five tokens with no month name in them (`word(last) unit(day) keyword(of) word(the) unit(month)`), where `last of June` now works because a month is named. It needs a relative month, which `this month` and `next month` want too, and the German, French, Spanish and Japanese forms all refuse alongside it.
 
@@ -21,6 +19,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **The unknown-place message leaks a particle** — French answers `{:unknown_place, "Reykjavík le"}` and German `"Reykjavík am"`, because the message is built from the word run. Cosmetic, and only for a place that genuinely is not found.
 
 ## Blocked
+
+* [ ] **A bare per-unit reaches the answer untranslated** — `1日あたり100`, `100 per day` and `100 pro Tag` all answer `100 per-day`, the raw CLDR identifier. LocalizePad models it correctly — a `Localize.Unit` with an empty numerator and `day` as the denominator, which is what `LocalizePad.Rate` exists *not* to duplicate — and `Localize.Unit.to_string/2` answers `{:ok, "100 per-day"}` for it in every locale, where the same unit with a numerator gives "100 kilometers per hour" and "100 Kilometer pro Stunde". Blocked on Localize rendering a per-unit whose numerator is empty: the compound pattern and the denominator's own name are both already there (`en` long `[0, " per ", 1]`, `de` `[0, " pro ", 1]`, short `[0, "/", 1]`; `day` renders as "day" and "Tag"), so the fix is to apply the pattern with no first operand.
 
 * [ ] **`mix.exs` declares `elixir: "~> 1.17"`** — an application pins `~> 1.20`, but the CI matrix deliberately tests 1.17 through 1.20, which is a library's shape. Blocked on deciding which LocalizePad is: raising the floor means trimming the matrix, and keeping the matrix means the floor is intentional.
 
@@ -33,6 +33,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A quiet refusal shows no tooltip** — every prose line's answer cell carried `title=":no_expression"`, because the title fell back to `inspect/1` where `LocalizePad.Refusal` deliberately gives no message. A refusal the reader can act on still shows its own. 2026-12-15.
 
 * [x] **Both ends of a span belong to the span** — each end took the year nearest today, so `workdays from April 12 to June 15` ran backwards and was refused for part of the year. The far end now takes the first year on or after the near one, in the workday count and in the duration alike; a pair with its years written out is still taken as written. 2026-12-15.
 

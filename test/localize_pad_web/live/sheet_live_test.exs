@@ -127,6 +127,32 @@ defmodule LocalizePadWeb.SheetLiveTest do
 
       assert render_change(live, :edit, %{"source" => ""})
     end
+
+    # `LocalizePad.Refusal` gives a reason the reader cannot act on no message
+    # at all, deliberately — "no expression" beside a line of prose is noise on
+    # every sheet. The answer cell's tooltip fell back to `inspect/1` when
+    # there was none, so every prose line carried `title=":no_expression"`.
+    test "a line of prose carries no tooltip" do
+      {:ok, live, _html} = live(build_conn(), ~p"/")
+
+      html = render_change(live, :edit, %{"source" => "thinking about the weekend\n19 + 22"})
+
+      assert html =~ "41"
+      refute html =~ "no_expression"
+      refute html =~ ~r/title="[:{]/
+    end
+
+    # A reason the reader *can* act on still says so.
+    test "while a refusal with something to say keeps its tooltip" do
+      {:ok, live, _html} = live(build_conn(), ~p"/")
+
+      html =
+        render_change(live, :edit, %{
+          "source" => "workdays from June 15, 2026 to April 12, 2026"
+        })
+
+      assert html =~ "ends before it starts"
+    end
   end
 
   describe "the detail panel" do
