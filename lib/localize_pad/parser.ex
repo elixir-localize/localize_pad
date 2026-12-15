@@ -481,6 +481,21 @@ defmodule LocalizePad.Parser do
   defp combine(left, :to, right), do: {:convert, left, right}
   defp combine(left, :intersect, right), do: {:binary, :intersect, left, right}
 
+  # Both of these need a point on the right — a date, a time — for the left to
+  # be after or before, and a bare unit is not one. It must not be added
+  # either: a unit on its own evaluates to one of itself, so `10 Meter nach
+  # Fuß` became `10 m + 1 foot` and answered 33,808399 Fuß, a foot more than
+  # the conversion the reader asked for and close enough to it to be believed.
+  #
+  # Which is a German reader's whole difficulty with this word: `nach` is both
+  # "after" and "to", and it is "after" here by decision — one word cannot
+  # carry both roles, and German has `in` for conversion. So the line cannot be
+  # answered, and a refusal is the only truthful thing it can do. A bare
+  # currency and a bare zone refuse already, in the evaluator.
+  defp combine(left, role, {:unit, _name} = right) when role in [:after, :before] do
+    {:phrase, role, left, right}
+  end
+
   # `3 weeks after March 14` is `March 14 + 3 weeks` with the operands
   # reversed, and `3 days before` is the same with a subtraction.
   defp combine(left, :after, right), do: {:binary, :add, right, left}

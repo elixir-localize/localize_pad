@@ -14,7 +14,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A spelled day stops at `fifth`** — `twenty-first of June` is not read, because `generated_ordinals/1` spells only `@ordinal_positions`, which is 1..5. The written forms (`21st of June`) have no such bound.
 
-* [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
+* [ ] **A locale's own time format is read as a bare number** — `18 Uhr` answers **18** on a German sheet, `18時` answers **18** and `午後6時` answers **6** on a Japanese one, and French `18h00` refuses. The colon form works in every locale, so a zone conversion written `18:00 Sydney in Chicago` is fine; it is the locale's own spelling of a time that is unread, and three of the four answer with the hour as a plain number rather than refusing. CLDR has the patterns.
 
 * [ ] **The unknown-place message leaks a particle** — French answers `{:unknown_place, "Reykjavík le"}` and German `"Reykjavík am"`, because the message is built from the word run. Cosmetic, and only for a place that genuinely is not found.
 
@@ -33,6 +33,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A unit after German's `nach` refuses instead of answering** — `10 Meter nach Fuß` answered 33,808399 Fuß, a foot more than the conversion, because a bare unit evaluates to one of itself and the line was read as a sum. `nach` carries the "after" role by decision, so the line cannot be answered — and zone conversion turned out not to be English only at all: every locale converts with its own preposition. 2026-12-15.
 
 * [x] **A quiet refusal shows no tooltip** — every prose line's answer cell carried `title=":no_expression"`, because the title fell back to `inspect/1` where `LocalizePad.Refusal` deliberately gives no message. A refusal the reader can act on still shows its own. 2026-12-15.
 

@@ -118,5 +118,29 @@ defmodule LocalizePad.GermanTest do
       assert LocalizePad.Lexicon.role("nach", :de) == {:ok, :after}
       assert LocalizePad.Lexicon.role("in", :de) == {:ok, :to}
     end
+
+    # Which leaves a reader who writes `nach` for a conversion, and the line
+    # must refuse rather than answer: a bare unit evaluates to one of itself,
+    # so this was read as `10 m + 1 Fuß` and gave 33,808399 Fuß — a foot more
+    # than the conversion asked for, and close enough to it to be believed.
+    test "and the word taken for the other role refuses rather than answers" do
+      assert {:unsupported_phrase, :after, _left, _right} = de("10 Meter nach Fuß")
+      assert de("10 Meter in Fuß") == "32,808399 Fuß"
+    end
+
+    # `nach` still means "after" wherever something can be after something.
+    test "while the role it does carry is untouched" do
+      assert de("3 Wochen nach 14. März 2027") == "4. April 2027"
+      assert de("3 Tage vor 14. März 2027") == "11. März 2027"
+    end
+  end
+
+  describe "a time between zones" do
+    # Conversion between zones is not English only: German reads it with its
+    # own preposition, the one it kept for the role.
+    test "converts with German's own preposition" do
+      assert de("18:00 Sydney in Chicago") == "01:00"
+      assert de("18:00 Sydney in Tokio") == "16:00"
+    end
   end
 end
