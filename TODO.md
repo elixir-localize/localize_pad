@@ -16,8 +16,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A locale's own time format is read as a bare number** — `18 Uhr` answers **18** on a German sheet, `18時` answers **18** and `午後6時` answers **6** on a Japanese one, and French `18h00` refuses. The colon form works in every locale, so a zone conversion written `18:00 Sydney in Chicago` is fine; it is the locale's own spelling of a time that is unread, and three of the four answer with the hour as a plain number rather than refusing. CLDR has the patterns.
 
-* [ ] **The unknown-place message leaks a particle** — French answers `{:unknown_place, "Reykjavík le"}` and German `"Reykjavík am"`, because the message is built from the word run. Cosmetic, and only for a place that genuinely is not found.
-
 ## Blocked
 
 * [ ] **A bare per-unit reaches the answer untranslated** — `1日あたり100`, `100 per day` and `100 pro Tag` all answer `100 per-day`, the raw CLDR identifier. LocalizePad models it correctly — a `Localize.Unit` with an empty numerator and `day` as the denominator, which is what `LocalizePad.Rate` exists *not* to duplicate — and `Localize.Unit.to_string/2` answers `{:ok, "100 per-day"}` for it in every locale, where the same unit with a numerator gives "100 kilometers per hour" and "100 Kilometer pro Stunde". Blocked on Localize rendering a per-unit whose numerator is empty: the compound pattern and the denominator's own name are both already there (`en` long `[0, " per ", 1]`, `de` `[0, " pro ", 1]`, short `[0, "/", 1]`; `day` renders as "day" and "Tag"), so the fix is to apply the pattern with no first operand.
@@ -33,6 +31,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **The unknown-place message drops the date's particle** — `{:unknown_place, "Nulleparte le"}`, `"Nirgendwo am"` and `"Ningunaparte el"` came back with the particle stuck to the reader's word. A word standing immediately before a date introduces the date, in every locale; English stopped on its own only because `on` carries a role. 2026-12-15.
 
 * [x] **A unit after German's `nach` refuses instead of answering** — `10 Meter nach Fuß` answered 33,808399 Fuß, a foot more than the conversion, because a bare unit evaluates to one of itself and the line was read as a sum. `nach` carries the "after" role by decision, so the line cannot be answered — and zone conversion turned out not to be English only at all: every locale converts with its own preposition. 2026-12-15.
 

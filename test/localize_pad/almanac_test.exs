@@ -361,6 +361,34 @@ defmodule LocalizePad.AlmanacTest do
       assert message =~ "Atlantis"
     end
 
+    # And in their own words only. English stops on its own, because `on`
+    # carries a role and arrives as a keyword; French `le`, German `am` and
+    # Spanish `el` carry none and arrive as ordinary words, so each came back
+    # with the particle stuck to the name — `Nulleparte le`, `Nirgendwo am`.
+    test "without the particle that introduces the date behind it" do
+      assert error("lever du soleil à Nulleparte le 15 juin", locale: :fr) ==
+               {:unknown_place, "Nulleparte"}
+
+      assert error("Sonnenaufgang in Nirgendwo am 15. Juni", locale: :de) ==
+               {:unknown_place, "Nirgendwo"}
+
+      assert error("amanecer en Ningunaparte el 15 de junio", locale: :es) ==
+               {:unknown_place, "Ningunaparte"}
+
+      assert error("sunrise in Nowhereville on June 15") == {:unknown_place, "Nowhereville"}
+    end
+
+    # Only a trailing word goes, and only before a date, so a name of several
+    # words keeps every one of them.
+    test "while a place of several words keeps them all" do
+      assert error("sunrise in Ho Chi Minh Citie on June 15") ==
+               {:unknown_place, "Ho Chi Minh Citie"}
+
+      # That it resolves is the claim here; the published-value checks are the
+      # Port Moresby tests above.
+      refute is_nil(answer("sunrise in Ho Chi Minh City on June 21, 2026"))
+    end
+
     test "a phase is answered wherever it is asked from, findable place or not" do
       # The moon is the same moon. Refusing this for want of a location would
       # be refusing a question that never had one.

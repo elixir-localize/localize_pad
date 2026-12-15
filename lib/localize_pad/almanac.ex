@@ -490,9 +490,31 @@ defmodule LocalizePad.Almanac do
   # The name to report when nothing matched: the words the reader typed, and
   # not the punctuation or the date that may follow them.
   defp words(tokens) do
-    tokens
-    |> Enum.take_while(&(&1.kind == :word))
+    {leading, rest} = Enum.split_while(tokens, &(&1.kind == :word))
+
+    leading
+    |> without_date_particle(rest)
     |> Enum.map_join(" ", &String.trim(&1.source))
+  end
+
+  # A word standing immediately before a date is introducing that date rather
+  # than continuing the name. English stops on its own, because `on` carries a
+  # role and arrives as a keyword; French `le`, German `am` and Spanish `el`
+  # carry none and arrive as ordinary words, so the run read straight through
+  # them and the message came back as `Nulleparte le`, `Nirgendwo am` and
+  # `Ningunaparte el` — the reader's own word, with a particle stuck to it.
+  #
+  # Only the last word goes, and only when a name is left without it, so a
+  # name of several words keeps every one: `Ho Chi Minh City` is followed by a
+  # keyword rather than a date and never reaches here at all.
+  defp without_date_particle([_first, _second | _more] = leading, [
+         %Token{kind: :temporal} | _rest
+       ]) do
+    Enum.drop(leading, -1)
+  end
+
+  defp without_date_particle(leading, _rest) do
+    leading
   end
 
   # Every city IANA names a zone for, in the reader's own language. The table
