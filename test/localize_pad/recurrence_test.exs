@@ -349,6 +349,15 @@ defmodule LocalizePad.RecurrenceTest do
       assert rule("every third day", :"en-GB") == "FREQ=DAILY;INTERVAL=3;COUNT=5"
       assert rule("every other week", :"en-AU") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
     end
+
+    # `st` is the stone, so `1st` reached the matcher as a weight and the
+    # phrase refused. English was saved only by its date scanner claiming
+    # `1st Monday` whole before the ordinal scanner ran — `en-GB` was not.
+    test "a written ordinal reads the same under a regional tag" do
+      assert rule("1st Monday", :"en-GB") == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
+      assert rule("1st Monday") == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
+      assert rule("3rd Wednesday", :"en-GB") == "FREQ=MONTHLY;BYDAY=3WE;COUNT=5"
+    end
   end
 
   describe "a marker written as two words" do

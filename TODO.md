@@ -16,7 +16,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A regional locale generates no spelled ordinals** — `LocalizePad.Lexicon.ordinal("second", :"en-GB")` is `:error` where `:en` answers `{:ok, 2}`, because `ordinal_formats/1` discovers the rule sets by reading `[:rbnf]` out of the locale data and CLDR gives `en-GB` and `en-AU` none of their own — they inherit English's. So their baked tables hold 1 ordinal against English's 6 and 13 intervals against 17. No caller reaches the gap today, since every lookup in the recurrence matcher goes through `lexicon_locale/1`, but the tables are wrong and the next caller will find them so. Letting `Localize.Number.to_string/2` fall back, as the cardinals already do, is the likely fix.
 
-* [ ] **`1st Monday` reads `st` as stone in `en-GB`** — the tokenizer gives `temporal("1st Monday")` in `en` and `number(1) unit("st") temporal("Monday")` in `en-GB`, where `st` is an imperial unit, so the phrase refuses in the sheet's own default locale. `first Monday`, `2nd Tuesday` and `fourth Thursday of November` all work in both.
+* [ ] **A day of the month cannot be written with `of`** — `1st June` is 1 June, `1st of June` refuses, and `4th Thursday of November` works, so `of` is read between a weekday and a month but not between a day and one. The tokens have been right since the ordinal scanner was fixed — `ordinal(1st) keyword(of) temporal(June)` — so this is a missing parse rule rather than a reading problem.
+
+* [ ] **An impossible ordinal weekday answers with nothing rather than refusing** — `21st Monday` compiles to `BYDAY=21MO`, no month has a 21st Monday, and the line answers with an empty set of dates instead of saying it cannot be read. Pre-existing in `en`; it reaches every locale now that `1st Monday` is read everywhere. An ordinal above 5, or below -5, is the bound.
 
 * [ ] **A working day has no recurrence rule of its own** — `every workday`, `jeden Werktag`, `chaque jour ouvrable` and `cada día laborable` all refuse, in every locale and always have. The rule is `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`, and it needs two shapes: a bare weekday word with no unit beside it (`every workday`), and a weekday word qualifying a period (`chaque jour ouvrable`). `LocalizePad.Lexicon.weekday?/2` already reads the word in all five locales, and `last weekday of every month` already uses that expansion.
 
@@ -37,6 +39,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A written ordinal is no longer a weight** — `1st`, `21st` and `31st` were read as stone in every locale, so `1st Monday` refused in `en-GB` and `1st of June` and `31st June` refused everywhere. The suffix is taken back from the unit when it is written flush against the digits and is the one English gives that number, so `10st` and `1 st` are still weights. 2026-12-15.
 
 * [x] **A period is read in the sheet's own locale** — `find_period/2` was given the tag as it stands where every other lexicon lookup goes through `lexicon_locale/1`, so `every second week` was read in `en` and `ja` alone and the sheet's default `en-GB` read neither. 2026-12-15.
 

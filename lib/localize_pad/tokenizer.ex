@@ -317,21 +317,65 @@ defmodule LocalizePad.Tokenizer do
 
   defp join_ordinals([]), do: []
 
+  # The suffix may already have been classified. `st` is Unity's abbreviation
+  # for the stone, so `1st` arrived here as the number 1 and a unit and left
+  # the same way, which made `1st`, `21st` and `31st` weights in every locale
+  # — `1st Monday` survived only in `en`, where the date scanner claims the
+  # pair before this runs, and refused in `en-GB`, the sheet's own default.
   defp join_ordinals([
          %Token{kind: :number, value: value} = number,
-         %Token{kind: :word, source: suffix} = word | rest
+         %Token{kind: kind} = suffix | rest
        ])
-       when is_integer(value) do
-    if String.downcase(suffix) in @ordinal_suffixes do
-      ordinal = Token.covering(Token.new(:ordinal, value, "#{value}#{suffix}"), [number, word])
+       when is_integer(value) and kind in [:word, :unit] do
+    if ordinal?(number, suffix) do
+      written = Token.new(:ordinal, value, "#{value}#{suffix.source}")
 
-      [ordinal | join_ordinals(rest)]
+      [Token.covering(written, [number, suffix]) | join_ordinals(rest)]
     else
-      [number | join_ordinals([word | rest])]
+      [number | join_ordinals([suffix | rest])]
     end
   end
 
   defp join_ordinals([token | rest]), do: [token | join_ordinals(rest)]
+
+  # Whether a number and the word behind it are one written ordinal.
+  #
+  # Reading the suffix alone was enough while only a word could carry one.
+  # Now that a unit can, the two readings have to be told apart, and both of
+  # the tests below are what does it: `1 st` and `10 st` are weights a
+  # British sheet writes every day, and so is `10st`.
+  defp ordinal?(%Token{value: value} = number, %Token{source: source} = suffix) do
+    String.downcase(source) in @ordinal_suffixes and flush?(number, suffix) and
+      written_ordinal?(value, source)
+  end
+
+  # A suffix belongs to the digits only when it is written against them.
+  # `1st` is the first of something; `1 st` is a stone.
+  defp flush?(%Token{start: start, length: length}, %Token{start: at})
+       when is_integer(start) and is_integer(length) and is_integer(at) do
+    start + length == at
+  end
+
+  defp flush?(_number, _suffix) do
+    false
+  end
+
+  # Whether the number takes that suffix at all. English writes `1st` and
+  # `21st` but `11th` and `10th`, so without this `10st` would have become an
+  # ordinal the moment a unit was allowed to carry one.
+  #
+  # CLDR writes the form, so there is no table of suffixes and their
+  # exceptions here. It is asked in English because `@ordinal_suffixes` is
+  # English and always has been: a French sheet writes `1er` and a German one
+  # `erste`, and neither reaches this scanner. Comparing the end of the form
+  # rather than the whole of it keeps a grouping separator out of it, since
+  # CLDR writes the thousandth as `1,000th`.
+  defp written_ordinal?(value, suffix) do
+    case Localize.Number.to_string(value, locale: :en, format: :ordinal) do
+      {:ok, written} -> String.ends_with?(written, String.downcase(suffix))
+      {:error, _reason} -> false
+    end
+  end
 
   # `20%` and `20 percent` are one value, not a number beside a symbol.
   defp join_percentages([]), do: []

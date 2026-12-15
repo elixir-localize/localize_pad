@@ -12,6 +12,39 @@ defmodule LocalizePad.TokenizerTest do
     Enum.map(tokens, &{&1.kind, &1.value})
   end
 
+  describe "written ordinals" do
+    test "a suffix written against the digits makes an ordinal" do
+      assert kinds("1st") == [ordinal: 1]
+      assert kinds("2nd") == [ordinal: 2]
+      assert kinds("3rd") == [ordinal: 3]
+      assert kinds("4th") == [ordinal: 4]
+      assert kinds("21st") == [ordinal: 21]
+      assert kinds("1,000th") == [ordinal: 1000]
+    end
+
+    # `st` is Unity's abbreviation for the stone, so the suffix arrives
+    # already classified as a unit and the scanner has to take it back.
+    # `en-GB` is the sheet's own default locale, and `1st Monday` refused
+    # there while `en` was saved by its date scanner claiming the pair first.
+    test "a suffix already read as a unit is taken back" do
+      assert kinds("1st", :"en-GB") == [ordinal: 1]
+      assert kinds("31st", :"en-GB") == [ordinal: 31]
+      assert match?([{:ordinal, 1}, {:temporal, _}], kinds("1st Monday", :"en-GB"))
+      assert match?([{:ordinal, 1}, {:keyword, :of}, {:temporal, _}], kinds("1st of June"))
+    end
+
+    # The stone has to survive, because a British sheet writes it constantly.
+    # A space between the digits and the suffix settles the first two, and
+    # the suffix English actually gives the number settles the third.
+    test "but a weight is still a weight" do
+      assert kinds("1 st") == [number: 1, unit: "stone"]
+      assert kinds("10 st") == [number: 10, unit: "stone"]
+      assert kinds("10st") == [number: 10, unit: "stone"]
+      assert kinds("11st") == [number: 11, unit: "stone"]
+      assert kinds("2st") == [number: 2, unit: "stone"]
+    end
+  end
+
   describe "numbers" do
     test "reads a bare integer" do
       assert kinds("42") == [number: 42]
