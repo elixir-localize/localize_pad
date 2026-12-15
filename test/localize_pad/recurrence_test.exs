@@ -199,16 +199,29 @@ defmodule LocalizePad.RecurrenceTest do
       assert match?(:error, matched("last day of the month"))
     end
 
-    # A modifier between the marker and the period is not read past. `every
-    # other week` and `every second week` mean every second one, and nothing
-    # here can tell `other` from the French `les` of `tous les mois` — both
-    # are words this matcher has no meaning for — so neither is read, rather
-    # than both being answered weekly.
-    test "nor is a period the marker does not stand next to" do
-      assert match?(:error, matched("every other week"))
+    # Between the marker and the period may stand a count and nothing else. A
+    # word the lexicon cannot read stops the line rather than being stepped
+    # over, so `every single day` does not answer daily.
+    test "nor is a period behind a word that says nothing about how often" do
       assert match?(:error, matched("every single day"))
+      assert match?(:error, matched("every working month"))
+    end
+
+    # The same strictness costs the French and Spanish article forms, whose
+    # `les` and `los` this matcher has no way to tell from a modifier it
+    # should have read. `chaque mois` and `cada mes` work; the article forms
+    # are a gap recorded in `TODO.md`, and the safer side of the trade.
+    test "which costs the article forms, for now" do
       assert match?(:error, matched("tous les mois", :fr))
       assert match?(:error, matched("todos los meses", :es))
+    end
+
+    # One is what a period already means and there is no `every first week`,
+    # so an interval starts at two. `last` is -1, a position rather than a
+    # count, and the same floor keeps it out.
+    test "and a position below two is no interval" do
+      assert match?(:error, matched("every first week"))
+      assert match?(:error, matched("every last week"))
     end
   end
 
@@ -271,6 +284,55 @@ defmodule LocalizePad.RecurrenceTest do
     test "and nothing shorter than a day repeats at all" do
       assert match?(:error, matched("every hour"))
       assert match?(:error, matched("every minute"))
+    end
+  end
+
+  describe "how far apart the occurrences fall" do
+    # `other` is the one word here with no number in it, so English is the
+    # one locale that authors anything.
+    test "an idiom with no number in it" do
+      assert rule("every other week") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("every alternate month") == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+    end
+
+    # Everything else is the locale's own spelling of a number, which CLDR
+    # supplies: the cardinal for how many, the ordinal for which one. Both
+    # mean the same spacing, so all three forms give one rule.
+    test "or the locale's own spelling of the number" do
+      assert rule("every two weeks") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("every second week") == rule("every two weeks")
+      assert rule("every 2 weeks") == rule("every two weeks")
+      assert rule("every third day") == "FREQ=DAILY;INTERVAL=3;COUNT=5"
+    end
+
+    # `second` is a unit of time as well as a position, so the tokenizer
+    # hands it over as a unit. What the lexicon reads is the surface form,
+    # whatever kind of token it arrived in — and `every second week` used to
+    # answer `604,800 square-second`, the two units multiplied.
+    test "even where the spelling is also a unit" do
+      assert rule("every second week") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("cada segundo mes", :es) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+    end
+
+    test "and every locale says it its own way" do
+      assert rule("jeden zweiten Monat", :de) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+      assert rule("alle zwei Wochen", :de) == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("cada dos meses", :es) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+    end
+
+    # Japanese writes marker, period and interval as one word: 毎 is "every"
+    # and 隔 is "every other", each pairing the same four periods.
+    test "Japanese writes all of it as one word" do
+      assert rule("隔週", :ja) == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("隔月", :ja) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+      assert rule("隔日", :ja) == "FREQ=DAILY;INTERVAL=2;COUNT=5"
+      assert rule("隔年", :ja) == "FREQ=YEARLY;INTERVAL=2;COUNT=5"
+    end
+
+    # The count multiplies what the period already carries, so this stays
+    # true of a period that is itself an interval.
+    test "a spelled count multiplies an interval period too" do
+      assert rule("every two quarters") == "FREQ=MONTHLY;INTERVAL=6;COUNT=5"
     end
   end
 

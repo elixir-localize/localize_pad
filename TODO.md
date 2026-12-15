@@ -14,9 +14,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
 
-* [ ] **An article between the marker and the period is not read** — `tous les mois` and `todos los meses` are the idiomatic French and Spanish for `every month` and both refuse, because the matcher requires the marker to stand next to the period and cannot tell the article `les` from the modifier `other` in `every other week`. Reading past it needs determiner vocabulary per locale, which CLDR does not carry. `chaque mois` and `cada mes` work.
-
-* [ ] **`every other week` and `every second week` refuse** — both mean every second one, and both are prose today rather than `INTERVAL=2`. `every 2 weeks` is the form that works. `every second week` answers `604,800 square-second`, a unit product, because `second` is a unit and the two multiply; that part is older than the frequency rule.
+* [ ] **An article between the marker and the period is not read** — `tous les mois`, `tous les deux mois` and `todos los meses` refuse, because only a count may stand between the two and an article is not one. Reading past it needs determiner vocabulary per locale, which CLDR does not carry; treating the pair as one marker (`tous les`, `toutes les`) is the other route, and the lexicon already holds multi-word entries. `chaque mois`, `cada mes`, `cada dos meses` and `alle zwei Wochen` work.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
@@ -35,6 +33,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **Occurrences can be spaced out in words** — `every other week`, `every second week`, `every third day`, `jeden zweiten Monat`, `alle zwei Wochen` and `cada dos meses` all compile to an `INTERVAL`, and `every second week` no longer answers `604,800 square-second`. All but one form comes from CLDR: the locale's spelling of the number and of the position, German's cases and Spanish's genders included. Only English's `other` is authored. Japanese writes marker, period and interval as one word, so `隔週` and its three siblings are paired beside `毎週`. 2026-12-15.
 
 * [x] **A period repeats when the line says `every`** — `every day`, `every week`, `every month`, `every year`, `every quarter` and `every decade` compile to a frequency, and a count in front of the period spaces the occurrences out: `every 2 weeks`, `every 6 months`. The period is CLDR's unit identifier rather than a word written here, so `jeden Monat`, `chaque mois` and `cada mes` work with nothing authored; Japanese joins the marker to the period, so `毎月` and its three siblings are paired in the lexicon beside the markers. Nothing shorter than a day, and a weekday or a position still wins. 2026-12-15.
 

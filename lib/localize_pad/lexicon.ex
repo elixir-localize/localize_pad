@@ -160,9 +160,21 @@ defmodule LocalizePad.Lexicon do
   # type. Listing them is dull and it is also the whole job — there is no
   # morphological analyser here, and adding one to save thirty words would be a
   # far larger thing to get wrong.
+  # How many periods apart a spelled interval puts its occurrences, from two:
+  # `every first week` is not a phrase, and one is what a period already
+  # means, so a position of 1 is no interval. `last` is -1 and is a position
+  # rather than a count, which the same floor keeps out. See
+  # `generated_intervals/1`.
+  @intervals 2..12
+
   @recurrence %{
     en: %{
       every: ["every", "each"],
+      # How many periods apart, where the word is not a number at all.
+      # `every other week` is every second one, and `other` says so without
+      # counting; the spelled numbers that do the same job — `second`, `two`
+      # — are generated from CLDR and need no entry. See `build_recurrence/1`.
+      intervals: %{"other" => 2, "alternate" => 2},
       weekday: ["workday", "workdays", "weekday", "weekdays", "business"],
       # Word sets, each of which must appear in full. `day` and `week` together
       # catch "what day of the week is…" without claiming either word alone.
@@ -177,6 +189,7 @@ defmodule LocalizePad.Lexicon do
     de: %{
       # `jeden Montag`, `alle zwei Wochen`.
       every: ["jeden", "jede", "jedes", "alle"],
+      intervals: %{},
       weekday: ["werktag", "werktage", "arbeitstag", "arbeitstage"],
       day_of_week: [["wochentag"]],
       what: ["was", "wieviel"],
@@ -190,6 +203,7 @@ defmodule LocalizePad.Lexicon do
     fr: %{
       # `chaque lundi`, `tous les lundis`. `les` is noise and stays noise.
       every: ["chaque", "tous", "toutes"],
+      intervals: %{},
       # `jour ouvrable` and `jour ouvré` are two words each and the marker only
       # needs the one that carries the meaning.
       weekday: ["ouvrable", "ouvrables", "ouvré", "ouvrés"],
@@ -207,6 +221,7 @@ defmodule LocalizePad.Lexicon do
     es: %{
       # `cada lunes`, `todos los martes`.
       every: ["cada", "todos", "todas"],
+      intervals: %{},
       weekday: ["laborable", "laborables", "hábil", "hábiles"],
       day_of_week: [["día", "semana"]],
       what: ["qué", "cuánto"],
@@ -219,13 +234,37 @@ defmodule LocalizePad.Lexicon do
       # `毎週月曜日` — "every week, Monday". The prefix is written joined to
       # what it repeats, so the segmenter has to split it off before any of
       # this matches; see the note in `LocalizePad.Temporal.Recurrence`.
-      every: ["毎週", "毎月", "毎年", "毎日", "毎"],
-      # The marker carries the period with it, so there is no separate word
-      # for the period to be read from. Every other locale writes the two
-      # apart — `every month`, `cada mes` — and the period is the unit beside
-      # the marker, which CLDR names; these four are the same pairing written
-      # as one word, so they resolve to the same CLDR unit identifiers.
-      periods: %{"毎日" => "day", "毎週" => "week", "毎月" => "month", "毎年" => "year"},
+      every: [
+        "毎週",
+        "毎月",
+        "毎年",
+        "毎日",
+        "毎",
+        "隔週",
+        "隔月",
+        "隔年",
+        "隔日"
+      ],
+      # Nothing to author: the interval is inside the marker, below.
+      intervals: %{},
+      # The marker carries the period with it, and how often it comes round.
+      # Every other locale writes the parts apart — `every month`, `every
+      # other week` — and the period is the unit beside the marker, which
+      # CLDR names, while the interval is a word the lexicon reads. Japanese
+      # writes all of it as one word, so the pairing is spelled out here and
+      # resolves to the same CLDR unit identifiers the separated forms do.
+      # 毎 is "every" and 隔 is "every other", which is why they pair the same
+      # four periods twice.
+      periods: %{
+        "毎日" => {"day", 1},
+        "毎週" => {"week", 1},
+        "毎月" => {"month", 1},
+        "毎年" => {"year", 1},
+        "隔日" => {"day", 2},
+        "隔週" => {"week", 2},
+        "隔月" => {"month", 2},
+        "隔年" => {"year", 2}
+      },
       weekday: ["平日", "営業日"],
       # The segmenter splits 何曜日 into 何 and 曜日, so the set is the pair.
       day_of_week: [["何", "曜日"], ["何曜日"]],
@@ -1113,12 +1152,13 @@ defmodule LocalizePad.Lexicon do
   @doc """
   Returns the period a recurrence marker carries in its own word.
 
-  Most locales write the marker and the period apart — `every month`, `cada
-  mes` — and the period is the unit standing beside the marker, which CLDR
-  already names. Japanese joins them, so `毎月` is "every month" in one word
-  with no unit in the line to read. Those pairings are authored per locale,
-  beside the markers themselves, and answer with the same CLDR unit
-  identifier the separated forms resolve to.
+  Most locales write the marker and the period apart — `every month`, `every
+  other week` — and the period is the unit standing beside the marker, which
+  CLDR already names, while the interval is a word `interval/2` reads.
+  Japanese joins all of it, so `毎月` is "every month" in one word and `隔月`
+  is "every other month", with no unit in the line to read. Those pairings
+  are authored per locale, beside the markers themselves, and answer with the
+  same CLDR unit identifier the separated forms resolve to.
 
   ### Arguments
 
@@ -1129,24 +1169,73 @@ defmodule LocalizePad.Lexicon do
 
   ### Returns
 
-  * `{:ok, unit}` where `unit` is a CLDR unit identifier such as `"month"`, or
+  * `{:ok, {unit, interval}}` where `unit` is a CLDR unit identifier such as
+    `"month"` and `interval` is how many of them apart the occurrences fall,
+    or
 
   * `:error` when the word carries no period.
 
   ### Examples
 
       iex> LocalizePad.Lexicon.period("毎月", :ja)
-      {:ok, "month"}
+      {:ok, {"month", 1}}
+
+      iex> LocalizePad.Lexicon.period("隔月", :ja)
+      {:ok, {"month", 2}}
 
       iex> LocalizePad.Lexicon.period("every", :en)
       :error
 
   """
-  @spec period(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
+  @spec period(String.t(), Locales.locale()) :: {:ok, {String.t(), pos_integer()}} | :error
   def period(word, locale \\ :en) when is_binary(word) do
     periods = Map.get(recurrence(locale), :periods, %{})
 
     Map.fetch(periods, word)
+  end
+
+  @doc """
+  Returns how many periods apart a word spaces a recurrence.
+
+  `every other week` is every second week, and the word saying so may be an
+  idiom with no number in it (`other`), the locale's spelling of the number
+  (`two`, `zwei`, `deux`, `dos`) or of the position (`second`, `zweiten`,
+  `segundo`). Both spellings come from the locale's own CLDR rule sets; only
+  the idiom is authored.
+
+  ### Arguments
+
+  * `word` - the surface form to test, already downcased.
+
+  * `locale` - a locale identifier. Locales without an authored table fall
+    back to `:en`.
+
+  ### Returns
+
+  * `{:ok, count}` where `count` is two or more, or
+
+  * `:error` when the word spaces nothing out.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.interval("other", :en)
+      {:ok, 2}
+
+      iex> LocalizePad.Lexicon.interval("zwei", :de)
+      {:ok, 2}
+
+      iex> LocalizePad.Lexicon.interval("segundo", :es)
+      {:ok, 2}
+
+      iex> LocalizePad.Lexicon.interval("week", :en)
+      :error
+
+  """
+  @spec interval(String.t(), Locales.locale()) :: {:ok, pos_integer()} | :error
+  def interval(word, locale \\ :en) when is_binary(word) do
+    intervals = Map.get(recurrence(locale), :intervals, %{})
+
+    Map.fetch(intervals, word)
   end
 
   @doc """
@@ -1348,8 +1437,36 @@ defmodule LocalizePad.Lexicon do
     %{
       authored
       | ordinals: Map.merge(generated_ordinals(locale), authored.ordinals),
+        intervals: Map.merge(generated_intervals(locale), authored.intervals),
         day_of_week: Enum.uniq(authored.day_of_week ++ derived_day_of_week(locale))
     }
+  end
+
+  # How many periods apart `every second week` and `alle zwei Wochen` put
+  # their occurrences, spelled rather than written in digits.
+  #
+  # Both spellings come from the locale's own CLDR rule sets, so nothing is
+  # written here: the cardinal is how the locale says the number (`two`,
+  # `zwei`, `deux`, `dos`), the ordinal how it says the position (`second`,
+  # `zweiten`, `segundo`), and a locale says `every other week` with whichever
+  # of them it uses. Only an idiom with no number in it has to be authored,
+  # which in these five locales is English's `other` alone.
+  #
+  defp generated_intervals(locale) do
+    cardinals =
+      for count <- @intervals,
+          {:ok, spelled} <-
+            [Localize.Number.to_string(count, locale: locale, format: :spellout_cardinal)],
+          into: %{} do
+        {String.downcase(spelled), count}
+      end
+
+    ordinals =
+      locale
+      |> generated_ordinals()
+      |> Map.filter(fn {_spelled, position} -> position in @intervals end)
+
+    Map.merge(cardinals, ordinals)
   end
 
   # 1 to 5 across every ordinal rule set the locale has. Anything the locale

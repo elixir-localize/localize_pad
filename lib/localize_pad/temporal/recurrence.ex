@@ -25,6 +25,20 @@ defmodule LocalizePad.Temporal.Recurrence do
   `jeden Monat`, `chaque mois` and `cada mes` work without a list of periods
   per locale; see `@frequencies`.
 
+  Between the marker and the period may stand a count, and nothing else:
+  `every other week`, `every second week`, `every 2 weeks` and `alle zwei
+  Wochen` all space the occurrences two apart. The word saying so is read by
+  `LocalizePad.Lexicon.interval/2`, and all but one of its forms come from
+  CLDR too — the locale's spelling of the number and of the position, with
+  German's cases and Spanish's genders included. Only an idiom with no
+  number in it has to be authored, which in these five locales is English's
+  `other` alone.
+
+  A word the lexicon cannot read stops the line rather than being stepped
+  over, so `every single day` is prose. That is what costs `tous les mois`,
+  whose article is indistinguishable here from a modifier that should have
+  been read.
+
   ## Weekday and month names come from CLDR
 
   The names are read from `Localize.Calendar`, so `every Monday`, `jeden
@@ -302,7 +316,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   # round.
   defp period_at({%Token{kind: :word} = token, _index}, _tokens, locale) do
     case Lexicon.period(String.downcase(token.source), locale) do
-      {:ok, unit} -> scaled(Map.get(@frequencies, unit), 1)
+      {:ok, {unit, interval}} -> scaled(Map.get(@frequencies, unit), interval)
       :error -> nil
     end
   end
@@ -330,16 +344,18 @@ defmodule LocalizePad.Temporal.Recurrence do
   # `last` is a position the matcher reads, which is what makes the line look
   # recurring in the first place.
   #
-  # It also keeps a modifier from being read straight past. `every other
-  # week` and `every second week` are real phrases meaning every second one,
-  # and nothing here can tell `other` from the French `les` of `tous les
-  # mois` — both are words with no meaning to this matcher. Rather than
-  # answer `every other week` weekly, which is the wrong answer rather than
-  # no answer, neither form is read: the article form is a gap, recorded in
-  # `TODO.md`, and the modifier form is wrong and refuses.
+  # Between the marker and the period may stand a count, and nothing else.
+  # `every other week`, `every second week` and `alle zwei Wochen` all space
+  # their occurrences out, and the lexicon reads the word that says so.
+  #
+  # A word it cannot read stops the line rather than being stepped over,
+  # which is what keeps `every single day` from answering daily. It also
+  # costs the French `tous les mois`, whose `les` is an article this matcher
+  # has no way to tell from a modifier it should have read — a gap recorded
+  # in `TODO.md`, and the safer side of the trade.
   defp interval_before(tokens, index, locale) do
     one_back = preceding(tokens, index - 1)
-    repeats = count(one_back)
+    repeats = count(one_back, locale)
 
     cond do
       every?(one_back, locale) -> 1
@@ -358,11 +374,23 @@ defmodule LocalizePad.Temporal.Recurrence do
     Enum.at(tokens, index)
   end
 
-  defp count(%Token{kind: :number, value: value}) when is_integer(value) and value > 0 do
+  defp count(%Token{kind: :number, value: value}, _locale) when is_integer(value) and value > 0 do
     value
   end
 
-  defp count(_token) do
+  # A count may be spelled rather than written, and the word carrying it is
+  # not always a word token: `second` is a unit of time as well as a position,
+  # so `every second week` hands it over as a unit and `cada segundo mes`
+  # does the same. The surface form is what is read, whatever the tokenizer
+  # made of it, and the lexicon decides whether it counts.
+  defp count(%Token{} = token, locale) do
+    case Lexicon.interval(String.downcase(token.source), locale) do
+      {:ok, count} -> count
+      :error -> nil
+    end
+  end
+
+  defp count(_token, _locale) do
     nil
   end
 
