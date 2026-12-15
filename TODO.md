@@ -14,8 +14,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
 
-* [ ] **A regional locale generates no spelled ordinals** — `LocalizePad.Lexicon.ordinal("second", :"en-GB")` is `:error` where `:en` answers `{:ok, 2}`, because `ordinal_formats/1` discovers the rule sets by reading `[:rbnf]` out of the locale data and CLDR gives `en-GB` and `en-AU` none of their own — they inherit English's. So their baked tables hold 1 ordinal against English's 6 and 13 intervals against 17. No caller reaches the gap today, since every lookup in the recurrence matcher goes through `lexicon_locale/1`, but the tables are wrong and the next caller will find them so. Letting `Localize.Number.to_string/2` fall back, as the cardinals already do, is the likely fix.
-
 * [ ] **A day of the month cannot be written with `of`** — `1st June` is 1 June, `1st of June` refuses, and `4th Thursday of November` works, so `of` is read between a weekday and a month but not between a day and one. The tokens have been right since the ordinal scanner was fixed — `ordinal(1st) keyword(of) temporal(June)` — so this is a missing parse rule rather than a reading problem.
 
 * [ ] **An impossible ordinal weekday answers with nothing rather than refusing** — `21st Monday` compiles to `BYDAY=21MO`, no month has a 21st Monday, and the line answers with an empty set of dates instead of saying it cannot be read. Pre-existing in `en`; it reaches every locale now that `1st Monday` is read everywhere. An ordinal above 5, or below -5, is the bound.
@@ -39,6 +37,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A regional locale generates its language's spelled ordinals** — `en-GB` and `en-AU` carry no RBNF of their own, so `ordinal_formats/1` found no rule sets and built nothing; it falls back to the language, and their recurrence tables now match English's in every key. 2026-12-15.
 
 * [x] **A written ordinal is no longer a weight** — `1st`, `21st` and `31st` were read as stone in every locale, so `1st Monday` refused in `en-GB` and `1st of June` and `31st June` refused everywhere. The suffix is taken back from the unit when it is written flush against the digits and is the one English gives that number, so `10st` and `1 st` are still weights. 2026-12-15.
 

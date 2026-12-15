@@ -1312,6 +1312,9 @@ defmodule LocalizePad.Lexicon do
       iex> LocalizePad.Lexicon.ordinal("dernière", :fr)
       {:ok, -1}
 
+      iex> LocalizePad.Lexicon.ordinal("fourth", :"en-GB")
+      {:ok, 4}
+
       iex> LocalizePad.Lexicon.ordinal("Tuesday", :en)
       :error
 
@@ -1499,7 +1502,29 @@ defmodule LocalizePad.Lexicon do
     end
   end
 
+  # The spelled-ordinal rule sets the locale has, which is what gives each one
+  # its inflections.
+  #
+  # CLDR holds RBNF against the language alone, so a regional tag carries none
+  # of it: `Localize.Locale.get(:"en-GB", [:rbnf])` succeeds with an empty map
+  # where `:en` answers with two groups. Other keys do reach a regional tag —
+  # `[:date_fields, :weekday, …]` gives `en-GB` "day of the week" — so reading
+  # the tag as it stands looked right and silently yielded no spelled ordinals
+  # at all. Those two locales held 1 ordinal against English's 6 and 13
+  # intervals against 17, and `Lexicon.ordinal("second", :"en-GB")` was
+  # `:error` where `:en` answered.
+  #
+  # Formatting was never the problem: `Localize.Number.to_string/2` falls back
+  # on its own, and the generated cardinals below always worked. Only finding
+  # the rule sets to ask it for did not.
   defp ordinal_formats(locale) do
+    case rule_sets(locale) do
+      [] -> rule_sets(language(locale))
+      sets -> sets
+    end
+  end
+
+  defp rule_sets(locale) do
     case Localize.Locale.get(locale, [:rbnf]) do
       {:ok, rbnf} ->
         rbnf

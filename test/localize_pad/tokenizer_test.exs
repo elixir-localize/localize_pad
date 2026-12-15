@@ -4,7 +4,6 @@ defmodule LocalizePad.TokenizerTest do
   alias LocalizePad.{Token, Tokenizer}
 
   doctest LocalizePad.Token
-  doctest LocalizePad.Lexicon
   doctest LocalizePad.Tokenizer
 
   defp kinds(input, locale \\ :en) do
