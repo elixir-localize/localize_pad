@@ -81,6 +81,72 @@ defmodule LocalizePad.TemporalTest do
     end
   end
 
+  describe "both ends of a span belong to the span" do
+    # The failure was date-dependent — each end took the year nearest the day
+    # the question was asked — so the reference date is pinned here rather
+    # than left to whatever day the suite runs on. Asked on 1 November 2026,
+    # `from April 12 to June 15` put the April in 2027, as the nearer one, and
+    # the June in 2026, and Tempo refused the order.
+    test "the end takes its year from the start, not from today" do
+      for asked <- [~D[2026-11-01], ~D[2026-12-14]] do
+        {:ok, from} =
+          Temporal.resolve(%{calendar: Calendar.ISO, month: 4, day: 12}, reference_date: asked)
+
+        {:ok, start} = Tempo.to_date(from)
+
+        {:ok, to} =
+          Temporal.resolve_end(%{calendar: Calendar.ISO, month: 6, day: 15}, start,
+            reference_date: asked
+          )
+
+        assert Tempo.to_date(to) == {:ok, ~D[2027-06-15]}
+        assert start == ~D[2027-04-12]
+      end
+    end
+
+    # The year that puts the end on or after the start, rather than the year
+    # nearest it: the nearest April to a June is the one before it.
+    test "and that is the first year on or after it" do
+      assert Temporal.resolve_end(%{calendar: Calendar.ISO, month: 1, day: 5}, ~D[2026-12-20]) ==
+               Temporal.resolve(%{calendar: Calendar.ISO, year: 2027, month: 1, day: 5})
+
+      assert Temporal.resolve_end(%{calendar: Calendar.ISO, month: 4, day: 12}, ~D[2027-06-15]) ==
+               Temporal.resolve(%{calendar: Calendar.ISO, year: 2028, month: 4, day: 12})
+    end
+
+    test "an end that states its own year keeps it" do
+      fields = %{calendar: Calendar.ISO, year: 2026, month: 4, day: 12}
+
+      assert Temporal.resolve_end(fields, ~D[2027-06-15]) == Temporal.resolve(fields)
+    end
+
+    # Both shapes reach a different resolver — the workday count keeps the
+    # fields in its own slots, the duration goes through the evaluator — so
+    # both are asked.
+    test "a span reads in the sheet, whichever shape it takes" do
+      assert answer("workdays from April 12 to June 15") =~ ~r/^\d+$/
+      assert answer("days from April 12 to June 15") =~ "months"
+      assert answer("April 12 to June 15") =~ "months"
+    end
+
+    test "including one that crosses the turn of the year" do
+      assert answer("days from December 20 to January 5") == "15 days"
+      assert answer("workdays from November 1 to January 15") =~ ~r/^\d+$/
+    end
+
+    # Written-out years say what they mean, so an inverted pair is still
+    # refused rather than quietly rearranged.
+    test "but a stated pair of years is taken as written" do
+      assert answer("workdays from June 15, 2026 to April 12, 2026") == {:interval, :order}
+      assert answer("days from June 15, 2026 to April 12, 2026") == {:interval, :order}
+    end
+
+    test "and an ordinary conversion is untouched" do
+      assert answer("10 metres to feet") =~ "feet"
+      assert answer("April 12 + 3 weeks") =~ "May 3"
+    end
+  end
+
   describe "a weekday is a constraint, not a component" do
     # Nothing here honours a weekday, so a date that carries one is refused
     # rather than answered without it: `21st Monday` answered with the 21st,

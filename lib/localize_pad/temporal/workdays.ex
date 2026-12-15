@@ -192,7 +192,7 @@ defmodule LocalizePad.Temporal.Workdays do
 
   def evaluate(:between, slots, options) do
     with {:ok, from} <- resolve(slots.from, options),
-         {:ok, to} <- resolve(slots.to, options),
+         {:ok, to} <- resolve_end(slots.to, from, options),
          {:ok, interval} <- interval(from, to) do
       Tempo.count_workdays(interval, slots.territory)
     end
@@ -229,6 +229,21 @@ defmodule LocalizePad.Temporal.Workdays do
   defp resolve(fields, options) do
     with {:ok, resolved} <-
            LocalizePad.Temporal.resolve(fields, Keyword.take(options, [:reference_date])) do
+      day(resolved)
+    end
+  end
+
+  # The far end of a span belongs to the span: `workdays from April 12 to June
+  # 15` is one question, and completing each end against today independently
+  # put them in different years and left the span inverted.
+  defp resolve_end(fields, from, options) do
+    with {:ok, start} <- Tempo.to_date(from),
+         {:ok, resolved} <-
+           LocalizePad.Temporal.resolve_end(
+             fields,
+             start,
+             Keyword.take(options, [:reference_date])
+           ) do
       day(resolved)
     end
   end

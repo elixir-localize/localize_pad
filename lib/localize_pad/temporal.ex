@@ -116,6 +116,77 @@ defmodule LocalizePad.Temporal do
     end
   end
 
+  @doc """
+  Resolves a date standing at the end of a span, against the date it runs from.
+
+  A bare month and day take whichever year puts them on or after the start, so
+  both ends of a span belong to the same span rather than each to today.
+
+  ### Arguments
+
+  * `fields` - the temporal fields of the end of the span.
+
+  * `start` - the date the span runs from, as a `t:Date.t/0`.
+
+  * `options` - a keyword list of options.
+
+  ### Options
+
+  * `:reference_date` - the date other bare fields are completed against.
+    Defaults to `Date.utc_today/0`.
+
+  ### Returns
+
+  * `{:ok, tempo}` with the year supplied from the start where the end stated
+    none, or
+
+  * `{:error, reason}` for the same reasons `resolve/2` refuses.
+
+  ### Example
+
+      iex> {:ok, tempo} =
+      ...>   LocalizePad.Temporal.resolve_end(
+      ...>     %{calendar: Calendar.ISO, month: 1, day: 5},
+      ...>     ~D[2026-12-20]
+      ...>   )
+      iex> Tempo.to_date(tempo)
+      {:ok, ~D[2027-01-05]}
+
+  """
+  @spec resolve_end(fields(), Date.t(), keyword()) :: {:ok, Tempo.t()} | {:error, term()}
+  def resolve_end(fields, start, options \\ [])
+
+  # Each end of a span was completed against today, independently, so the two
+  # could land in different years and leave the span inverted: asked on 1
+  # November 2026, `workdays from April 12 to June 15` put the April in 2027,
+  # as the nearer one, and the June in 2026, and Tempo refused the order.
+  #
+  # The year that puts the end on or after the start, rather than the year
+  # nearest the start, because only the former is always a span: `from June 15
+  # to April 12` is the April after that June, where the nearest April is the
+  # one before it.
+  def resolve_end(%{month: month, day: day} = fields, %Date{} = start, options)
+      when not is_map_key(fields, :year) do
+    named = day_named(start.year, month, day)
+
+    year =
+      if {month, named} < {start.month, start.day} do
+        start.year + 1
+      else
+        start.year
+      end
+
+    fields
+    |> Map.put(:year, year)
+    |> resolve(options)
+  end
+
+  # An end that states its own year says what it means, and an end that is not
+  # a date in the first place has no year to supply.
+  def resolve_end(fields, _start, options) do
+    resolve(fields, options)
+  end
+
   # `Calendrical.parse/2` captures a trailing zone string — `7:30am LAX` yields
   # `%{hour: 7, minute: 30, time_zone: "LAX"}` — but leaves it unresolved,
   # since what counts as a zone name is the caller's business. Resolving it

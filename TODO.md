@@ -8,8 +8,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **No licence** — the repository has no `LICENSE.md`, and the standard is that all licence information lives in exactly that file. Needs a licence chosen before it can be written.
 
-* [ ] **A bare date in an interval picks its year independently of the other end** — `workdays from April 12 to June 15` is the moduledoc's own example and it fails once today is past April 12: the first endpoint resolves to next April (2027) and the second to this June (2026), so Tempo refuses an inverted interval. Both endpoints should resolve against one another, not each against today. Found 2026-12-11; the test and the example sheet both pass because they write the years out.
-
 * [ ] **A unit name reaches the answer untranslated** — `1日あたり100` answers `100 per-day`, and so do `100 per day` in English and `100 pro Tag` in German. The rate is right and the name is a raw CLDR identifier rather than anything a reader of any of the three would write.
 
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
@@ -35,6 +33,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **Both ends of a span belong to the span** — each end took the year nearest today, so `workdays from April 12 to June 15` ran backwards and was refused for part of the year. The far end now takes the first year on or after the near one, in the workday count and in the duration alike; a pair with its years written out is still taken as written. 2026-12-15.
 
 * [x] **The working week repeats** — `every workday`, `jeden Werktag`, `chaque jour ouvrable`, `cada día laborable` and `毎平日` all refused; they now give `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`, in both the shape where the word names the days and the shape where it qualifies a day. A line naming a longer period is still prose, and a line that says how often is no longer taken by the workday question. 2026-12-15.
 

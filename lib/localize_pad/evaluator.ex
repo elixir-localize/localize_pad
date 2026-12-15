@@ -193,6 +193,18 @@ defmodule LocalizePad.Evaluator do
     end
   end
 
+  # `April 12 to June 15` is one span, and both ends belong to it. Resolved
+  # independently each end took the year nearest today, which can be a
+  # different year for each: asked on 1 November 2026 the April was 2027, as
+  # the nearer one, and the June 2026, so the span ran backwards and was
+  # refused. The far end now takes its year from the near one.
+  def eval({:convert, expression, {:temporal, fields}}, environment) do
+    with {:ok, value} <- eval(expression, environment),
+         {:ok, target_unit} <- eval_end(fields, value) do
+      convert(value, target_unit)
+    end
+  end
+
   def eval({:convert, expression, target}, environment) do
     with {:ok, value} <- eval(expression, environment),
          {:ok, target_unit} <- eval(target, environment) do
@@ -202,6 +214,22 @@ defmodule LocalizePad.Evaluator do
 
   def eval(other, _environment) do
     {:error, {:cannot_evaluate, other}}
+  end
+
+  # The near end of a span is whatever the expression evaluated to, which is a
+  # date for `April 12 to June 15` and for `April 12 + 3 weeks to June 15`
+  # alike. Anything else — a number, a unit, a zone — is no span and the far
+  # end is resolved on its own terms, which is also what keeps an ordinary
+  # conversion to a date reading as it always did.
+  defp eval_end(fields, %Tempo{} = value) do
+    case Tempo.to_date(value) do
+      {:ok, start} -> Temporal.resolve_end(fields, start)
+      {:error, _coarser} -> Temporal.resolve(fields)
+    end
+  end
+
+  defp eval_end(fields, _value) do
+    Temporal.resolve(fields)
   end
 
   # ── Negation ────────────────────────────────────────────────────────────
