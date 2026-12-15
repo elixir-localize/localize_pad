@@ -127,6 +127,7 @@ defmodule LocalizePad.Tokenizer do
       |> place_chunks(locale)
       |> join_line_references()
       |> join_ordinals()
+      |> join_day_of_month(locale)
       |> join_percentages()
       |> join_money(locale)
       |> mark_currencies(locale)
@@ -375,6 +376,70 @@ defmodule LocalizePad.Tokenizer do
       {:ok, written} -> String.ends_with?(written, String.downcase(suffix))
       {:error, _reason} -> false
     end
+  end
+
+  # `1st of June` is the first day of June, and the date scanner cannot claim
+  # it. `1st June` is one run of text it reads whole; the `of` breaks the run,
+  # so the three pieces arrive apart, the parser no longer knows the `1st` was
+  # an ordinal — it reaches there as the plain number 1 — and the phrase it
+  # builds has nothing to evaluate it. The spelled forms were worse: `first`
+  # was dropped on the floor and `first of June` answered with the bare month.
+  #
+  # Putting the pieces back together here rather than teaching the parser a
+  # new node means the result is the token `1st June` already produces, so the
+  # year, the formatting and the arithmetic come with it unchanged.
+  defp join_day_of_month([], _locale), do: []
+
+  defp join_day_of_month(
+         [
+           %Token{} = day,
+           %Token{kind: :keyword, value: :of} = of,
+           %Token{kind: :temporal, value: %{month: _month} = fields} = month | rest
+         ],
+         locale
+       )
+       when not is_map_key(fields, :day) do
+    case day_of_month(day, locale) do
+      {:ok, number} ->
+        source = "#{day.source} #{of.source} #{month.source}"
+        dated = Token.new(:temporal, Map.put(fields, :day, number), source)
+
+        [Token.covering(dated, [day, month]) | join_day_of_month(rest, locale)]
+
+      :error ->
+        [day | join_day_of_month([of, month | rest], locale)]
+    end
+  end
+
+  defp join_day_of_month([token | rest], locale) do
+    [token | join_day_of_month(rest, locale)]
+  end
+
+  # The day, however it is spelled.
+  #
+  # `1st` is an ordinal token by the time this runs, `first` is a word, and
+  # `second` is a unit of time — so the surface form is what is read and the
+  # lexicon decides, for the same reason `every second week` reads the source
+  # rather than the kind.
+  #
+  # One to thirty-one, which is what keeps `32nd of June` and `0th of June`
+  # out, and `last of June` with them: `last` is -1, a position rather than a
+  # day, and naming the last day of a month is a different phrase. A month
+  # that is too short for the day it is given — `31st of June` — is refused
+  # further down, where the date is built, rather than guessed at here.
+  defp day_of_month(%Token{kind: :ordinal, value: value}, _locale) when value in 1..31 do
+    {:ok, value}
+  end
+
+  defp day_of_month(%Token{kind: kind} = token, locale) when kind in [:word, :unit] do
+    case Lexicon.ordinal(String.downcase(token.source), locale) do
+      {:ok, value} when value in 1..31 -> {:ok, value}
+      _not_a_day -> :error
+    end
+  end
+
+  defp day_of_month(_token, _locale) do
+    :error
   end
 
   # `20%` and `20 percent` are one value, not a number beside a symbol.

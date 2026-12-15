@@ -81,6 +81,57 @@ defmodule LocalizePad.TemporalTest do
     end
   end
 
+  describe "a day of the month written with of" do
+    # `1st June` is one run of text the date scanner claims whole. The `of`
+    # breaks the run, so the pieces arrive apart and the tokenizer has to put
+    # them back together — see `LocalizePad.Tokenizer.join_day_of_month/2`.
+    # The claim each of these makes is that the `of` form answers exactly what
+    # the form without it already answered, so the year the sheet picks for a
+    # bare date is not restated here — that rule has its own tests below.
+    test "a written ordinal names the day" do
+      assert shown("1st of June") == shown("1st June")
+      assert shown("3rd of March") == shown("3 March")
+      assert shown("21st of June") == shown("21 June")
+      assert shown("1st of June") =~ "June 1"
+    end
+
+    # These answered with the bare month before, the day dropped in silence,
+    # which is worse than refusing.
+    test "and so does a spelled one" do
+      assert shown("first of June") == shown("1st June")
+      assert shown("fourth of July") == shown("4 July")
+    end
+
+    # `second` is a unit of time as well as a position, so it reaches the
+    # tokenizer classified as a unit and the surface form is what is read.
+    test "including one that is also a unit of time" do
+      assert shown("second of June") == shown("2 June")
+    end
+
+    test "a leading article and a trailing year both survive" do
+      assert shown("the 1st of June") == shown("1st June")
+      assert shown("1st of June 2027") == shown("1 June 2027")
+    end
+
+    # The day has to be a day: one to thirty-one, and a month long enough to
+    # hold it. `last` is -1, a position rather than a day, so naming the last
+    # day of a month stays a phrase this does not read.
+    test "but a number that is no day is not one" do
+      assert is_nil(shown("32nd of June"))
+      assert is_nil(shown("0th of June"))
+      assert is_nil(shown("31st of June"))
+      assert is_nil(shown("31st June"))
+    end
+
+    # The same `of` carries a percentage, a tax and a recurrence, and none of
+    # them is a date.
+    test "the other readings of the word are untouched" do
+      assert answer("20% of 50") == "10"
+      assert shown("4th Thursday of November") =~ "Nov"
+      assert is_nil(shown("last day of the month"))
+    end
+  end
+
   describe "a date written the CJK way" do
     # 年 is "year", 月 "month", 日 "day", and a Japanese line writes no spaces
     # around them. The candidate span has to be carved out of the run before

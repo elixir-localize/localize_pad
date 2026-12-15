@@ -29,7 +29,7 @@ defmodule LocalizePad.TokenizerTest do
       assert kinds("1st", :"en-GB") == [ordinal: 1]
       assert kinds("31st", :"en-GB") == [ordinal: 31]
       assert match?([{:ordinal, 1}, {:temporal, _}], kinds("1st Monday", :"en-GB"))
-      assert match?([{:ordinal, 1}, {:keyword, :of}, {:temporal, _}], kinds("1st of June"))
+      assert [{:temporal, %{month: 6, day: 1}}] = kinds("1st of June")
     end
 
     # The stone has to survive, because a British sheet writes it constantly.
@@ -41,6 +41,32 @@ defmodule LocalizePad.TokenizerTest do
       assert kinds("10st") == [number: 10, unit: "stone"]
       assert kinds("11st") == [number: 11, unit: "stone"]
       assert kinds("2st") == [number: 2, unit: "stone"]
+    end
+  end
+
+  describe "a day of the month written with of" do
+    # The date scanner claims `1st June` as one run of text; the `of` breaks
+    # the run, so the three pieces have to be put back together into the same
+    # token the run would have produced.
+    test "the three pieces become one temporal token" do
+      assert [{:temporal, fields}] = kinds("1st of June")
+      assert {fields.day, fields.month} == {1, 6}
+      assert kinds("1st of June") == kinds("1st June")
+    end
+
+    test "a spelled day is read through the lexicon" do
+      assert kinds("first of June") == kinds("1st June")
+      assert kinds("second of June") == kinds("2nd June")
+    end
+
+    test "a day that is no day leaves the pieces apart" do
+      assert [{:ordinal, 32}, {:keyword, :of}, {:temporal, _}] = kinds("32nd of June")
+      assert [{:word, "last"}, {:keyword, :of}, {:temporal, _}] = kinds("last of June")
+    end
+
+    test "and the other readings of the word are left alone" do
+      assert [{:percentage, 20}, {:keyword, :of}, {:number, 50}] = kinds("20% of 50")
+      assert [{:temporal, _}, {:keyword, :of}, {:temporal, _}] = kinds("4th Thursday of November")
     end
   end
 
