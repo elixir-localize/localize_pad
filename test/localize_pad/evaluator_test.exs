@@ -79,8 +79,19 @@ defmodule LocalizePad.EvaluatorTest do
       assert value("60 mph to km/h").name == "kilometer-per-hour"
     end
 
-    test "a bare unit means one of it" do
-      assert value("meter").value == 1
+    # The node, not a line. `{:unit, name}` means one of that unit, which is
+    # what lets `3 meters` be `3 × meter` with no quantity node in the tree,
+    # and it still does. What changed on 2026-12-15 is that the parser no
+    # longer hands this node up as a whole line, so reaching it through one
+    # is no longer possible — see `LocalizePad.ParserTest`.
+    test "a bare unit node means one of it" do
+      assert {:ok, quantity} = Evaluator.eval({:unit, "meter"})
+      assert quantity.value == 1
+      assert quantity.name == "meter"
+    end
+
+    test "which is what makes a quantity a multiplication" do
+      assert value("3 meters").value == 3
     end
   end
 

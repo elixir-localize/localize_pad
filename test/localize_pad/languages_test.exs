@@ -35,6 +35,49 @@ defmodule LocalizePad.LanguagesTest do
     end
   end
 
+  describe "a word that happens to name a unit" do
+    # One of a unit is what `{:unit, name}` means, which is what lets a
+    # quantity be a multiplication. At the root of a line it answered for any
+    # word in the vocabulary, so a sentence opening with one was arithmetic:
+    # the reader saw "1 Woche" where they had written prose.
+    test "is prose when it stands alone" do
+      assert answer("week", "en") == :no_expression
+      assert answer("Woche", "de") == :no_expression
+      assert answer("semaine", "fr") == :no_expression
+      assert answer("año", "es") == :no_expression
+    end
+
+    # Japanese feels this hardest, its unit names being short enough to open
+    # an ordinary sentence. `分からない` is "I don't understand" and answered
+    # "1 分"; `時間がない` is "there is no time" and answered "1 時間".
+    test "and is prose in a language that writes no spaces" do
+      assert answer("分からない", "ja") == :no_expression
+      assert answer("時間がない", "ja") == :no_expression
+      assert answer("週間天気", "ja") == :no_expression
+      assert answer("項目", "ja") == :no_expression
+    end
+
+    # A leading word changes nothing, being prose the parser steps over, so
+    # these answered one of the unit behind them.
+    test "even where a word in front of it looks like it should help" do
+      assert answer("next week", "en") == :no_expression
+      assert answer("this year", "en") == :no_expression
+
+      # `last month` is not here: it never reached the bare unit, because the
+      # recurrence matcher claims it first and answers five dates a month
+      # apart. That is a defect of its own, and older than this one.
+      assert answer("next month", "en") == :no_expression
+    end
+
+    # None of which touches a conversion, where one of the unit is the
+    # question being asked: the factor, with no quantity written down.
+    test "but still converts, in every language" do
+      assert answer("metres to feet", "en") == "3.28084 feet"
+      assert answer("Meter in Fuß", "de") == "3,28084 Fuß"
+      assert answer("キロメートルをマイルで", "ja") == "0.621371 マイル"
+    end
+  end
+
   describe "Japanese puts its particles after the operand" do
     # `の` is a genitive: `700の20%` is "700's 20%", so the whole comes first
     # where English puts it last. Read in English order it was refused, and

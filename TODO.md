@@ -10,9 +10,11 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A bare date in an interval picks its year independently of the other end** — `workdays from April 12 to June 15` is the moduledoc's own example and it fails once today is past April 12: the first endpoint resolves to next April (2027) and the second to this June (2026), so Tempo refuses an inverted interval. Both endpoints should resolve against one another, not each against today. Found 2026-12-11; the test and the example sheet both pass because they write the years out.
 
-* [ ] **A lone unit answers `1` of itself** — `week` answers "1 week", `Woche` "1 Woche", `時間` "1 時間", and `next week` and `this year` answer "1 week" and "1 year". The implicit 1 is deliberate and useful in a conversion — it is what makes `metres to feet` give the factor — but a unit with no number and no conversion is nobody's question. Gating the implicit 1 on `converts?/1` would fix all of them in every locale at once. Japanese feels it most since 2026-12-15, because its unit names are now indexed: `分からない` ("I don't understand") answers "1 分".
-
 * [ ] **A unit name reaches the answer untranslated** — `1日あたり100` answers `100 per-day`, and so do `100 per day` in English and `100 pro Tag` in German. The rate is right and the name is a raw CLDR identifier rather than anything a reader of any of the three would write.
+
+* [ ] **`last month` answers five dates** — the recurrence matcher claims it and returns a monthly series (`Dec 28, 2026, Jan 25, 2027, …`), where `next month` and `this year` are prose. Found 2026-12-15 while gating the lone unit, which `last month` never reached.
+
+* [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
@@ -31,6 +33,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A lone unit is no longer one of itself** — `{:unit, name}` means one of that unit, which is what lets `3 meters` be `3 × meter` with no quantity node in the tree; at the *root* of a line it answered for any word in the vocabulary, so `week` answered "1 week", `Woche` "1 Woche" and `分からない` — "I don't understand" — "1 分". The parser now refuses a bare unit root as the prose it is. A conversion is a `{:convert, _, _}` node and is untouched, so `metres to feet` still answers the factor. 2026-12-15.
 
 * [x] **Japanese relative dates** — `3日前`, `3日後`, `2週間前`, `2ヶ月前`, `1年前` and the rest now count from today. Two causes: the unit index dropped every name shorter than three characters, a rule about alphabetic scripts that cost Japanese 44 of its 230 names and the whole of its time vocabulary; and ICU's dictionary returns `日前`, `日後`, `年前` and `年後` as single words, which the tokenizer now splits back into a unit and a direction. `ヶ月` and its three other spellings were added as orthographic variants of CLDR's `か月`. 2026-12-15.
 

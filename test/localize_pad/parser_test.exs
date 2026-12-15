@@ -43,8 +43,24 @@ defmodule LocalizePad.ParserTest do
   end
 
   describe "operands" do
+    # Inside an expression, where it is the operand of a conversion or a
+    # multiplication. `{:unit, name}` means one of that unit, which is what
+    # makes `metres to feet` answer the factor rather than refusing for want
+    # of a quantity.
     test "a unit is an ordinary operand meaning one of that unit" do
-      assert parse("meter") == {:ok, {:unit, "meter"}}
+      assert parse("metres to feet") == {:ok, {:convert, {:unit, "meter"}, {:unit, "foot"}}}
+      assert parse("m/s") == {:ok, {:binary, :div, {:unit, "meter"}, {:unit, "second"}}}
+    end
+
+    # But not as a whole line. The implicit one answered for any word that
+    # happens to name a unit, so `week` answered "1 week" and `this year`
+    # "1 year" — the word in front being prose the parser steps over. Nobody
+    # asks a calculator what one week is, so it refuses as prose does.
+    test "but a unit alone is no expression" do
+      assert parse("meter") == {:error, :no_expression}
+      assert parse("week") == {:error, :no_expression}
+      assert parse("next week") == {:error, :no_expression}
+      assert parse("this year") == {:error, :no_expression}
     end
 
     test "a quantity is a number multiplied by a unit" do

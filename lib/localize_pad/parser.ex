@@ -198,7 +198,7 @@ defmodule LocalizePad.Parser do
   defp parse_expression_tokens(tokens, variables) do
     case tokens |> skip_noise(variables) |> parse_expression(0, variables) do
       {:ok, ast, rest} ->
-        leftover(ast, rest, variables)
+        ast |> leftover(rest, variables) |> quantified()
 
       {:error, :no_expression} ->
         {:error, :no_expression}
@@ -206,6 +206,33 @@ defmodule LocalizePad.Parser do
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  # A unit on its own is a word, not a question.
+  #
+  # `{:unit, name}` means one of that unit, which is what lets `3 meters`
+  # parse as `3 × meter` with no quantity node anywhere in the tree. At the
+  # *root* of a line that implicit one answered for any word that happens to
+  # name a unit: `week` answered "1 week", `Woche` "1 Woche" and `時間`
+  # "1 時間", while `next week` and `this year` answered "1 week" and "1 year"
+  # because the word in front of the unit is prose the parser steps over.
+  #
+  # Nobody asks a calculator what one week is, so this is prose and refuses as
+  # prose does, with no message. It is a locale-independent defect that
+  # Japanese felt hardest, its unit names being short enough to end an
+  # ordinary sentence: `分からない` — "I don't understand" — answered "1 分".
+  #
+  # A conversion is a `{:convert, _, _}` node rather than a bare unit, so it
+  # keeps the reading that makes the implicit one worth having: `metres to
+  # feet` is the factor, 3.28084 feet, and so is `キロメートルをマイルで`. So is a
+  # compound the reader built themselves, `m/s` being a division of two units
+  # rather than one of them.
+  defp quantified({:ok, {:unit, _name}}) do
+    {:error, :no_expression}
+  end
+
+  defp quantified(parsed) do
+    parsed
   end
 
   # What is left after a complete expression. Prose ends the sum: `19 + 22 for
