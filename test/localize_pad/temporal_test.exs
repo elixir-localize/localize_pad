@@ -113,9 +113,23 @@ defmodule LocalizePad.TemporalTest do
       assert shown("1st of June 2027") == shown("1 June 2027")
     end
 
-    # The day has to be a day: one to thirty-one, and a month long enough to
-    # hold it. `last` is -1, a position rather than a day, so naming the last
-    # day of a month stays a phrase this does not read.
+    # `last` is -1, counted from the end of the month rather than from its
+    # start, so the day it names takes the year — and the year is chosen by
+    # measuring each candidate against its own last day, which is why this
+    # lands in the same year `30th of June` does.
+    test "the last day of the month is a day too" do
+      assert shown("last of June") == shown("30th of June")
+      assert shown("the last of June") == shown("30th of June")
+      assert shown("last of December") =~ "December 31"
+    end
+
+    test "and it is February that proves it takes the year" do
+      assert shown("last of February 2027") =~ "February 28"
+      assert shown("last of February 2028") =~ "February 29"
+    end
+
+    # The day has to be a day: one to thirty-one or the last, and a month long
+    # enough to hold it.
     test "but a number that is no day is not one" do
       assert is_nil(shown("32nd of June"))
       assert is_nil(shown("0th of June"))

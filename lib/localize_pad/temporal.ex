@@ -98,7 +98,8 @@ defmodule LocalizePad.Temporal do
         {:error, {:unsupported_temporal, :week}}
 
       true ->
-        with {:ok, tempo} <- fields |> supply_year(reference) |> to_components() |> build() do
+        with {:ok, tempo} <-
+               fields |> supply_year(reference) |> name_last_day() |> to_components() |> build() do
           apply_parsed_zone(tempo, Map.get(fields, :time_zone), options)
         end
     end
@@ -135,14 +136,47 @@ defmodule LocalizePad.Temporal do
   defp supply_year(fields, _reference), do: fields
 
   defp valid_date?(year, month, day) do
-    match?({:ok, _date}, Date.new(year, month, day))
+    match?({:ok, _date}, Date.new(year, month, day_named(year, month, day)))
   end
 
   defp distance_from(year, month, day, reference) do
-    case Date.new(year, month, day) do
+    case Date.new(year, month, day_named(year, month, day)) do
       {:ok, date} -> abs(Date.diff(date, reference))
       {:error, _reason} -> :infinity
     end
+  end
+
+  # `last of June` arrives as day -1, counted from the end of the month rather
+  # than from its start, which is how the tokenizer hands over a day it cannot
+  # settle on its own: February's last day is the 28th in 2027 and the 29th in
+  # 2028, so it takes the year.
+  #
+  # The year is chosen first, each candidate measured against its own last
+  # day, and only then is the day named — so `last of June` is as far from
+  # today as `30th of June` is, and picks the same year.
+  defp name_last_day(%{year: year, month: month, day: -1} = fields) do
+    Map.put(fields, :day, day_named(year, month, -1))
+  end
+
+  defp name_last_day(fields) do
+    fields
+  end
+
+  # Tempo carries `2027Y6M-1D` and resolves it to 30 June on its own, so this
+  # is not a gap being worked around: a reader who asks for the last of June
+  # is asking which day that is, and every other date the sheet shows is a day
+  # rather than an expression naming one. Localize cannot format the negative
+  # form in any case — `Localize.DateTime.to_string/2` answers
+  # `DateTimeInvalidInputError` for it — so leaving it unnamed would show the
+  # reader nothing at all.
+  defp day_named(year, month, -1) do
+    year
+    |> Date.new!(month, 1)
+    |> Date.days_in_month()
+  end
+
+  defp day_named(_year, _month, day) do
+    day
   end
 
   defp to_components(fields) do

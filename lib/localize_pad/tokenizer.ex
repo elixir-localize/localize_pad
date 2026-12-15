@@ -422,23 +422,36 @@ defmodule LocalizePad.Tokenizer do
   # lexicon decides, for the same reason `every second week` reads the source
   # rather than the kind.
   #
-  # One to thirty-one, which is what keeps `32nd of June` and `0th of June`
-  # out, and `last of June` with them: `last` is -1, a position rather than a
-  # day, and naming the last day of a month is a different phrase. A month
-  # that is too short for the day it is given — `31st of June` — is refused
-  # further down, where the date is built, rather than guessed at here.
-  defp day_of_month(%Token{kind: :ordinal, value: value}, _locale) when value in 1..31 do
-    {:ok, value}
+  defp day_of_month(%Token{kind: :ordinal, value: value}, _locale) do
+    day(value)
   end
 
   defp day_of_month(%Token{kind: kind} = token, locale) when kind in [:word, :unit] do
     case Lexicon.ordinal(String.downcase(token.source), locale) do
-      {:ok, value} when value in 1..31 -> {:ok, value}
-      _not_a_day -> :error
+      {:ok, value} -> day(value)
+      :error -> :error
     end
   end
 
   defp day_of_month(_token, _locale) do
+    :error
+  end
+
+  # One to thirty-one, or the last one.
+  #
+  # The lexicon gives `last` as -1, which is a position counted from the end
+  # of the month rather than a day, and `LocalizePad.Temporal.resolve/2`
+  # turns it into the day it names once the year is known — February's last
+  # day is the 28th in 2027 and the 29th in 2028, so it cannot be settled
+  # here. Everything else is no day at all: `32nd of June` and `0th of June`
+  # leave their pieces apart, and a month too short for the day it is given —
+  # `31st of June` — is refused further down, where the date is built, rather
+  # than guessed at here.
+  defp day(value) when value in 1..31 or value == -1 do
+    {:ok, value}
+  end
+
+  defp day(_value) do
     :error
   end
 

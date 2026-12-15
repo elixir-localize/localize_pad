@@ -14,7 +14,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
 
-* [ ] **`last of June` answers with the bare month** — the day is dropped in silence and the line reads as June, where it should be 30 June or a refusal. `last` is -1, a position rather than a day, so the day-of-month rule leaves it alone; naming the last day of a month needs a reading of its own, which `last day of the month` wants too. The spelled days below five all work, because CLDR generates `first` to `fifth` and no further — `twenty-first of June` is not read either.
+* [ ] **`last day of the month` has no reading** — five tokens with no month name in them (`word(last) unit(day) keyword(of) word(the) unit(month)`), where `last of June` now works because a month is named. It needs a relative month, which `this month` and `next month` want too, and the German, French, Spanish and Japanese forms all refuse alongside it.
+
+* [ ] **A spelled day stops at `fifth`** — `twenty-first of June` is not read, because `generated_ordinals/1` spells only `@ordinal_positions`, which is 1..5. The written forms (`21st of June`) have no such bound.
 
 * [ ] **An impossible ordinal weekday answers with nothing rather than refusing** — `21st Monday` compiles to `BYDAY=21MO`, no month has a 21st Monday, and the line answers with an empty set of dates instead of saying it cannot be read. Pre-existing in `en`; it reaches every locale now that `1st Monday` is read everywhere. An ordinal above 5, or below -5, is the bound.
 
@@ -37,6 +39,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **`last of June` names the last day** — it answered with the bare month before. The day arrives as -1, counted from the end, and the year is chosen by measuring each candidate against its own last day, so February gives the 28th in 2027 and the 29th in 2028. 2026-12-15.
 
 * [x] **A day of the month can be written with `of`** — `1st of June`, `the 1st of June`, `1st of June 2027`, `first of June` and `second of June` all answer what `1st June` answers. The three pieces are joined in the tokenizer, so the result is the token the date scanner already built and the year, formatting and arithmetic come with it. 2026-12-15.
 

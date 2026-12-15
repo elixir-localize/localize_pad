@@ -59,9 +59,15 @@ defmodule LocalizePad.TokenizerTest do
       assert kinds("second of June") == kinds("2nd June")
     end
 
+    # `last` is -1, which `LocalizePad.Temporal` names once the year is known.
+    test "the last day joins as a day counted from the end" do
+      assert [{:temporal, %{month: 6, day: -1}}] = kinds("last of June")
+    end
+
     test "a day that is no day leaves the pieces apart" do
       assert [{:ordinal, 32}, {:keyword, :of}, {:temporal, _}] = kinds("32nd of June")
-      assert [{:word, "last"}, {:keyword, :of}, {:temporal, _}] = kinds("last of June")
+      assert [{:ordinal, 0}, {:keyword, :of}, {:temporal, _}] = kinds("0th of June")
+      assert [{:word, "end"}, {:keyword, :of}, {:temporal, _}] = kinds("end of June")
     end
 
     test "and the other readings of the word are left alone" do
