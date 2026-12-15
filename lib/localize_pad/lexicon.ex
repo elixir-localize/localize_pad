@@ -175,7 +175,13 @@ defmodule LocalizePad.Lexicon do
       # counting; the spelled numbers that do the same job — `second`, `two`
       # — are generated from CLDR and need no entry. See `build_recurrence/1`.
       intervals: %{"other" => 2, "alternate" => 2},
-      weekday: ["workday", "workdays", "weekday", "weekdays", "business"],
+      # `business` and `working` qualify the day rather than naming it, which
+      # is why they stand alone here: `business day` and `working day` are
+      # read from the one word, as `jour ouvrable` and `día laborable` are
+      # below. The working week is every locale's, so each carries its own
+      # synonyms — German both Werktag and Arbeitstag, Spanish both laborable
+      # and hábil.
+      weekday: ["workday", "workdays", "weekday", "weekdays", "business", "working"],
       # Word sets, each of which must appear in full. `day` and `week` together
       # catch "what day of the week is…" without claiming either word alone.
       day_of_week: [["day", "week"]],

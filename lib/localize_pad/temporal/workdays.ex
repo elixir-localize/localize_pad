@@ -71,6 +71,18 @@ defmodule LocalizePad.Temporal.Workdays do
       not mentions_workdays?(words, lexicon_locale(locale)) ->
         :error
 
+      # `every workday until June` names a series of days; this module answers
+      # questions about one day somebody named. Both read the same words, and
+      # this one was asked first, so it took the line and answered
+      # `:not_a_day` — June being a month — where the reader had asked how
+      # often, not whether.
+      #
+      # The marker is the whole difference: `workday until June` is still
+      # this module's, oddly phrased as it is, because nothing in it says how
+      # often.
+      Enum.any?(words, &Lexicon.every?(&1, lexicon_locale(locale))) ->
+        :error
+
       true ->
         build(words, tokens, dates, territory(locale), locale)
     end

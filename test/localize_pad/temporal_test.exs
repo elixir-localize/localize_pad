@@ -551,6 +551,20 @@ defmodule LocalizePad.TemporalTest do
       assert answer("December 24, 2026 + 2 workdays") == "December 28, 2026"
     end
 
+    # `every workday until June` reads the same words as a question about one
+    # day, and this module was asked first: it took the line and answered
+    # `:not_a_day`, June being a month, where the reader had asked how often.
+    test "a line that says how often is the recurrence's, not a question" do
+      assert answer("every workday until June") =~ "dates"
+      assert answer("every workday") =~ "dates"
+    end
+
+    # Nothing in these says how often, so they stay this module's.
+    test "while a workday question with no marker still is one" do
+      assert answer("is 2026-08-21 a workday", locale: :en) == "yes"
+      assert answer("workdays from April 12, 2026 to June 15, 2026") == "46"
+    end
+
     test "naming the weekday, asked in the sheet's own language" do
       # The question is asked in each language, not only answered in it. The
       # English phrasing used to work under `:de` because the matcher's

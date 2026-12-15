@@ -86,6 +86,12 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   @weekday_codes %{1 => "MO", 2 => "TU", 3 => "WE", 4 => "TH", 5 => "FR", 6 => "SA", 7 => "SU"}
 
+  # Monday to Friday. The working week is the reader's territory's business in
+  # `LocalizePad.Temporal.Workdays`, which asks CLDR; a recurrence rule has to
+  # name the days in the rule itself, and RFC 5545 has nowhere to say "the
+  # working week" instead.
+  @working_week "MO,TU,WE,TH,FR"
+
   # An ordinal written in digits — `4th`, `13th`. No locale spells these, and
   # the tokenizer no longer hands them over on their own: Calendrical 2 reads
   # `4th Thursday` as one date expression, so the ordinal and the weekday
@@ -230,6 +236,7 @@ defmodule LocalizePad.Temporal.Recurrence do
       # the fourth one; `Friday the 13th` puts it after and means the 13th day.
       trailing?: !!(ordinal && weekday_position && ordinal_position > weekday_position),
       weekdays?: weekday?(remaining, lexicon),
+      coarser_period?: coarser_period?(tokens),
       # The lexicon locale, not the sheet's: `en-GB` has no vocabulary of its
       # own and reads English's, exactly as the ordinal and the weekday above
       # do. Given the tag as it stands, `every second week` and `隔月` were
@@ -291,7 +298,7 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   # `last weekday of every month` — every weekday expanded, then the last.
   defp compose(%{ordinal: ordinal, weekdays?: true}) when is_integer(ordinal) do
-    {:ok, "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=#{ordinal}"}
+    {:ok, "FREQ=MONTHLY;BYDAY=#{@working_week};BYSETPOS=#{ordinal}"}
   end
 
   defp compose(%{weekday: weekday, ordinal: ordinal})
@@ -312,19 +319,41 @@ defmodule LocalizePad.Temporal.Recurrence do
     {:ok, "FREQ=WEEKLY;BYDAY=#{weekday}"}
   end
 
+  # `every workday` — the working week, Monday to Friday. Two phrasings reach
+  # here and both want this rule: a word that names the working days on its
+  # own (`every workday`, `jeden Werktag`, `毎平日`), and one qualifying a
+  # period (`chaque jour ouvrable`, `cada día laborable`, `todos los días
+  # laborables`), where the period reader sees only the `day` beside the
+  # marker and would otherwise answer with five consecutive dates, the
+  # weekend among them.
+  #
+  # Which is why these stand before the period clauses rather than after them,
+  # and why they need no marker of their own in the facts: a line reaches
+  # `compose/1` only once `recurring?/3` has found an `every` marker or an
+  # ordinal, and every ordinal paired with these words was spent on
+  # `BYSETPOS` above — `last weekday of every month` is the last of them
+  # rather than all of them. So a bare `workdays`, with neither, never
+  # arrives, and is still the count it always was.
+  #
+  # The line may name no period but a day, because these words qualify a day
+  # and nothing else. `every working month` and `every business month` are
+  # prose, and read without this they answered with the working week.
+  #
+  # It is the period the line names anywhere that decides, not the one beside
+  # the marker: `every working month` has nothing beside the marker, since
+  # `working` stands between it and the month, so `period` is nil there just
+  # as it is for `every workday`. And it cannot be adjacency to the weekday
+  # word either, because French and Spanish put the qualifier behind the noun
+  # — `jour ouvrable`, `día laborable` — where English puts it in front.
+  defp compose(%{weekdays?: true, coarser_period?: false}) do
+    {:ok, "FREQ=WEEKLY;BYDAY=#{@working_week}"}
+  end
+
   # `every month` — a period with nothing else said about it repeats on its
   # own terms, from the day the question is asked on. Last in the group, so a
   # phrase that also names a weekday or a position keeps the richer reading:
   # `last weekday of every month` names a month here too, and is the last
   # weekday of it rather than simply monthly.
-  #
-  # A line naming the weekdays is not one of these, however plain the period
-  # in it looks. `chaque jour ouvrable` and `cada día laborable` are every
-  # *working* day, and the period reader sees only the `day` beside the
-  # marker: left to answer, they gave five consecutive dates with the weekend
-  # among them. They say they cannot read the line instead, as `every
-  # workday` and `jeden Werktag` always have — a weekday rule of their own is
-  # in `TODO.md`.
   defp compose(%{period: {frequency, 1}, weekdays?: false}) do
     {:ok, "FREQ=#{frequency}"}
   end
@@ -340,6 +369,21 @@ defmodule LocalizePad.Temporal.Recurrence do
   # The unit is CLDR's, so this needs no word of any locale: `every month`,
   # `jeden Monat` and `cada mes` all arrive as the same `month` identifier,
   # and a locale this app has never seen works for free.
+  # Whether the line names a period longer than a day, adjacency aside.
+  #
+  # `find_period/2` answers what the line repeats at, which needs the marker
+  # standing beside the period; this answers what the line mentions at all,
+  # which is what tells `every working day` from `every working month`. Unit
+  # tokens only — the Japanese marker-and-period pairings below are single
+  # words, and no Japanese phrase puts one beside `平日`.
+  defp coarser_period?(tokens) do
+    tokens
+    |> Enum.filter(&(&1.kind == :unit))
+    |> Enum.map(&Map.get(@frequencies, &1.value))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.any?(&(elem(&1, 0) != "DAILY"))
+  end
+
   defp find_period(tokens, locale) do
     tokens
     |> Enum.with_index()

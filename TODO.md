@@ -18,8 +18,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A spelled day stops at `fifth`** — `twenty-first of June` is not read, because `generated_ordinals/1` spells only `@ordinal_positions`, which is 1..5. The written forms (`21st of June`) have no such bound.
 
-* [ ] **A working day has no recurrence rule of its own** — `every workday`, `jeden Werktag`, `chaque jour ouvrable` and `cada día laborable` all refuse, in every locale and always have. The rule is `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`, and it needs two shapes: a bare weekday word with no unit beside it (`every workday`), and a weekday word qualifying a period (`chaque jour ouvrable`). `LocalizePad.Lexicon.weekday?/2` already reads the word in all five locales, and `last weekday of every month` already uses that expansion.
-
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
 * [ ] **The unknown-place message leaks a particle** — French answers `{:unknown_place, "Reykjavík le"}` and German `"Reykjavík am"`, because the message is built from the word run. Cosmetic, and only for a place that genuinely is not found.
@@ -37,6 +35,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **The working week repeats** — `every workday`, `jeden Werktag`, `chaque jour ouvrable`, `cada día laborable` and `毎平日` all refused; they now give `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`, in both the shape where the word names the days and the shape where it qualifies a day. A line naming a longer period is still prose, and a line that says how often is no longer taken by the workday question. 2026-12-15.
 
 * [x] **A position no month can hold is refused** — `21st Monday` and `6th Thursday of November` answered with an empty set of dates. The bound is the first to the fifth and the last to the fifth-last, refused as a clause of its own so it cannot fall through to a rule that drops the ordinal; a date carrying a weekday it cannot honour is refused with it, where `21st Monday` had answered with the 21st. 2026-12-15.
 

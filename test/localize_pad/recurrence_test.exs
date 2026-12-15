@@ -78,6 +78,63 @@ defmodule LocalizePad.RecurrenceTest do
     end
   end
 
+  describe "the working week" do
+    # Monday to Friday, which is neither the plain period beside the marker —
+    # that would give five consecutive dates, the weekend among them — nor one
+    # named weekday.
+    test "a word that names the working days on its own" do
+      assert rule("every workday") == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5"
+      assert rule("every weekday") == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5"
+    end
+
+    # `business` and `working` qualify a day rather than naming one, and are
+    # read from the one word, exactly as `ouvrable` and `laborable` are.
+    test "and one that qualifies a day" do
+      assert rule("every business day") =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("every working day") =~ "BYDAY=MO,TU,WE,TH,FR"
+    end
+
+    test "every locale says it" do
+      assert rule("jeden Werktag", :de) =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("jeden Arbeitstag", :de) =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("chaque jour ouvrable", :fr) =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("tous les jours ouvrables", :fr) =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("cada día laborable", :es) =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("todos los días laborables", :es) =~ "BYDAY=MO,TU,WE,TH,FR"
+      assert rule("毎平日", :ja) =~ "BYDAY=MO,TU,WE,TH,FR"
+    end
+
+    # The weekend left out is the whole point of the rule, and what the plain
+    # period beside the marker got wrong — it gave five consecutive dates.
+    # Asserted as the property rather than as a fixed list, so it holds
+    # whatever day the suite runs on.
+    test "and the dates skip the weekend" do
+      days = Enum.map(dates("every workday"), &Date.day_of_week/1)
+
+      assert length(days) == 5
+      assert Enum.all?(days, &(&1 in 1..5))
+    end
+
+    # Without a marker there is nothing to say how often, so these stay what
+    # they were: a count, and a question about one day.
+    test "but a working day named without a marker is not a series" do
+      assert match?(:error, matched("workdays"))
+      assert match?(:error, matched("平日", :ja))
+      assert match?(:error, matched("workdays from April 12, 2026 to June 15, 2026"))
+    end
+
+    # These words qualify a day and nothing else, so a line naming a longer
+    # period is prose. `every business month` was wrong this way before the
+    # working week had a rule at all — `business` was already vocabulary — so
+    # it is the clause that decides, not which words the lexicon holds.
+    test "nor is a working anything-else" do
+      assert match?(:error, matched("every working month"))
+      assert match?(:error, matched("every business month"))
+      assert match?(:error, matched("every weekday month"))
+      assert match?(:error, matched("every working week"))
+    end
+  end
+
   describe "a position no month can hold" do
     # The first to the fifth, or backwards from the last to the fifth-last.
     test "a position within the month is read" do
@@ -241,17 +298,6 @@ defmodule LocalizePad.RecurrenceTest do
     test "nor is a period behind a word that says nothing about how often" do
       assert match?(:error, matched("every single day"))
       assert match?(:error, matched("every working month"))
-    end
-
-    # Naming the weekdays takes the line out of the period rule's hands, even
-    # though a plain `day` stands beside the marker. `chaque jour ouvrable` is
-    # every *working* day, and the period rule would have answered with five
-    # consecutive dates, the weekend among them.
-    test "nor is a working day an ordinary one" do
-      assert match?(:error, matched("chaque jour ouvrable", :fr))
-      assert match?(:error, matched("cada día laborable", :es))
-      assert match?(:error, matched("every workday"))
-      assert match?(:error, matched("jeden Werktag", :de))
     end
 
     # One is what a period already means and there is no `every first week`,
