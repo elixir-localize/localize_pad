@@ -292,7 +292,7 @@ defmodule LocalizePad.Temporal.Recurrence do
     words
     |> Enum.with_index()
     |> Enum.find_value(fn {word, index} ->
-      if Map.has_key?(names, strip_ordinal_suffix(word)), do: index
+      if Map.has_key?(names, word), do: index
     end)
   end
 
@@ -349,11 +349,30 @@ defmodule LocalizePad.Temporal.Recurrence do
     end)
   end
 
+  # A weekday name is looked up exactly as it is written, and nothing is
+  # trimmed off a word first.
+  #
+  # Until 2026-12-15 a trailing `st`, `nd`, `rd` or `th` was stripped before
+  # every name lookup here, in `position_of_weekday/2` and in `find_month/3`,
+  # on the grounds that an ordinal suffix should not defeat one. It cannot: no
+  # locale writes a weekday or a month with an ordinal suffix, and the only
+  # words that carry one are digits, which are not names either. So the strip
+  # never found anything, and the suite passed unchanged with it removed.
+  #
+  # What it did instead was invent Mondays. `month` ends in `th`, CLDR's
+  # abbreviation for Monday is `mon`, and so every phrase naming a month but
+  # no weekday found one: `every month` answered five *weekly* dates on
+  # Mondays, `last month` and `first month` answered the last and first Monday
+  # of each month, and `last day of the month` answered the last Monday rather
+  # than the last day. Each of those now says it cannot read the line, which
+  # is what the other periods have always said — `every week`, `every day` and
+  # `every year` have never had a frequency rule, and `last week`, `last year`
+  # and `next month` are prose.
   defp find_weekday(words, locale) do
     names = names_for(locale, :days)
 
     Enum.find_value(words, fn word ->
-      case Map.fetch(names, strip_ordinal_suffix(word)) do
+      case Map.fetch(names, word) do
         {:ok, index} -> Map.fetch!(@weekday_codes, index)
         :error -> nil
       end
@@ -371,14 +390,14 @@ defmodule LocalizePad.Temporal.Recurrence do
       words
       |> Enum.with_index()
       |> Enum.find_value(fn {word, index} ->
-        if month = Map.get(names, strip_ordinal_suffix(word)) do
+        if month = Map.get(names, word) do
           {month, [index]}
         end
       end)
 
     joined =
       Enum.find_value(joined_words(words), fn {word, index} ->
-        if month = Map.get(names, strip_ordinal_suffix(word)) do
+        if month = Map.get(names, word) do
           {month, [index, index + 1]}
         end
       end)
@@ -396,10 +415,6 @@ defmodule LocalizePad.Temporal.Recurrence do
   defp month_of_token(_token) do
     nil
   end
-
-  # `13th` arrives as a word when the number scanner has already taken the
-  # digits, so a trailing ordinal suffix must not defeat a name lookup.
-  defp strip_ordinal_suffix(word), do: String.replace(word, ~r/(st|nd|rd|th)$/u, "")
 
   # Name-to-index maps built from CLDR, so recurrence vocabulary is localized
   # without a word of it being written here. The table is built when

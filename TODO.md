@@ -12,9 +12,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A unit name reaches the answer untranslated** — `1日あたり100` answers `100 per-day`, and so do `100 per day` in English and `100 pro Tag` in German. The rate is right and the name is a raw CLDR identifier rather than anything a reader of any of the three would write.
 
-* [ ] **`last month` answers five dates** — the recurrence matcher claims it and returns a monthly series (`Dec 28, 2026, Jan 25, 2027, …`), where `next month` and `this year` are prose. Found 2026-12-15 while gating the lone unit, which `last month` never reached.
-
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
+
+* [ ] **`every month` names no recurrence** — nor do `every week`, `every day` and `every year`: the matcher reads a frequency only from a weekday or an ordinal, so a bare period refuses. `every month` appeared to work until 2026-12-15 only because `month` was being read as Monday, and it answered a *weekly* series. A rule taking its frequency from a unit of time would cover all four, and has to decide what `every month` counts from.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
@@ -33,6 +33,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A month is no longer a Monday** — a trailing `st`, `nd`, `rd` or `th` was trimmed off every word before a weekday or month name was looked up, so `month` became `mon`, CLDR's abbreviation for Monday. Every phrase naming a month but no weekday found one: `every month` answered five *weekly* dates, `last month` and `first month` the last and first Monday of each month, and `last day of the month` the last Monday rather than the last day. The trim is gone — no locale writes a name with an ordinal suffix, so it could never help, and the suite passed unchanged without it. 2026-12-15.
 
 * [x] **A lone unit is no longer one of itself** — `{:unit, name}` means one of that unit, which is what lets `3 meters` be `3 × meter` with no quantity node in the tree; at the *root* of a line it answered for any word in the vocabulary, so `week` answered "1 week", `Woche` "1 Woche" and `分からない` — "I don't understand" — "1 分". The parser now refuses a bare unit root as the prose it is. A conversion is a `{:convert, _, _}` node and is untouched, so `metres to feet` still answers the factor. 2026-12-15.
 

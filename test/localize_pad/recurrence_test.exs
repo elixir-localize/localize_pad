@@ -12,6 +12,15 @@ defmodule LocalizePad.RecurrenceTest do
     rule
   end
 
+  # Whether the matcher claims the line at all, which is the question where a
+  # phrase should not be a recurrence. `rule/2` cannot ask it: it matches
+  # `{:ok, _}` and would fail with no answer about why.
+  defp matched(source, locale \\ :en) do
+    {:ok, tokens} = LocalizePad.Tokenizer.tokenize(source, locale: locale)
+
+    Recurrence.match(tokens, locale: locale)
+  end
+
   defp dates(source, options \\ []) do
     [line] = Sheet.new(source, Keyword.put_new(options, :locale, :en)).lines
 
@@ -172,6 +181,40 @@ defmodule LocalizePad.RecurrenceTest do
     test "date arithmetic is not a recurrence" do
       assert dates("June 12, 2026 + 3 weeks") |> is_struct(Tempo)
     end
+
+    # Naming a period is not naming a recurrence in it. These claimed the line
+    # and answered with Mondays, because the word `month` ends in `th` and a
+    # trailing ordinal suffix was trimmed before every name lookup, leaving
+    # `mon` — CLDR's abbreviation for Monday. `every month` was five *weekly*
+    # dates, and `last month` the last Monday of each.
+    test "a period with no weekday in it is not a recurrence" do
+      assert match?(:error, matched("every month"))
+      assert match?(:error, matched("last month"))
+      assert match?(:error, matched("first month"))
+      assert match?(:error, matched("last day of the month"))
+    end
+
+    # Which is what the other periods have always done, none of them having a
+    # frequency rule. `month` was alone in finding a weekday inside itself.
+    test "as its siblings have always said" do
+      assert match?(:error, matched("every week"))
+      assert match?(:error, matched("every day"))
+      assert match?(:error, matched("every year"))
+      assert match?(:error, matched("last week"))
+    end
+  end
+
+  describe "a name is read as it is written" do
+    # No locale writes a weekday or a month with an ordinal suffix, and the
+    # only words that carry one are digits, which are no names either — so
+    # trimming one before a name lookup could never help and only ever
+    # invented a match. The phrases above are the guard that removing it cost
+    # nothing; these two are the bare ordinal-and-weekday forms, which had no
+    # test of their own.
+    test "a bare ordinal beside a weekday still reads as one" do
+      assert rule("1st Monday") == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
+      assert rule("3rd Wednesday") == "FREQ=MONTHLY;BYDAY=3WE;COUNT=5"
+    end
   end
 
   describe "rendering a set of dates" do
@@ -195,31 +238,31 @@ defmodule LocalizePad.RecurrenceTest do
   end
 
   describe "a Japanese phrase written without spaces" do
-    # Japanese writes an ordinal joined to its number (`\u7b2c4`) and a month as a
-    # number joined to its counter (`11\u6708`), and the segmenter hands each over
+    # Japanese writes an ordinal joined to its number (`第4`) and a month as a
+    # number joined to its counter (`11月`), and the segmenter hands each over
     # in two pieces. Both are put back together by reading adjacent words as
     # one, so the lookups still go to the lexicon and to CLDR.
     test "an ordinal and a weekday within a named month" do
       # Thanksgiving, in Japanese. The same rule the English phrase compiles to.
-      assert rule("11\u6708\u306e\u7b2c4\u6728\u66dc\u65e5", :ja) ==
+      assert rule("11月の第4木曜日", :ja) ==
                "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=5"
 
       assert rule("4th Thursday of November") == "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=5"
     end
 
     test "an ordinal and a weekday with no month" do
-      assert rule("\u7b2c1\u6708\u66dc\u65e5", :ja) == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
+      assert rule("第1月曜日", :ja) == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
 
-      assert rule("\u6bce\u6708\u7b2c2\u706b\u66dc\u65e5", :ja) ==
+      assert rule("毎月第2火曜日", :ja) ==
                "FREQ=MONTHLY;BYDAY=2TU;COUNT=5"
     end
 
-    # CLDR abbreviates Monday to `\u6708`, which is also the counter in `11\u6708`. A
+    # CLDR abbreviates Monday to `月`, which is also the counter in `11月`. A
     # month that has been read must therefore spend its words, or the weekday
     # search finds Monday inside November, puts the weekday before the ordinal
     # and answers with the 4th of every month.
     test "the month counter is not mistaken for Monday" do
-      thanksgiving = rule("11\u6708\u306e\u7b2c4\u6728\u66dc\u65e5", :ja)
+      thanksgiving = rule("11月の第4木曜日", :ja)
 
       assert thanksgiving =~ "BYDAY=4TH"
       # Not `=~ "MO"`, which `BYMONTH` satisfies on its own.
@@ -228,8 +271,8 @@ defmodule LocalizePad.RecurrenceTest do
     end
 
     test "a weekday is still read when the month ends in the same character" do
-      # `6\u6708` spends the counter, so the `\u6708` beginning `\u6708\u66dc\u65e5` is still Monday.
-      assert rule("6\u6708\u306e\u6bce\u9031\u6708\u66dc\u65e5", :ja) ==
+      # `6月` spends the counter, so the `月` beginning `月曜日` is still Monday.
+      assert rule("6月の毎週月曜日", :ja) ==
                "FREQ=YEARLY;BYMONTH=6;BYDAY=MO;COUNT=5"
     end
   end
