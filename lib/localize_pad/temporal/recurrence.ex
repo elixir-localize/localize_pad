@@ -1,7 +1,7 @@
 defmodule LocalizePad.Temporal.Recurrence do
   @moduledoc """
   Recurring dates: `every Friday the 13th`, `4th Thursday of November`,
-  `last weekday of every month`.
+  `last weekday of every month`, `every 2 weeks`.
 
   ## Why this is worth having
 
@@ -15,6 +15,15 @@ defmodule LocalizePad.Temporal.Recurrence do
   `Tempo.RRule.parse!/2`. Nothing about recurrence is implemented here — the
   whole job is turning English into a rule the library already understands,
   which is why the module is mostly tables.
+
+  ## A period repeats only when the line says so
+
+  `every month` repeats monthly and `last month` is prose, and the only
+  difference between them is the marker: a period is an ordinary noun, so
+  naming one is not asking for a series of them. The period itself is CLDR's
+  unit identifier rather than a word written here, which is what makes
+  `jeden Monat`, `chaque mois` and `cada mes` work without a list of periods
+  per locale; see `@frequencies`.
 
   ## Weekday and month names come from CLDR
 
@@ -61,6 +70,27 @@ defmodule LocalizePad.Temporal.Recurrence do
   # `4th Thursday` as one date expression, so the ordinal and the weekday
   # arrive inside a single token's source rather than as two tokens.
   @written_ordinal ~r/^(\d+)(?:st|nd|rd|th)$/u
+
+  # How often a period of time comes round, as RFC 5545 writes it.
+  #
+  # The key is CLDR's unit identifier, so the word a reader types is whatever
+  # names that unit in their locale — `every month`, `jeden Monat`, `chaque
+  # mois`, `cada mes` — and no period vocabulary is written here. A quarter,
+  # a decade and a century have no frequency of their own in RFC 5545 and are
+  # a longer interval of one that does.
+  #
+  # Nothing shorter than a day: a recurrence here answers with dates, and the
+  # phrase is counted from a date with no time of day in it, so `every hour`
+  # has nothing to count from and still reads as prose.
+  @frequencies %{
+    "day" => {"DAILY", 1},
+    "week" => {"WEEKLY", 1},
+    "month" => {"MONTHLY", 1},
+    "year" => {"YEARLY", 1},
+    "quarter" => {"MONTHLY", 3},
+    "decade" => {"YEARLY", 10},
+    "century" => {"YEARLY", 100}
+  }
 
   @doc """
   Recognises a recurrence phrase.
@@ -177,7 +207,8 @@ defmodule LocalizePad.Temporal.Recurrence do
       # to where it sits. `4th Thursday` puts it before the weekday and means
       # the fourth one; `Friday the 13th` puts it after and means the 13th day.
       trailing?: !!(ordinal && weekday_position && ordinal_position > weekday_position),
-      weekdays?: weekday?(remaining, lexicon_locale(locale))
+      weekdays?: weekday?(remaining, lexicon_locale(locale)),
+      period: find_period(tokens, locale)
     })
   end
 
@@ -232,7 +263,116 @@ defmodule LocalizePad.Temporal.Recurrence do
     {:ok, "FREQ=WEEKLY;BYDAY=#{weekday}"}
   end
 
+  # `every month` — a period with nothing else said about it repeats on its
+  # own terms, from the day the question is asked on. Last in the group, so a
+  # phrase that also names a weekday or a position keeps the richer reading:
+  # `last weekday of every month` names a month here too, and is the last
+  # weekday of it rather than simply monthly.
+  defp compose(%{period: {frequency, 1}}) do
+    {:ok, "FREQ=#{frequency}"}
+  end
+
+  defp compose(%{period: {frequency, interval}}) when interval > 1 do
+    {:ok, "FREQ=#{frequency};INTERVAL=#{interval}"}
+  end
+
   defp compose(_facts), do: :error
+
+  # The frequency the line repeats at, read from the unit of time in it.
+  #
+  # The unit is CLDR's, so this needs no word of any locale: `every month`,
+  # `jeden Monat` and `cada mes` all arrive as the same `month` identifier,
+  # and a locale this app has never seen works for free.
+  defp find_period(tokens, locale) do
+    tokens
+    |> Enum.with_index()
+    |> Enum.find_value(&period_at(&1, tokens, locale))
+  end
+
+  defp period_at({%Token{kind: :unit, value: unit}, index}, tokens, locale) do
+    scaled(Map.get(@frequencies, unit), interval_before(tokens, index, locale))
+  end
+
+  # Japanese writes the marker joined to the period it repeats, so `毎月` is
+  # "every month" in one word and there is no unit token beside it to read.
+  # The pairing is authored in the lexicon, where the markers themselves
+  # already are, and answers with the same CLDR unit identifier `every month`
+  # resolves to — so the frequency table above is the only one, and the four
+  # Japanese forms are not a second way of saying how often a month comes
+  # round.
+  defp period_at({%Token{kind: :word} = token, _index}, _tokens, locale) do
+    case Lexicon.period(String.downcase(token.source), locale) do
+      {:ok, unit} -> scaled(Map.get(@frequencies, unit), 1)
+      :error -> nil
+    end
+  end
+
+  defp period_at({_token, _index}, _tokens, _locale) do
+    nil
+  end
+
+  defp scaled({frequency, step}, interval) when is_integer(interval) do
+    {frequency, step * interval}
+  end
+
+  defp scaled(_frequency, _interval) do
+    nil
+  end
+
+  # How many periods apart the occurrences fall, or `nil` when the line does
+  # not say that the period repeats at all.
+  #
+  # The marker has to stand immediately in front of the unit, or in front of
+  # a count that multiplies it, and that adjacency is doing real work rather
+  # than saving a search. A period is a noun like any other, so the line has
+  # to say `every` for it to be a recurrence: `last month` and `last week`
+  # name one occasion and are prose, and they reach here all the same because
+  # `last` is a position the matcher reads, which is what makes the line look
+  # recurring in the first place.
+  #
+  # It also keeps a modifier from being read straight past. `every other
+  # week` and `every second week` are real phrases meaning every second one,
+  # and nothing here can tell `other` from the French `les` of `tous les
+  # mois` — both are words with no meaning to this matcher. Rather than
+  # answer `every other week` weekly, which is the wrong answer rather than
+  # no answer, neither form is read: the article form is a gap, recorded in
+  # `TODO.md`, and the modifier form is wrong and refuses.
+  defp interval_before(tokens, index, locale) do
+    one_back = preceding(tokens, index - 1)
+    repeats = count(one_back)
+
+    cond do
+      every?(one_back, locale) -> 1
+      repeats && every?(preceding(tokens, index - 2), locale) -> repeats
+      true -> nil
+    end
+  end
+
+  # `Enum.at/2` counts from the end of the list for a negative index, which
+  # would make the last token of the line look like the one before the first.
+  defp preceding(_tokens, index) when index < 0 do
+    nil
+  end
+
+  defp preceding(tokens, index) do
+    Enum.at(tokens, index)
+  end
+
+  defp count(%Token{kind: :number, value: value}) when is_integer(value) and value > 0 do
+    value
+  end
+
+  defp count(_token) do
+    nil
+  end
+
+  defp every?(%Token{} = token, locale) do
+    token.source |> String.downcase() |> Lexicon.every?(locale)
+  end
+
+  defp every?(_token, _locale) do
+    false
+  end
 
   # An ordinal may be spelled (`fourth`) or written (`4th`), and its position
   # in the line decides what it means.

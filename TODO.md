@@ -14,7 +14,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
 
-* [ ] **`every month` names no recurrence** — nor do `every week`, `every day` and `every year`: the matcher reads a frequency only from a weekday or an ordinal, so a bare period refuses. `every month` appeared to work until 2026-12-15 only because `month` was being read as Monday, and it answered a *weekly* series. A rule taking its frequency from a unit of time would cover all four, and has to decide what `every month` counts from.
+* [ ] **An article between the marker and the period is not read** — `tous les mois` and `todos los meses` are the idiomatic French and Spanish for `every month` and both refuse, because the matcher requires the marker to stand next to the period and cannot tell the article `les` from the modifier `other` in `every other week`. Reading past it needs determiner vocabulary per locale, which CLDR does not carry. `chaque mois` and `cada mes` work.
+
+* [ ] **`every other week` and `every second week` refuse** — both mean every second one, and both are prose today rather than `INTERVAL=2`. `every 2 weeks` is the form that works. `every second week` answers `604,800 square-second`, a unit product, because `second` is a unit and the two multiply; that part is older than the frequency rule.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
@@ -33,6 +35,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A period repeats when the line says `every`** — `every day`, `every week`, `every month`, `every year`, `every quarter` and `every decade` compile to a frequency, and a count in front of the period spaces the occurrences out: `every 2 weeks`, `every 6 months`. The period is CLDR's unit identifier rather than a word written here, so `jeden Monat`, `chaque mois` and `cada mes` work with nothing authored; Japanese joins the marker to the period, so `毎月` and its three siblings are paired in the lexicon beside the markers. Nothing shorter than a day, and a weekday or a position still wins. 2026-12-15.
 
 * [x] **A month is no longer a Monday** — a trailing `st`, `nd`, `rd` or `th` was trimmed off every word before a weekday or month name was looked up, so `month` became `mon`, CLDR's abbreviation for Monday. Every phrase naming a month but no weekday found one: `every month` answered five *weekly* dates, `last month` and `first month` the last and first Monday of each month, and `last day of the month` the last Monday rather than the last day. The trim is gone — no locale writes a name with an ordinal suffix, so it could never help, and the suite passed unchanged without it. 2026-12-15.
 

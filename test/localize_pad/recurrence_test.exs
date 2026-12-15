@@ -182,25 +182,95 @@ defmodule LocalizePad.RecurrenceTest do
       assert dates("June 12, 2026 + 3 weeks") |> is_struct(Tempo)
     end
 
-    # Naming a period is not naming a recurrence in it. These claimed the line
-    # and answered with Mondays, because the word `month` ends in `th` and a
-    # trailing ordinal suffix was trimmed before every name lookup, leaving
-    # `mon` — CLDR's abbreviation for Monday. `every month` was five *weekly*
-    # dates, and `last month` the last Monday of each.
-    test "a period with no weekday in it is not a recurrence" do
-      assert match?(:error, matched("every month"))
+    # Naming one occasion is not naming a recurrence. These claimed the line
+    # and answered with Mondays until 2026-12-15, because the word `month`
+    # ends in `th` and a trailing ordinal suffix was trimmed before every
+    # name lookup, leaving `mon` — CLDR's abbreviation for Monday.
+    #
+    # They reach the matcher all the same, since `last` and `first` are
+    # positions it reads, and that is why a period repeats only when the line
+    # says so: without the marker there is nothing to tell `last month` from
+    # `every month`, and it would answer monthly.
+    test "a period named without a marker is not a recurrence" do
       assert match?(:error, matched("last month"))
       assert match?(:error, matched("first month"))
+      assert match?(:error, matched("last week"))
+      assert match?(:error, matched("last year"))
       assert match?(:error, matched("last day of the month"))
     end
 
-    # Which is what the other periods have always done, none of them having a
-    # frequency rule. `month` was alone in finding a weekday inside itself.
-    test "as its siblings have always said" do
-      assert match?(:error, matched("every week"))
-      assert match?(:error, matched("every day"))
-      assert match?(:error, matched("every year"))
-      assert match?(:error, matched("last week"))
+    # A modifier between the marker and the period is not read past. `every
+    # other week` and `every second week` mean every second one, and nothing
+    # here can tell `other` from the French `les` of `tous les mois` — both
+    # are words this matcher has no meaning for — so neither is read, rather
+    # than both being answered weekly.
+    test "nor is a period the marker does not stand next to" do
+      assert match?(:error, matched("every other week"))
+      assert match?(:error, matched("every single day"))
+      assert match?(:error, matched("tous les mois", :fr))
+      assert match?(:error, matched("todos los meses", :es))
+    end
+  end
+
+  describe "a period that repeats" do
+    test "a bare period repeats at its own frequency" do
+      assert rule("every day") == "FREQ=DAILY;COUNT=5"
+      assert rule("every week") == "FREQ=WEEKLY;COUNT=5"
+      assert rule("every month") == "FREQ=MONTHLY;COUNT=5"
+      assert rule("every year") == "FREQ=YEARLY;COUNT=5"
+    end
+
+    # RFC 5545 has no frequency for these, so each is a longer interval of
+    # one it does have.
+    test "a period RFC 5545 cannot name is an interval of one it can" do
+      assert rule("every quarter") == "FREQ=MONTHLY;INTERVAL=3;COUNT=5"
+      assert rule("every decade") == "FREQ=YEARLY;INTERVAL=10;COUNT=5"
+    end
+
+    test "and a count in front of the period spaces the occurrences out" do
+      assert rule("every 2 weeks") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("every 6 months") == "FREQ=MONTHLY;INTERVAL=6;COUNT=5"
+    end
+
+    # The count multiplies whatever the period already carries.
+    test "including a period that is already an interval" do
+      assert rule("every 2 quarters") == "FREQ=MONTHLY;INTERVAL=6;COUNT=5"
+    end
+
+    # The period is CLDR's unit identifier, so no word of any locale is
+    # written in the matcher and the dates are the same in all of them.
+    test "the period is read from CLDR, so every locale says it" do
+      assert rule("jeden Monat", :de) == "FREQ=MONTHLY;COUNT=5"
+      assert rule("chaque mois", :fr) == "FREQ=MONTHLY;COUNT=5"
+      assert rule("cada mes", :es) == "FREQ=MONTHLY;COUNT=5"
+      assert rule("jede Woche", :de) == "FREQ=WEEKLY;COUNT=5"
+    end
+
+    # Japanese joins the marker to the period, so `毎月` is "every month" in
+    # one word with no unit beside it. The pairing is authored in the lexicon
+    # and resolves to the same CLDR identifier, so the rule is identical.
+    test "Japanese writes the marker and the period as one word" do
+      assert rule("毎月", :ja) == "FREQ=MONTHLY;COUNT=5"
+      assert rule("毎週", :ja) == "FREQ=WEEKLY;COUNT=5"
+      assert rule("毎日", :ja) == "FREQ=DAILY;COUNT=5"
+      assert rule("毎年", :ja) == "FREQ=YEARLY;COUNT=5"
+    end
+
+    # A phrase that says more than how often keeps the richer reading, which
+    # is what puts the period rule last. Each of these names a period too.
+    test "but a weekday or a position still wins" do
+      assert rule("last weekday of every month") ==
+               "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=5"
+
+      assert rule("2nd Tuesday of every month") == "FREQ=MONTHLY;BYDAY=2TU;COUNT=5"
+      assert rule("毎月第2火曜日", :ja) == "FREQ=MONTHLY;BYDAY=2TU;COUNT=5"
+    end
+
+    # Nothing shorter than a day: the phrase is counted from a date with no
+    # time of day in it, so there is nothing for an hour to count from.
+    test "and nothing shorter than a day repeats at all" do
+      assert match?(:error, matched("every hour"))
+      assert match?(:error, matched("every minute"))
     end
   end
 

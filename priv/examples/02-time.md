@@ -12,6 +12,7 @@ Locale: `en`
 every Friday the 13th
 4th Thursday of November
 last weekday of every month
+every 2 weeks
 
 // Click any answer above to see all the dates on
 // a timeline.

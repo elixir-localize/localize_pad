@@ -220,6 +220,12 @@ defmodule LocalizePad.Lexicon do
       # what it repeats, so the segmenter has to split it off before any of
       # this matches; see the note in `LocalizePad.Temporal.Recurrence`.
       every: ["毎週", "毎月", "毎年", "毎日", "毎"],
+      # The marker carries the period with it, so there is no separate word
+      # for the period to be read from. Every other locale writes the two
+      # apart — `every month`, `cada mes` — and the period is the unit beside
+      # the marker, which CLDR names; these four are the same pairing written
+      # as one word, so they resolve to the same CLDR unit identifiers.
+      periods: %{"毎日" => "day", "毎週" => "week", "毎月" => "month", "毎年" => "year"},
       weekday: ["平日", "営業日"],
       # The segmenter splits 何曜日 into 何 and 曜日, so the set is the pair.
       day_of_week: [["何", "曜日"], ["何曜日"]],
@@ -1102,6 +1108,45 @@ defmodule LocalizePad.Lexicon do
   @spec every?(String.t(), Locales.locale()) :: boolean()
   def every?(word, locale \\ :en) when is_binary(word) do
     word in recurrence(locale).every
+  end
+
+  @doc """
+  Returns the period a recurrence marker carries in its own word.
+
+  Most locales write the marker and the period apart — `every month`, `cada
+  mes` — and the period is the unit standing beside the marker, which CLDR
+  already names. Japanese joins them, so `毎月` is "every month" in one word
+  with no unit in the line to read. Those pairings are authored per locale,
+  beside the markers themselves, and answer with the same CLDR unit
+  identifier the separated forms resolve to.
+
+  ### Arguments
+
+  * `word` - the surface form to test, already downcased.
+
+  * `locale` - a locale identifier. Locales without an authored table fall
+    back to `:en`.
+
+  ### Returns
+
+  * `{:ok, unit}` where `unit` is a CLDR unit identifier such as `"month"`, or
+
+  * `:error` when the word carries no period.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.period("毎月", :ja)
+      {:ok, "month"}
+
+      iex> LocalizePad.Lexicon.period("every", :en)
+      :error
+
+  """
+  @spec period(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
+  def period(word, locale \\ :en) when is_binary(word) do
+    periods = Map.get(recurrence(locale), :periods, %{})
+
+    Map.fetch(periods, word)
   end
 
   @doc """
