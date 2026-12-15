@@ -14,7 +14,11 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A quiet refusal shows its atom as a tooltip** — every prose line's answer cell carries `title=":no_expression"`, so hovering any line of prose on any sheet shows a raw Elixir atom. `Refusal` deliberately gives `:no_expression` no message, and the title falls back to the atom rather than to nothing.
 
-* [ ] **An article between the marker and the period is not read** — `tous les mois`, `tous les deux mois` and `todos los meses` refuse, because only a count may stand between the two and an article is not one. Reading past it needs determiner vocabulary per locale, which CLDR does not carry; treating the pair as one marker (`tous les`, `toutes les`) is the other route, and the lexicon already holds multi-word entries. `chaque mois`, `cada mes`, `cada dos meses` and `alle zwei Wochen` work.
+* [ ] **A regional locale generates no spelled ordinals** — `LocalizePad.Lexicon.ordinal("second", :"en-GB")` is `:error` where `:en` answers `{:ok, 2}`, because `ordinal_formats/1` discovers the rule sets by reading `[:rbnf]` out of the locale data and CLDR gives `en-GB` and `en-AU` none of their own — they inherit English's. So their baked tables hold 1 ordinal against English's 6 and 13 intervals against 17. No caller reaches the gap today, since every lookup in the recurrence matcher goes through `lexicon_locale/1`, but the tables are wrong and the next caller will find them so. Letting `Localize.Number.to_string/2` fall back, as the cardinals already do, is the likely fix.
+
+* [ ] **`1st Monday` reads `st` as stone in `en-GB`** — the tokenizer gives `temporal("1st Monday")` in `en` and `number(1) unit("st") temporal("Monday")` in `en-GB`, where `st` is an imperial unit, so the phrase refuses in the sheet's own default locale. `first Monday`, `2nd Tuesday` and `fourth Thursday of November` all work in both.
+
+* [ ] **A working day has no recurrence rule of its own** — `every workday`, `jeden Werktag`, `chaque jour ouvrable` and `cada día laborable` all refuse, in every locale and always have. The rule is `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`, and it needs two shapes: a bare weekday word with no unit beside it (`every workday`), and a weekday word qualifying a period (`chaque jour ouvrable`). `LocalizePad.Lexicon.weekday?/2` already reads the word in all five locales, and `last weekday of every month` already uses that expansion.
 
 * [ ] **Zone conversion is English only** — `6pm Sydney in Chicago` works; the German and French equivalents do not, and French reads `in` as the unit inch.
 
@@ -33,6 +37,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A period is read in the sheet's own locale** — `find_period/2` was given the tag as it stands where every other lexicon lookup goes through `lexicon_locale/1`, so `every second week` was read in `en` and `ja` alone and the sheet's default `en-GB` read neither. 2026-12-15.
+
+* [x] **A two-word marker reads the article forms** — `tous les mois`, `toutes les deux semaines` and `todos los meses` answer; `tous` and `todos` are "every" only with the article, so the pair is one lexicon marker and nothing is stepped over. 2026-12-15.
 
 * [x] **Occurrences can be spaced out in words** — `every other week`, `every second week`, `every third day`, `jeden zweiten Monat`, `alle zwei Wochen` and `cada dos meses` all compile to an `INTERVAL`, and `every second week` no longer answers `604,800 square-second`. All but one form comes from CLDR: the locale's spelling of the number and of the position, German's cases and Spanish's genders included. Only English's `other` is authored. Japanese writes marker, period and interval as one word, so `隔週` and its three siblings are paired beside `毎週`. 2026-12-15.
 

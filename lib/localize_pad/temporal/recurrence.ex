@@ -35,9 +35,16 @@ defmodule LocalizePad.Temporal.Recurrence do
   `other` alone.
 
   A word the lexicon cannot read stops the line rather than being stepped
-  over, so `every single day` is prose. That is what costs `tous les mois`,
-  whose article is indistinguishable here from a modifier that should have
-  been read.
+  over, so `every single day` is prose. The marker itself may be two words,
+  which is how `tous les mois` and `todos los meses` are read without
+  stepping over anything: `tous` and `todos` mean "every" only with the
+  definite article behind them, so the pair is one marker and the lexicon
+  holds it as one.
+
+  A line naming the weekdays is none of these, whatever period stands in it.
+  `chaque jour ouvrable` is every *working* day, so it is prose here rather
+  than the five consecutive dates the plain `day` beside the marker would
+  otherwise have given.
 
   ## Weekday and month names come from CLDR
 
@@ -210,7 +217,8 @@ defmodule LocalizePad.Temporal.Recurrence do
     # answered with the 4th of every month instead of the 4th Thursday.
     remaining = blank(words, month_words)
 
-    {ordinal, ordinal_position} = find_ordinal(remaining, tokens, lexicon_locale(locale))
+    lexicon = lexicon_locale(locale)
+    {ordinal, ordinal_position} = find_ordinal(remaining, tokens, lexicon)
     weekday_position = position_of_weekday(remaining, locale)
 
     compose(%{
@@ -221,8 +229,13 @@ defmodule LocalizePad.Temporal.Recurrence do
       # to where it sits. `4th Thursday` puts it before the weekday and means
       # the fourth one; `Friday the 13th` puts it after and means the 13th day.
       trailing?: !!(ordinal && weekday_position && ordinal_position > weekday_position),
-      weekdays?: weekday?(remaining, lexicon_locale(locale)),
-      period: find_period(tokens, locale)
+      weekdays?: weekday?(remaining, lexicon),
+      # The lexicon locale, not the sheet's: `en-GB` has no vocabulary of its
+      # own and reads English's, exactly as the ordinal and the weekday above
+      # do. Given the tag as it stands, `every second week` and `隔月` were
+      # read in `en` and `ja` and nowhere else — the sheet's default locale
+      # here is `en-GB`, so the app's own default read neither.
+      period: find_period(tokens, lexicon)
     })
   end
 
@@ -282,11 +295,19 @@ defmodule LocalizePad.Temporal.Recurrence do
   # phrase that also names a weekday or a position keeps the richer reading:
   # `last weekday of every month` names a month here too, and is the last
   # weekday of it rather than simply monthly.
-  defp compose(%{period: {frequency, 1}}) do
+  #
+  # A line naming the weekdays is not one of these, however plain the period
+  # in it looks. `chaque jour ouvrable` and `cada día laborable` are every
+  # *working* day, and the period reader sees only the `day` beside the
+  # marker: left to answer, they gave five consecutive dates with the weekend
+  # among them. They say they cannot read the line instead, as `every
+  # workday` and `jeden Werktag` always have — a weekday rule of their own is
+  # in `TODO.md`.
+  defp compose(%{period: {frequency, 1}, weekdays?: false}) do
     {:ok, "FREQ=#{frequency}"}
   end
 
-  defp compose(%{period: {frequency, interval}}) when interval > 1 do
+  defp compose(%{period: {frequency, interval}, weekdays?: false}) when interval > 1 do
     {:ok, "FREQ=#{frequency};INTERVAL=#{interval}"}
   end
 
@@ -349,19 +370,33 @@ defmodule LocalizePad.Temporal.Recurrence do
   # their occurrences out, and the lexicon reads the word that says so.
   #
   # A word it cannot read stops the line rather than being stepped over,
-  # which is what keeps `every single day` from answering daily. It also
-  # costs the French `tous les mois`, whose `les` is an article this matcher
-  # has no way to tell from a modifier it should have read — a gap recorded
-  # in `TODO.md`, and the safer side of the trade.
+  # which is what keeps `every single day` from answering daily. Nothing is
+  # stepped over for the article forms either: `tous les` is a marker of two
+  # words rather than a marker and an article, so `marker_ends_at?/3` reads
+  # the pair and the adjacency is as strict as it ever was.
   defp interval_before(tokens, index, locale) do
-    one_back = preceding(tokens, index - 1)
-    repeats = count(one_back, locale)
+    repeats = count(preceding(tokens, index - 1), locale)
 
     cond do
-      every?(one_back, locale) -> 1
-      repeats && every?(preceding(tokens, index - 2), locale) -> repeats
+      marker_ends_at?(tokens, index - 1, locale) -> 1
+      repeats && marker_ends_at?(tokens, index - 2, locale) -> repeats
       true -> nil
     end
+  end
+
+  # Whether a recurrence marker ends at `index`.
+  #
+  # In most locales the marker is one word — `every`, `jeden`, `chaque`,
+  # `cada` — and in French and Spanish it is two, because `tous` and `todos`
+  # mean "every" only with the definite article behind them: `tous les mois`,
+  # `todos los meses`, where `tous mois` is not French at all. So the pair is
+  # one entry in the lexicon rather than an article this matcher steps over,
+  # and the rule that nothing may stand between the marker and the period
+  # still holds — which is what `every single day` depends on.
+  defp marker_ends_at?(tokens, index, locale) do
+    last = preceding(tokens, index)
+
+    every?(last, locale) or every?(preceding(tokens, index - 1), last, locale)
   end
 
   # `Enum.at/2` counts from the end of the list for a negative index, which
@@ -399,6 +434,16 @@ defmodule LocalizePad.Temporal.Recurrence do
   end
 
   defp every?(_token, _locale) do
+    false
+  end
+
+  defp every?(%Token{} = first, %Token{} = second, locale) do
+    joined = String.downcase("#{first.source} #{second.source}")
+
+    Lexicon.every?(joined, locale)
+  end
+
+  defp every?(_first, _second, _locale) do
     false
   end
 

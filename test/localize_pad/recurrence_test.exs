@@ -207,13 +207,15 @@ defmodule LocalizePad.RecurrenceTest do
       assert match?(:error, matched("every working month"))
     end
 
-    # The same strictness costs the French and Spanish article forms, whose
-    # `les` and `los` this matcher has no way to tell from a modifier it
-    # should have read. `chaque mois` and `cada mes` work; the article forms
-    # are a gap recorded in `TODO.md`, and the safer side of the trade.
-    test "which costs the article forms, for now" do
-      assert match?(:error, matched("tous les mois", :fr))
-      assert match?(:error, matched("todos los meses", :es))
+    # Naming the weekdays takes the line out of the period rule's hands, even
+    # though a plain `day` stands beside the marker. `chaque jour ouvrable` is
+    # every *working* day, and the period rule would have answered with five
+    # consecutive dates, the weekend among them.
+    test "nor is a working day an ordinary one" do
+      assert match?(:error, matched("chaque jour ouvrable", :fr))
+      assert match?(:error, matched("cada día laborable", :es))
+      assert match?(:error, matched("every workday"))
+      assert match?(:error, matched("jeden Werktag", :de))
     end
 
     # One is what a period already means and there is no `every first week`,
@@ -333,6 +335,54 @@ defmodule LocalizePad.RecurrenceTest do
     # true of a period that is itself an interval.
     test "a spelled count multiplies an interval period too" do
       assert rule("every two quarters") == "FREQ=MONTHLY;INTERVAL=6;COUNT=5"
+    end
+  end
+
+  describe "a regional tag reads its language's vocabulary" do
+    # `en-GB` is the sheet's own default locale and has no authored
+    # vocabulary of its own, so every lookup goes to English's. The period
+    # reader was given the tag as it stands and so found nothing: `every
+    # second week` was read in `en` and nowhere else.
+    test "a period and its interval are read under a regional tag" do
+      assert rule("every month", :"en-GB") == "FREQ=MONTHLY;COUNT=5"
+      assert rule("every second week", :"en-GB") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("every third day", :"en-GB") == "FREQ=DAILY;INTERVAL=3;COUNT=5"
+      assert rule("every other week", :"en-AU") == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+    end
+  end
+
+  describe "a marker written as two words" do
+    # `tous` and `todos` mean "every" only with the definite article behind
+    # them, so the pair is the marker and nothing stands between it and the
+    # period after all.
+    test "French marks a period with the article" do
+      assert rule("tous les jours", :fr) == "FREQ=DAILY;COUNT=5"
+      assert rule("toutes les semaines", :fr) == "FREQ=WEEKLY;COUNT=5"
+      assert rule("tous les mois", :fr) == "FREQ=MONTHLY;COUNT=5"
+      assert rule("tous les ans", :fr) == "FREQ=YEARLY;COUNT=5"
+      assert rule("tous les trimestres", :fr) == "FREQ=MONTHLY;INTERVAL=3;COUNT=5"
+    end
+
+    test "and Spanish does the same" do
+      assert rule("todos los días", :es) == "FREQ=DAILY;COUNT=5"
+      assert rule("todas las semanas", :es) == "FREQ=WEEKLY;COUNT=5"
+      assert rule("todos los meses", :es) == "FREQ=MONTHLY;COUNT=5"
+      assert rule("todos los años", :es) == "FREQ=YEARLY;COUNT=5"
+    end
+
+    # A count still stands between the marker and the period, which puts it
+    # one word further back than the single-word locales need.
+    test "a count may still follow the pair" do
+      assert rule("tous les deux mois", :fr) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+      assert rule("toutes les deux semaines", :fr) == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
+      assert rule("tous les 2 mois", :fr) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+    end
+
+    # The bare words stay markers in their own right, because a weekday is
+    # named wherever in the line it falls and needs no adjacency.
+    test "the bare word still marks a weekday phrase" do
+      assert rule("tous les lundis", :fr) == "FREQ=WEEKLY;BYDAY=MO;COUNT=5"
+      assert rule("todos los lunes", :es) == "FREQ=WEEKLY;BYDAY=MO;COUNT=5"
     end
   end
 

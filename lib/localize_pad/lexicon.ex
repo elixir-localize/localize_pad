@@ -202,7 +202,12 @@ defmodule LocalizePad.Lexicon do
     },
     fr: %{
       # `chaque lundi`, `tous les lundis`. `les` is noise and stays noise.
-      every: ["chaque", "tous", "toutes"],
+      # `chaque` is "every" on its own; `tous` and `toutes` are "every" only
+      # with the definite article behind them, and `tous mois` is not French
+      # at all. So the pair is a marker in its own right, and the bare words
+      # stay for the lines where nothing has to stand next to the marker —
+      # `tous les lundis` names its weekday wherever in the line it falls.
+      every: ["chaque", "tous", "toutes", "tous les", "toutes les"],
       intervals: %{},
       # `jour ouvrable` and `jour ouvré` are two words each and the marker only
       # needs the one that carries the meaning.
@@ -220,7 +225,9 @@ defmodule LocalizePad.Lexicon do
     },
     es: %{
       # `cada lunes`, `todos los martes`.
-      every: ["cada", "todos", "todas"],
+      # `cada` is "every" on its own, and `todos` and `todas` need the
+      # article, exactly as French does above.
+      every: ["cada", "todos", "todas", "todos los", "todas las"],
       intervals: %{},
       weekday: ["laborable", "laborables", "hábil", "hábiles"],
       day_of_week: [["día", "semana"]],
@@ -1119,11 +1126,18 @@ defmodule LocalizePad.Lexicon do
   defp forms(word) when is_binary(word), do: [String.downcase(word)]
 
   @doc """
-  Returns whether a word marks a phrase as recurring.
+  Returns whether a word or a phrase marks a line as recurring.
+
+  Most locales mark it with one word — `every`, `jeden`, `chaque`, `cada` —
+  and French and Spanish also mark it with two, because `tous` and `todos`
+  mean "every" only with the definite article behind them: `tous les mois`,
+  `todos los meses`. Both are entries here, so a caller tests whichever it
+  has in hand.
 
   ### Arguments
 
-  * `word` - the surface form to test, already downcased.
+  * `word` - the surface form to test, already downcased. A two-word marker
+    is written with one space between its words.
 
   * `locale` - a locale identifier. Locales without an authored table fall
     back to `:en`.
@@ -1138,6 +1152,9 @@ defmodule LocalizePad.Lexicon do
       true
 
       iex> LocalizePad.Lexicon.every?("jeden", :de)
+      true
+
+      iex> LocalizePad.Lexicon.every?("tous les", :fr)
       true
 
       iex> LocalizePad.Lexicon.every?("jeden", :en)
