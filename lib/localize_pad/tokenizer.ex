@@ -109,6 +109,26 @@ defmodule LocalizePad.Tokenizer do
   # rejoining, and joining a run of one would let `to day` become `today`.
   @maximum_deictic_words 3
 
+  # The articles and prepositions a locale puts between a position and the
+  # period it sits inside: `of the` in English, and one word in every other
+  # locale we ship — `des`, `du`, `del`, `im`. Two is the longest of them, and
+  # anything longer is a sentence rather than a phrase, so claiming it would
+  # join words that were never a date.
+  #
+  # None of these words is authored, and none has to be understood. It is
+  # enough that a position stands on one side of the run and a period on the
+  # other, which is why `letzter Tag des Monats` needs no German vocabulary.
+  @maximum_bridge_words 2
+
+  # The periods a day can be counted inside, by CLDR's unit identifier rather
+  # than by a word, so `month`, `Monat`, `mois` and `mes` all arrive here as
+  # the same key.
+  #
+  # A week is absent for the reason `LocalizePad.Temporal` gives: the week a
+  # reader means begins on the day their own locale begins it, which is not
+  # the week a `Tempo` holds.
+  @periods %{"month" => :month, "year" => :year, "quarter" => :quarter}
+
   # Languages written without word spaces. Splitting on whitespace yields one
   # enormous token, so these are segmented against the locale's own vocabulary
   # instead.
@@ -409,74 +429,144 @@ defmodule LocalizePad.Tokenizer do
     end
   end
 
-  # `1st of June` is the first day of June, and the date scanner cannot claim
-  # it. `1st June` is one run of text it reads whole; the `of` breaks the run,
-  # so the three pieces arrive apart, the parser no longer knows the `1st` was
-  # an ordinal — it reaches there as the plain number 1 — and the phrase it
-  # builds has nothing to evaluate it. The spelled forms were worse: `first`
-  # was dropped on the floor and `first of June` answered with the bare month.
+  # `1st of June` is the first day of June, and `last day of the month` is the
+  # last day of this one. The date scanner can claim neither: `1st June` is one
+  # run of text it reads whole, and every word a reader puts between the
+  # position and the period breaks that run. The pieces then arrive apart, the
+  # parser no longer knows the `1st` was an ordinal — it reaches there as the
+  # plain number 1 — and the phrase it builds has nothing to evaluate it. The
+  # spelled forms were worse: `first` was dropped on the floor and `first of
+  # June` answered with the bare month, while `last day of June` refused
+  # outright because the `day` between the position and the `of` was read as a
+  # quantity rather than as the noun the position counts.
   #
   # Putting the pieces back together here rather than teaching the parser a
-  # new node means the result is the token `1st June` already produces, so the
-  # year, the formatting and the arithmetic come with it unchanged.
-  defp join_day_of_month([], _locale), do: []
+  # new node means a day written against a month the reader named is the token
+  # `1st June` already produces, so the year, the formatting and the
+  # arithmetic come with it unchanged.
+  #
+  # A line that says `every` is asking for a series, so none of it is claimed
+  # here: `every last day of the month` is a rule rather than the 31st of
+  # December, and one date in place of it answers a question nobody asked.
+  # `LocalizePad.Temporal.Recurrence` compiles the forms it can and the rest
+  # are refused, which is the answer they had before this pass could read
+  # them — and which `every 1st of June` did not have, the join reaching it
+  # and the `every` falling on the floor.
+  defp join_day_of_month(tokens, locale) do
+    if recurring?(tokens, locale) do
+      tokens
+    else
+      join_positions(tokens, locale)
+    end
+  end
 
-  defp join_day_of_month(
-         [
-           %Token{} = day,
-           %Token{kind: :keyword, value: :of} = of,
-           %Token{kind: :temporal, value: %{month: _month} = fields} = month | rest
-         ],
-         locale
-       )
-       when not is_map_key(fields, :day) do
-    case day_of_month(day, locale) do
-      {:ok, number} ->
-        source = "#{day.source} #{of.source} #{month.source}"
-        dated = Token.new(:temporal, Map.put(fields, :day, number), source)
+  defp recurring?(tokens, locale) do
+    language = lexicon_locale(locale)
 
-        [Token.covering(dated, [day, month]) | join_day_of_month(rest, locale)]
+    Enum.any?(tokens, &Lexicon.every?(&1.source, language))
+  end
+
+  defp join_positions([], _locale), do: []
+
+  defp join_positions([%Token{} = position | rest], locale) do
+    case day_in_period(position, rest, locale) do
+      {:ok, dated, remaining} ->
+        [dated | join_positions(remaining, locale)]
 
       :error ->
-        [day | join_day_of_month([of, month | rest], locale)]
+        [position | join_positions(rest, locale)]
     end
   end
 
-  # The same day with nothing between it and the month, which is the only form
-  # German and French have — neither writes `of`, so `einundzwanzigster Juni`
-  # and `vingt-et-unième juin` reach here or nowhere. English has both, and
-  # `twenty-first June` was read as June with the day dropped.
-  #
-  # A written day needs none of this: the date scanner claims `21st June`
-  # whole. It is the spelled day the scanner cannot see.
-  #
-  # Only a day of its own, never the last one. `last of June` is the 30th,
-  # where `last June` is the June of last year and `letzten Juni` the same —
-  # the preposition is the whole difference, so a bare `last` keeps the
-  # reading it has rather than becoming a day. A relative month is its own
-  # item in `TODO.md`; this clause must not answer it wrongly in the meantime.
-  defp join_day_of_month(
-         [
-           %Token{} = day,
-           %Token{kind: :temporal, value: %{month: _month} = fields} = month | rest
-         ],
-         locale
-       )
+  # `<position> [day] [of the] <period>`, in that order and with every middle
+  # piece optional.
+  defp day_in_period(%Token{} = position, tokens, locale) do
+    with {:ok, day} <- day_of_month(position, locale),
+         {:ok, bridge, period, rest} <- split_bridge(tokens),
+         {:ok, value} <- period_day(period, day, bridge) do
+      source = Enum.map_join([position | bridge] ++ [period], " ", & &1.source)
+      dated = Token.new(:temporal, value, source)
+
+      {:ok, Token.covering(dated, [position, period]), rest}
+    end
+  end
+
+  # The run between the position and the period. The word `day` is CLDR's unit
+  # identifier by the time it reaches here, so `Tag`, `jour` and `día` are one
+  # token to this and no locale needs a word of its own.
+  defp split_bridge(tokens) do
+    {day, after_day} = take_day(tokens)
+    {noise, rest} = take_noise(after_day, @maximum_bridge_words, [])
+
+    case rest do
+      [%Token{} = period | remaining] -> {:ok, day ++ noise, period, remaining}
+      _no_period -> :error
+    end
+  end
+
+  defp take_day([%Token{kind: :unit, value: "day"} = day | rest]) do
+    {[day], rest}
+  end
+
+  defp take_day(tokens) do
+    {[], tokens}
+  end
+
+  # A word the pad has no reading for, or the one keyword that is a genitive.
+  # Every other keyword carries a role and means something where it stands:
+  # `to` bounds a span, `after` and `before` shift a date, `per` divides. One
+  # of those stepped over as noise turned `1st to June` into the first of
+  # June, which is a confident wrong reading of a line that names two ends.
+  defp take_noise([%Token{kind: :word} = token | rest], allowed, taken) when allowed > 0 do
+    take_noise(rest, allowed - 1, [token | taken])
+  end
+
+  defp take_noise([%Token{kind: :keyword, value: :of} = token | rest], allowed, taken)
+       when allowed > 0 do
+    take_noise(rest, allowed - 1, [token | taken])
+  end
+
+  defp take_noise(tokens, _allowed, taken) do
+    {Enum.reverse(taken), tokens}
+  end
+
+  # A day written against a month the reader named. Only a day of its own when
+  # nothing stands between the two, never the last one: `last of June` is the
+  # 30th, where `last June` is the June of last year and `letzten Juni` the
+  # same — the preposition is the whole difference, so a bare `last` keeps the
+  # reading it has rather than becoming a day. The adjacent form is the only
+  # one German and French have for a numbered day, neither writing `of`, so
+  # `einundzwanzigster Juni` and `vingt-et-unième juin` reach here or nowhere.
+  defp period_day(%Token{kind: :temporal, value: %{month: _month} = fields}, day, bridge)
        when not is_map_key(fields, :day) do
-    case day_of_month(day, locale) do
-      {:ok, number} when number > 0 ->
-        source = "#{day.source} #{month.source}"
-        dated = Token.new(:temporal, Map.put(fields, :day, number), source)
-
-        [Token.covering(dated, [day, month]) | join_day_of_month(rest, locale)]
-
-      _other ->
-        [day | join_day_of_month([month | rest], locale)]
+    if day > 0 or match?([_ | _], bridge) do
+      {:ok, Map.put(fields, :day, day)}
+    else
+      :error
     end
   end
 
-  defp join_day_of_month([token | rest], locale) do
-    [token | join_day_of_month(rest, locale)]
+  # A period the reader pointed at rather than named — `this month`, `next
+  # quarter`, `letztes Jahr` — carries no fields to put a day into, so the
+  # period and the day travel together and `LocalizePad.Temporal.resolve/2`
+  # counts the day out once it knows which period is meant.
+  defp period_day(%Token{kind: :temporal, value: {:deictic, {period, offset}}}, day, [_ | _]) do
+    {:ok, {:period_day, {period, offset}, day}}
+  end
+
+  # The period named on its own, which is the one the reader is in: the last
+  # day of the month is this month's. A position is what tells this apart from
+  # a bare noun, which is why `first month` is still prose — nothing stands
+  # between the two words there.
+  defp period_day(%Token{kind: :unit, value: name}, day, [_ | _]) do
+    case Map.fetch(@periods, name) do
+      {:ok, period} -> {:ok, {:period_day, {period, 0}, day}}
+      :error -> :error
+    end
+  end
+
+  defp period_day(_token, _day, _bridge) do
+    :error
   end
 
   # The day, however it is spelled.

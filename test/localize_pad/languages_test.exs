@@ -420,6 +420,69 @@ defmodule LocalizePad.LanguagesTest do
     end
   end
 
+  describe "a day inside a period, in each language's own words" do
+    # Each locale writes the position, the word `day` and the period in its
+    # own order and with its own article or genitive, and not one of those
+    # words is written down in the pad: the position comes from the locale's
+    # rule sets, the word `day` and the period from CLDR's unit identifiers,
+    # and the words between them need no reading at all.
+    test "the last day of the month, written five ways" do
+      expected = Date.end_of_month(Date.utc_today())
+
+      for {line, locale} <- [
+            {"last day of the month", "en"},
+            {"letzter Tag des Monats", "de"},
+            {"dernier jour du mois", "fr"},
+            {"último día del mes", "es"}
+          ] do
+        assert answer(line, locale) ==
+                 Localize.Date.to_string!(expected, locale: locale, format: :long),
+               "#{locale} did not read #{line}"
+      end
+    end
+
+    test "and the first day too" do
+      expected = Date.beginning_of_month(Date.utc_today())
+
+      for {line, locale} <- [
+            {"first day of the month", "en"},
+            {"erster Tag des Monats", "de"},
+            {"premier jour du mois", "fr"},
+            {"primer día del mes", "es"}
+          ] do
+        assert answer(line, locale) ==
+                 Localize.Date.to_string!(expected, locale: locale, format: :long),
+               "#{locale} did not read #{line}"
+      end
+    end
+
+    # German governs the case of the noun it puts after a preposition, so the
+    # period arrives in the genitive — a form CLDR has no reason to hold and
+    # `LocalizePad.Units` inflects.
+    test "German reads its genitive, whichever preposition carries it" do
+      last =
+        Localize.Date.to_string!(Date.end_of_month(Date.utc_today()), locale: "de", format: :long)
+
+      assert answer("letzter Tag des Monats", "de") == last
+      assert answer("letzter Tag dieses Monats", "de") == last
+      assert answer("letzter Tag im Monat", "de") == last
+    end
+
+    # A named month needs no period vocabulary at all, only the words in
+    # between stepped over.
+    test "and a month the reader named is read beside it" do
+      for {line, locale} <- [
+            {"last day of June", "en"},
+            {"letzter Tag des Juni", "de"},
+            {"letzter Tag im Juni", "de"},
+            {"dernier jour de juin", "fr"},
+            {"último día de junio", "es"}
+          ] do
+        assert answer(line, locale) =~ ~r/30/, "#{locale} did not read #{line}"
+      end
+    end
+  end
+
   describe "ordinals come from the locale's rule sets, so the paradigm comes with them" do
     defp dates(source, locale) do
       [line] = Sheet.new(source, locale: locale).lines

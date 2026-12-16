@@ -293,7 +293,79 @@ defmodule LocalizePad.TemporalTest do
     test "the other readings of the word are untouched" do
       assert answer("20% of 50") == "10"
       assert shown("4th Thursday of November") =~ "Nov"
-      assert is_nil(shown("last day of the month"))
+      # A week is the reader's and not the calendar's, so it is not a period a
+      # day is counted inside — `last day of the month` is a date and `last
+      # day of the week` is prose. See `@periods` in `LocalizePad.Tokenizer`.
+      assert is_nil(shown("last day of the week"))
+    end
+  end
+
+  describe "a day inside a period" do
+    # `last day of June` refused outright, the `day` between the position and
+    # the `of` read as a quantity rather than as the noun the position counts,
+    # while `last of June` answered the 30th. The two are the same date.
+    test "reads the same as the position on its own" do
+      assert shown("last day of June") == shown("last of June")
+      assert shown("first day of June") == shown("first of June")
+      assert shown("21st day of June") == shown("21st of June")
+    end
+
+    # Counted from the period's first day forwards and from its last day
+    # backwards, so `last` is the last day whatever the period's length.
+    test "counted from either end of the period" do
+      reference = ~D[2026-12-16]
+
+      assert day_in_period({:month, 0}, -1, reference) == "December 31, 2026"
+      assert day_in_period({:month, 0}, 1, reference) == "December 1, 2026"
+      assert day_in_period({:month, 1}, -1, reference) == "January 31, 2027"
+      assert day_in_period({:month, -1}, -1, reference) == "November 30, 2026"
+
+      assert day_in_period({:year, 0}, 1, reference) == "January 1, 2026"
+      assert day_in_period({:year, 0}, -1, reference) == "December 31, 2026"
+      assert day_in_period({:year, 1}, 21, reference) == "January 21, 2027"
+
+      assert day_in_period({:quarter, 0}, 1, reference) == "October 1, 2026"
+      assert day_in_period({:quarter, 0}, -1, reference) == "December 31, 2026"
+      assert day_in_period({:quarter, 1}, 1, reference) == "January 1, 2027"
+    end
+
+    # February is what proves the period's own length is read rather than the
+    # reference month's.
+    test "and the period's length is the period's own" do
+      assert day_in_period({:month, 0}, -1, ~D[2027-02-14]) == "February 28, 2027"
+      assert day_in_period({:month, 0}, -1, ~D[2028-02-14]) == "February 29, 2028"
+      assert day_in_period({:month, -1}, -1, ~D[2028-03-14]) == "February 29, 2028"
+    end
+
+    # The month too short to hold the day is refused rather than clamped to
+    # its last one, as `31st of June` is.
+    test "and a day the period cannot hold is refused" do
+      assert Temporal.resolve({:period_day, {:month, 0}, 31}, reference_date: ~D[2026-11-10]) ==
+               {:error, {:no_such_day, 31}}
+
+      assert day_in_period({:month, 0}, 31, ~D[2026-12-10]) == "December 31, 2026"
+    end
+
+    test "the whole phrase answers end to end" do
+      assert shown("last day of the month") == shown("last of this month")
+      assert shown("first day of next month") != nil
+      assert shown("last day of February 2028") =~ "February 29"
+    end
+
+    # A quarter shifts by three months, so it must answer the same whichever
+    # of its own three months the reader asks from.
+    test "and a quarter answers the same from any month inside it" do
+      for reference <- [~D[2026-10-01], ~D[2026-11-15], ~D[2026-12-31]] do
+        assert day_in_period({:quarter, 0}, -1, reference) == "December 31, 2026"
+        assert day_in_period({:quarter, 0}, 1, reference) == "October 1, 2026"
+      end
+    end
+
+    defp day_in_period(period, day, reference) do
+      {:ok, tempo} = Temporal.resolve({:period_day, period, day}, reference_date: reference)
+      {:ok, string} = Temporal.format(tempo, locale: :en)
+
+      string
     end
   end
 

@@ -76,6 +76,95 @@ defmodule LocalizePad.TokenizerTest do
     end
   end
 
+  describe "a day inside a period" do
+    # The word `day` is CLDR's unit identifier by the time it reaches the
+    # joining pass, so `Tag`, `jour` and `día` are one token to it and the
+    # phrase needs no vocabulary of its own.
+    test "the word day between the position and the period is part of the run" do
+      assert kinds("last day of June") == kinds("last of June")
+      assert kinds("first day of June") == kinds("first of June")
+      assert [{:temporal, %{month: 6, day: 21}}] = kinds("21st day of June")
+    end
+
+    test "and so is the article a locale writes with it" do
+      assert [{:temporal, {:period_day, {:month, 0}, -1}}] = kinds("last day of the month")
+      assert [{:temporal, {:period_day, {:year, 0}, 1}}] = kinds("first day of the year")
+      assert [{:temporal, {:period_day, {:quarter, 0}, -1}}] = kinds("last day of the quarter")
+    end
+
+    # The genitive and the contractions, none of them written down anywhere
+    # here: a position stands on one side of the run and a period on the
+    # other, and nothing in between has to be understood.
+    test "in every language we ship" do
+      assert [{:temporal, {:period_day, {:month, 0}, -1}}] =
+               kinds("letzter Tag des Monats", :de)
+
+      assert [{:temporal, {:period_day, {:month, 0}, -1}}] = kinds("dernier jour du mois", :fr)
+      assert [{:temporal, {:period_day, {:month, 0}, -1}}] = kinds("último día del mes", :es)
+      assert [{:temporal, {:period_day, {:year, 0}, 1}}] = kinds("erster Tag des Jahres", :de)
+      assert [{:temporal, %{month: 6, day: -1}}] = kinds("letzter Tag im Juni", :de)
+    end
+
+    # A period the reader pointed at carries no fields to put a day into, so
+    # the period and the day travel together to `LocalizePad.Temporal`.
+    test "a relative period is a period too" do
+      assert [{:temporal, {:period_day, {:month, 0}, -1}}] = kinds("last of this month")
+      assert [{:temporal, {:period_day, {:month, 1}, 1}}] = kinds("first day of next month")
+      assert [{:temporal, {:period_day, {:month, -1}, -1}}] = kinds("last day of last month")
+    end
+
+    # A position is what tells a period the reader is counting inside from a
+    # noun they merely wrote, which is why nothing stands between the two
+    # words in either of these.
+    test "but a period with nothing in front of it is still prose" do
+      assert [{:word, "first"}, {:unit, "month"}] = kinds("first month")
+      assert [{:word, "last"}, {:unit, "day"}] = kinds("last day")
+      assert [{:word, "the"}, {:unit, "month"}] = kinds("the month")
+    end
+
+    # A week is the reader's rather than the calendar's, so it is not a period
+    # a day is counted inside. See `@periods` in `LocalizePad.Tokenizer`.
+    test "and a week is not a period a day sits inside" do
+      assert [{:word, "last"}, {:unit, "day"}, {:keyword, :of}, {:word, "the"}, {:unit, "week"}] =
+               kinds("last day of the week")
+    end
+
+    # The sheet's own default locale is a regional tag, and every lexicon
+    # lookup in this pass goes through the language behind it. `find_period/2`
+    # read a tag as it stood and so read nothing at all in `en-GB`, which the
+    # suite missed because every test passed a base language.
+    test "and a regional locale reads it, as the sheet's default is one" do
+      assert kinds("last day of the month", :"en-GB") == kinds("last day of the month")
+      assert kinds("last day of the month", :"en-AU") == kinds("last day of the month")
+      assert kinds("letzter Tag des Monats", :"de-AT") == kinds("letzter Tag des Monats", :de)
+    end
+
+    # Only a word with no reading, and the one keyword that is a genitive.
+    # Every other keyword means something where it stands — `to` bounds a
+    # span, `after` and `before` shift a date, `per` divides — and stepping
+    # over one turned `1st to June` into the first of June.
+    test "and a keyword that carries a role is not a word to step over" do
+      assert [{:ordinal, 1}, {:keyword, :to}, {:temporal, fields}] = kinds("1st to June")
+      refute Map.has_key?(fields, :day)
+
+      assert [{:word, "last"}, {:keyword, :to}, {:temporal, _}] = kinds("last to June")
+    end
+
+    # A line that says `every` is asking for a series, and one date in place
+    # of it answers a question nobody asked. `every 1st of June` was claimed
+    # before this gate existed, the `every` falling on the floor.
+    test "and a line that says every is left for the recurrence matcher" do
+      assert [{:word, "every"}, {:word, "last"}, {:unit, "day"} | _] =
+               kinds("every last day of the month")
+
+      assert [{:word, "every"}, {:ordinal, 1}, {:keyword, :of}, {:temporal, _}] =
+               kinds("every 1st of June")
+
+      assert [{:word, "jeden"}, {:word, "letzten"}, {:unit, "day"} | _] =
+               kinds("jeden letzten Tag des Monats", :de)
+    end
+  end
+
   describe "a day of the month written without of" do
     # German and French have no other form — neither writes `of` — so a
     # spelled day reaches this clause or nowhere.

@@ -50,7 +50,10 @@ defmodule LocalizePad.Temporal do
 
   ### Arguments
 
-  * `fields` - the map from `Calendrical.parse/2` with `as: :map`.
+  * `fields` - the map from `Calendrical.parse/2` with `as: :map`, a
+    `{:deictic, moment}` tuple naming a day or a period relative to today, or
+    a `{:period_day, {period, offset}, day}` tuple naming a day at a position
+    inside such a period.
 
   * `options` - a keyword list of options.
 
@@ -65,7 +68,7 @@ defmodule LocalizePad.Temporal do
 
   * `{:error, reason}` when the fields describe something not yet supported —
     a week, for instance, whose first day is the reader's locale's to choose
-    and not the calendar's.
+    and not the calendar's — or a day the period it names cannot hold.
 
   ### Examples
 
@@ -79,10 +82,40 @@ defmodule LocalizePad.Temporal do
       iex> Tempo.hour(tempo)
       7
 
+      iex> {:ok, tempo} =
+      ...>   LocalizePad.Temporal.resolve(
+      ...>     {:period_day, {:month, 0}, -1},
+      ...>     reference_date: ~D[2026-02-14]
+      ...>   )
+      iex> Tempo.to_date(tempo)
+      {:ok, ~D[2026-02-28]}
+
   """
-  @spec resolve(fields() | {:deictic, LocalizePad.Lexicon.deictic()}, keyword()) ::
-          {:ok, Tempo.t()} | {:error, term()}
+  @spec resolve(
+          fields()
+          | {:deictic, LocalizePad.Lexicon.deictic()}
+          | {:period_day, {LocalizePad.Lexicon.period(), integer()}, integer()},
+          keyword()
+        ) :: {:ok, Tempo.t()} | {:error, term()}
   def resolve(fields, options \\ [])
+
+  # `last day of the month`, `first of this year`, `letzter Tag des Quartals`:
+  # a day at a position inside a period rather than a period on its own. The
+  # position is counted from the period's first day forwards and from its last
+  # day backwards, so `last` is the last day whatever the period's length, and
+  # `21st day of the year` is the twenty-first of January.
+  #
+  # The position is bounded by the vocabulary that spells it rather than by
+  # the period: nothing reads `100th` as a day anywhere, `100th of June`
+  # included, so `100th day of the year` is refused here as it is there.
+  def resolve({:period_day, {period, offset}, day}, options) when is_integer(day) do
+    reference = Keyword.get_lazy(options, :reference_date, &Date.utc_today/0)
+
+    with {:ok, range} <- period_range(period, offset, reference),
+         {:ok, date} <- day_at(range, day) do
+      from_date(date)
+    end
+  end
 
   # `this month`, `next year`, `le trimestre dernier`: a period named relative
   # to today, which resolves to a value written to that period rather than to
@@ -165,6 +198,61 @@ defmodule LocalizePad.Temporal do
     reference
     |> Date.beginning_of_month()
     |> Date.shift(month: months)
+  end
+
+  # The days the period covers, first to last. A quarter is three months from
+  # the one its number names, and a year is twelve from January — both counted
+  # from the period's own start rather than from the reference date, so the
+  # day the question was asked falls out of the answer.
+  defp period_range(:year, offset, %Date{} = reference) do
+    bounds(Date.new(reference.year + offset, 1, 1), 12)
+  end
+
+  defp period_range(:month, offset, %Date{} = reference) do
+    shifted = shift_months(reference, offset)
+
+    bounds({:ok, shifted}, 1)
+  end
+
+  defp period_range(:quarter, offset, %Date{} = reference) do
+    shifted = shift_months(reference, offset * 3)
+    first_month = div(shifted.month - 1, 3) * 3 + 1
+
+    bounds(Date.new(shifted.year, first_month, 1), 3)
+  end
+
+  defp bounds({:ok, %Date{} = first}, months) do
+    last =
+      first
+      |> Date.shift(month: months - 1)
+      |> Date.end_of_month()
+
+    {:ok, Date.range(first, last)}
+  end
+
+  defp bounds({:error, reason}, _months) do
+    {:error, reason}
+  end
+
+  # Counted from the end for a negative position and from the start for a
+  # positive one, and refused where the period is too short to hold it —
+  # `31st of February` rather than guessed at as the 28th.
+  defp day_at(%Date.Range{last: last}, -1) do
+    {:ok, last}
+  end
+
+  defp day_at(%Date.Range{first: first, last: last}, day) when day > 0 do
+    date = Date.add(first, day - 1)
+
+    if Date.compare(date, last) == :gt do
+      {:error, {:no_such_day, day}}
+    else
+      {:ok, date}
+    end
+  end
+
+  defp day_at(%Date.Range{}, day) do
+    {:error, {:no_such_day, day}}
   end
 
   @doc """

@@ -45,6 +45,58 @@ defmodule LocalizePad.UnitsTest do
     end
   end
 
+  describe "a German noun after a preposition" do
+    # The dative plural takes `-n` and the genitive singular `-s` or `-es`.
+    # CLDR holds the nominative forms and has no reason to hold either, so the
+    # case a preposition governs was not a unit at all: `in 3 Metern` was not
+    # a length and `letzter Tag des Monats` named no period.
+    test "is read in the dative plural" do
+      assert Units.resolve("Metern", :de) == {:ok, "meter"}
+      assert Units.resolve("Jahren", :de) == {:ok, "year"}
+      assert Units.resolve("Monaten", :de) == {:ok, "month"}
+    end
+
+    test "and in the genitive singular, in both of its endings" do
+      assert Units.resolve("Monats", :de) == {:ok, "month"}
+      assert Units.resolve("Monates", :de) == {:ok, "month"}
+      assert Units.resolve("Jahres", :de) == {:ok, "year"}
+      assert Units.resolve("Jahrs", :de) == {:ok, "year"}
+      assert Units.resolve("Quartals", :de) == {:ok, "quarter"}
+      assert Units.resolve("Tages", :de) == {:ok, "day"}
+    end
+
+    # `-es` goes on a stem ending in a consonant, which is the rule German
+    # follows. Without that test the plural `Monate` would also have produced
+    # `Monatees`, and the table would have carried a second ending for every
+    # vowel-final name in it.
+    #
+    # Over-generation that remains is deliberate and is the same trade the
+    # dative above makes: the genitive is a singular ending and nothing here
+    # knows which form is the plural, so `Wochenes` is in the table too. It
+    # displaces nothing and nobody types it.
+    test "and invents no ending the language does not write" do
+      assert Units.resolve("Monatees", :de) == :error
+      assert Units.resolve("Jahrees", :de) == :error
+      assert Units.resolve("Wochees", :de) == :error
+    end
+
+    # Nothing here shortens a name, and the table is built with
+    # `Map.put_new/3`, so an invented form can only ever add a reading of a
+    # unit CLDR already named — never displace one.
+    test "and displaces no name CLDR wrote" do
+      for {name, unit} <- [
+            {"Meter", "meter"},
+            {"Monat", "month"},
+            {"Monate", "month"},
+            {"Jahr", "year"},
+            {"Tag", "day"},
+            {"Woche", "week"}
+          ] do
+        assert Units.resolve(name, :de) == {:ok, unit}
+      end
+    end
+  end
+
   describe "the Japanese month counter" do
     # CLDR records `か月` and a reader types `ヶ月`, with `ヵ月`, `カ月` and `ケ月`
     # all in use and `箇月` the character the small kana stand in for. The

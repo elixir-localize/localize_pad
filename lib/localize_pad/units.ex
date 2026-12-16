@@ -86,6 +86,9 @@ defmodule LocalizePad.Units do
   # The prefixes people write, against the units people prefix.
   @prefixes ~w(kilo milli centi micro nano mega giga tera deci hecto)
 
+  # A name German attaches its long genitive `-es` to. See `inflections/2`.
+  @consonant_final ~r/[^aeiouäöüy]$/u
+
   @prefixable ~w(
     meter gram liter second byte bit watt joule hertz ampere volt ohm
     pascal newton tonne calorie mole
@@ -249,8 +252,14 @@ defmodule LocalizePad.Units do
   # retrying unresolved words against thousands of aliases. A form it invents
   # that is not a word — `Fußn` — is never typed and never looked up, and
   # `Map.put_new/3` means an invented form can never displace a real name.
+  #
+  # The genitive singular takes `-s` or `-es`, and a reader naming a day inside
+  # a period reaches for it: `letzter Tag des Monats`, `des Jahres`, `des
+  # Quartals`. Both endings are written, so both are added; `-es` goes only on
+  # a stem ending in a consonant, which is the rule German follows and which
+  # keeps the plural `Monate` from also becoming `Monatees`.
   defp inflections(name, "de") do
-    if String.ends_with?(name, "n"), do: [], else: [name <> "n"]
+    dative(name) ++ genitive(name)
   end
 
   # Japanese writes the counter `ka` five ways and CLDR records one of them.
@@ -272,6 +281,30 @@ defmodule LocalizePad.Units do
   end
 
   defp inflections(_name, _language), do: []
+
+  defp dative(name) do
+    if String.ends_with?(name, "n") do
+      []
+    else
+      [name <> "n"]
+    end
+  end
+
+  defp genitive(name) do
+    if String.ends_with?(name, "s") do
+      []
+    else
+      [name <> "s" | long_genitive(name)]
+    end
+  end
+
+  defp long_genitive(name) do
+    if Regex.match?(@consonant_final, name) do
+      [name <> "es"]
+    else
+      []
+    end
+  end
 
   # The language alone. A tag reaches here — `de-AT` inflects exactly as `de`
   # does, and an earlier version of this matched the atom `:de` and so did
