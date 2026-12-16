@@ -43,6 +43,7 @@ defmodule LocalizePad.Lexicon do
 
   alias LocalizePad.Lexicon.Tables
   alias LocalizePad.Locales
+  alias LocalizePad.Name
 
   @type role ::
           :to
@@ -665,9 +666,17 @@ defmodule LocalizePad.Lexicon do
     }
   }
 
-  # 1 to 5 across every ordinal rule set the locale has. Anything the locale
-  # cannot spell is simply absent rather than guessed at.
-  @ordinal_positions 1..5
+  # Every day a month has, spelled across every ordinal rule set the locale
+  # has. Anything the locale cannot spell is simply absent rather than guessed
+  # at.
+  #
+  # Each consumer bounds this for itself and none wants the same range, so the
+  # lexicon holds the widest: the tokenizer takes 1 to 31 for a day of the
+  # month, `Recurrence` refuses a weekday position outside -5..5, and
+  # `generated_intervals/1` filters to `@intervals`. Spelling fewer than 31
+  # left `twenty-first of June` reading as June with the day dropped, while
+  # `21st of June` worked.
+  @spelled_ordinals 1..31
 
   @doc """
   The function a word names, when that word is alone on a line.
@@ -1498,12 +1507,17 @@ defmodule LocalizePad.Lexicon do
     Map.merge(cardinals, ordinals)
   end
 
+  # `Name.normalize/1` rather than `String.downcase/1`, because CLDR spells a
+  # German compound with soft hyphens in it — 21 is `ein\u00ADund\u00ADzwanzigster` —
+  # and a key carrying those is one no reader can ever type. Nothing below 6 has
+  # them, so this was invisible until the range widened: it would have added 20
+  # dead German keys and left `einundzwanzigster Juni` refusing.
   defp generated_ordinals(locale) do
-    for position <- @ordinal_positions,
+    for position <- @spelled_ordinals,
         format <- ordinal_formats(locale),
         {:ok, spelled} <- [Localize.Number.to_string(position, locale: locale, format: format)],
         into: %{} do
-      {String.downcase(spelled), position}
+      {Name.normalize(spelled), position}
     end
   end
 

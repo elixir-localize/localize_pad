@@ -35,6 +35,7 @@ defmodule LocalizePad.Temporal.Scanner do
 
   alias Calendrical.Japanese
   alias LocalizePad.Temporal.Scanner.CalendarNames
+  alias LocalizePad.Temporal.Scanner.HourMarkers
 
   # Longest candidate window, in words. The binding case is Spanish:
   # `3 de julio de 2026` is five, where English `Saturday, May 16, 2026` is
@@ -48,6 +49,10 @@ defmodule LocalizePad.Temporal.Scanner do
   @clock_time ~r/\d\s*:\s*\d/u
   @day_period ~r/\d\s*(am|pm|a\.m\.|p\.m\.)\b/iu
   @quarter ~r/\bq[1-4]\b/iu
+
+  # An hour standing immediately before the locale's word for one, which is
+  # what makes `18 Uhr` a time and a bare `Uhr` nothing at all.
+  @hour_before ~r/\p{Nd}\s*$/u
 
   # A separated date needs *two* separators, not one. A single one is
   # indistinguishable from ordinary arithmetic: `9.8` is a decimal in English
@@ -266,6 +271,7 @@ defmodule LocalizePad.Temporal.Scanner do
       Regex.match?(@date_separated, source) or
       Regex.match?(@date_cjk, source) or
       Regex.match?(@quarter, source) or
+      names_an_hour?(source, locale) or
       names_a_month_or_weekday?(source, locale)
   end
 
@@ -285,6 +291,30 @@ defmodule LocalizePad.Temporal.Scanner do
   # whole node on every write.
   defp calendar_names(locale) do
     CalendarNames.get(locale)
+  end
+
+  # An hour written the locale's own way: German `18 Uhr`, Japanese `18時`.
+  #
+  # `18:00` and `6 PM` are shapes the patterns above already know, so this
+  # reaches only the forms that spell the hour out, and those were read as the
+  # plain number — `18 Uhr` answered 18 and `午後6時` answered 6, which is a
+  # wrong answer rather than a refusal.
+  #
+  # The word comes from CLDR's own hour patterns, per locale, so no locale's
+  # vocabulary is written here. `Calendrical.parse/2` reads every form this
+  # offers it, including the day period in `午後6時`; the gate was the whole
+  # defect.
+  defp names_an_hour?(source, locale) do
+    locale
+    |> HourMarkers.get()
+    |> Enum.any?(&hour_before?(source, &1))
+  end
+
+  defp hour_before?(source, marker) do
+    case String.split(source, marker, parts: 2) do
+      [preceding, _rest] -> Regex.match?(@hour_before, preceding)
+      _absent -> false
+    end
   end
 
   # Rebuild the segment list, filling the gaps between claimed spans with the

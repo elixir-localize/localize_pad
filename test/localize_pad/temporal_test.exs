@@ -46,6 +46,47 @@ defmodule LocalizePad.TemporalTest do
     end
   end
 
+  describe "an hour written the locale's own way" do
+    # `18:00` and `6 PM` were recognised everywhere, because a colon between
+    # digits and an ASCII day period are shapes no locale declares. A locale's
+    # own spelling of a bare hour was not, so the shape filter never offered
+    # it and the line answered with the number — `18 Uhr` was 18 and `午後6時`
+    # was 6, which is a wrong answer rather than a refusal.
+    test "German and Japanese read the hour, not the number" do
+      assert answer("18 Uhr", locale: :de) == "18:00"
+      assert answer("9 Uhr", locale: :de) == "09:00"
+      assert answer("18時", locale: :ja) == "18:00"
+    end
+
+    # `Calendrical.parse/2` read every one of these all along, the day period
+    # included; only the gate in front of it was missing.
+    test "including the day period in front of it" do
+      assert answer("午後6時", locale: :ja) == "18:00"
+    end
+
+    # The word comes from CLDR's hour-only patterns per locale, so a locale
+    # that spells no marker gets none — English writes `6 PM` and Spanish
+    # `18:00`, and both already worked.
+    test "while a locale that spells none is unchanged" do
+      assert answer("6 PM") == "6:00\u202FPM"
+      assert answer("18:00", locale: :es) == "18:00"
+    end
+
+    # The digit is what makes it a time. The word standing alone is prose, and
+    # claiming it would put a time on every German line that mentions a clock.
+    test "but the word alone is not an hour" do
+      assert answer("Uhr", locale: :de) == :no_expression
+      assert answer("時", locale: :ja) == :no_expression
+      assert Scanner.scan("Uhr", locale: :de) == [{:text, "Uhr"}]
+    end
+
+    # Which makes the spelled hour work everywhere a written one does.
+    test "and the hour it yields behaves like any other" do
+      assert answer("18 Uhr + 3 Stunden", locale: :de) == "21:00"
+      assert answer("15. Juni 2026 18 Uhr", locale: :de) == "15.06.2026, 18:00"
+    end
+  end
+
   describe "recognising dates" do
     test "a month name with a day" do
       assert [{:temporal, fields, "10 June"}] = Scanner.scan("10 June", locale: :en)

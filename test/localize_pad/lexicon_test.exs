@@ -44,7 +44,40 @@ defmodule LocalizePad.LexiconTest do
       assert Lexicon.ordinal("zweiten", :de) == {:ok, 2}
       assert Lexicon.ordinal("segundo", :es) == {:ok, 2}
       assert Lexicon.ordinal("deuxième", :fr) == {:ok, 2}
-      assert map_size(Lexicon.recurrence(:de).ordinals) == 28
+      # German carries five case forms of each ordinal where English carries
+      # one, so it holds several times as many. A relation rather than a
+      # count: the exact number moves whenever the spelled range does, and it
+      # was 28 against `@spelled_ordinals 1..5`.
+      german = map_size(Lexicon.recurrence(:de).ordinals)
+      english = map_size(Lexicon.recurrence(:en).ordinals)
+
+      assert german > english * 3
+    end
+  end
+
+  describe "the numbers a locale can spell" do
+    # Every day a month has, so a spelled day reaches the same days a written
+    # one does. It stopped at five, which left `twenty-first of June` reading
+    # as June with the day dropped.
+    test "run to thirty-one, not to five" do
+      assert Lexicon.ordinal("twenty-first", :en) == {:ok, 21}
+      assert Lexicon.ordinal("thirty-first", :en) == {:ok, 31}
+      assert Lexicon.ordinal("twelfth", :en) == {:ok, 12}
+    end
+
+    # CLDR spells a German compound with soft hyphens in it — 21 is
+    # `ein\u00ADund\u00ADzwanzigster` — so a key built by downcasing alone is one
+    # no reader can type. Nothing below six carries them, which is why this
+    # was invisible while the range stopped at five.
+    test "and carry no character a reader cannot type" do
+      assert Lexicon.ordinal("einundzwanzigster", :de) == {:ok, 21}
+      assert Lexicon.ordinal("einundzwanzigste", :de) == {:ok, 21}
+
+      for locale <- LocalizePad.Locales.Baked.locales() do
+        keys = Map.keys(Lexicon.recurrence(locale).ordinals)
+
+        assert Enum.filter(keys, &Regex.match?(~r/\p{Cf}/u, &1)) == []
+      end
     end
   end
 end

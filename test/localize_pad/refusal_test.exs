@@ -23,9 +23,29 @@ defmodule LocalizePad.RefusalTest do
   end
 
   describe "an interval whose ends do not make a span" do
+    # Swapping the ends, and nothing about naming the years: since the far end
+    # takes its year from the near one, two stated years in the wrong order is
+    # the only way left to invert a span, so advising the reader to name them
+    # was advising the one thing that still produces this.
     test "an end before its start says so, and what to do" do
       assert Refusal.message({:interval, :order}, locale: :en) ==
-               "ends before it starts — name the years, or swap the ends"
+               "ends before it starts — swap the ends"
+
+      refute Refusal.message({:interval, :order}, locale: :en) =~ "years"
+    end
+
+    # Every locale, because rewording the msgid orphaned four translations and
+    # a fuzzy match would have left them saying the old thing.
+    test "in each locale, without the years clause" do
+      for locale <- [:de, :fr, :es, :ja] do
+        message = Refusal.message({:interval, :order}, locale: locale)
+
+        refute is_nil(message)
+        refute message == Refusal.message({:interval, :order}, locale: :en)
+      end
+
+      assert Refusal.message({:interval, :order}, locale: :de) ==
+               "endet vor dem Anfang — vertausche die Enden"
     end
 
     test "two calendars, and two zones, each name what collided" do

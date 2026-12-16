@@ -142,5 +142,11 @@ defmodule LocalizePad.GermanTest do
       assert de("18:00 Sydney in Chicago") == "01:00"
       assert de("18:00 Sydney in Tokio") == "16:00"
     end
+
+    # The hour written the German way reaches the conversion too, which it
+    # could not while `18 Uhr` was read as the number 18.
+    test "and with the hour spelled the German way" do
+      assert de("18 Uhr Sydney in Chicago") == de("18:00 Sydney in Chicago")
+    end
   end
 end

@@ -433,6 +433,39 @@ defmodule LocalizePad.Tokenizer do
     end
   end
 
+  # The same day with nothing between it and the month, which is the only form
+  # German and French have — neither writes `of`, so `einundzwanzigster Juni`
+  # and `vingt-et-unième juin` reach here or nowhere. English has both, and
+  # `twenty-first June` was read as June with the day dropped.
+  #
+  # A written day needs none of this: the date scanner claims `21st June`
+  # whole. It is the spelled day the scanner cannot see.
+  #
+  # Only a day of its own, never the last one. `last of June` is the 30th,
+  # where `last June` is the June of last year and `letzten Juni` the same —
+  # the preposition is the whole difference, so a bare `last` keeps the
+  # reading it has rather than becoming a day. A relative month is its own
+  # item in `TODO.md`; this clause must not answer it wrongly in the meantime.
+  defp join_day_of_month(
+         [
+           %Token{} = day,
+           %Token{kind: :temporal, value: %{month: _month} = fields} = month | rest
+         ],
+         locale
+       )
+       when not is_map_key(fields, :day) do
+    case day_of_month(day, locale) do
+      {:ok, number} when number > 0 ->
+        source = "#{day.source} #{month.source}"
+        dated = Token.new(:temporal, Map.put(fields, :day, number), source)
+
+        [Token.covering(dated, [day, month]) | join_day_of_month(rest, locale)]
+
+      _other ->
+        [day | join_day_of_month([month | rest], locale)]
+    end
+  end
+
   defp join_day_of_month([token | rest], locale) do
     [token | join_day_of_month(rest, locale)]
   end

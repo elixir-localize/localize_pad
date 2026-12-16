@@ -6,7 +6,7 @@ defmodule LocalizePad.MixProject do
       app: :localize_pad,
       version: "0.1.0",
       # Tempo requires OTP 27+, which puts the floor at Elixir 1.17.
-      elixir: "~> 1.17",
+      elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),

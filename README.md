@@ -68,7 +68,7 @@ git config core.hooksPath .githooks
 
 ### Requirements
 
-Elixir 1.17+ on **OTP 27 or later** — Tempo does not support OTP 26. The canonical development toolchain is Elixir 1.20 on OTP 29, which is also CI's lint row.
+Elixir **1.20** on **OTP 27 or later** — Tempo does not support OTP 26. LocalizePad is an application rather than a library, so it pins the floor to the toolchain it is developed and deployed on instead of supporting a span of older ones. The canonical toolchain is Elixir 1.20 on OTP 29, which is also CI's lint row.
 
 ## Configuration
 

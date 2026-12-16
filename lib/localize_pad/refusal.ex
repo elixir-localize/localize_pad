@@ -43,7 +43,7 @@ defmodule LocalizePad.Refusal do
       "no rate declared — add \\u2068VAT = 20%\\u2069"
 
       iex> LocalizePad.Refusal.message({:interval, :order}, locale: :en)
-      "ends before it starts — name the years, or swap the ends"
+      "ends before it starts — swap the ends"
 
       iex> LocalizePad.Refusal.message(:no_expression, locale: :en)
       nil
@@ -111,14 +111,15 @@ defmodule LocalizePad.Refusal do
   #
   # A span written back to front, which since the far end takes its year from
   # the near one is the only way left to write one: two years stated, the
-  # second before the first. The other cause this message was written for — a
-  # span late in the year whose ends were read into *different* years, so that
-  # `April 12 to June 15` written in December made April 2027 and June 2026 —
-  # is gone, which leaves "name the years" advising the reader to do the one
-  # thing that still produces this. Reworded in `TODO.md`, where it costs five
-  # translations.
+  # second before the first.
+  #
+  # So the advice is to swap the ends and nothing else. It used to read "name
+  # the years, or swap the ends", written when a span could also invert by its
+  # ends being read into different years — `April 12 to June 15` asked in
+  # December made April 2027 and June 2026. That cause is gone, which left the
+  # message telling the reader to do the one thing that still produces it.
   def message({:interval, :order}, options) do
-    with_locale(options, fn -> ~t"ends before it starts — name the years, or swap the ends" end)
+    with_locale(options, fn -> ~t"ends before it starts — swap the ends" end)
   end
 
   def message({:interval, :calendars}, options) do

@@ -27,17 +27,17 @@ msgid "{$count} dates · {$listed} …"
 msgstr ""
 ".input {$count :number}\n{{{$count}件 · {$listed} …}}\n"
 
-#: lib/localize_pad/refusal.ex:48
+#: lib/localize_pad/refusal.ex:56
 #, elixir-autogen, icu-format
 msgid "no rate declared — add {$example}"
 msgstr "税率が未設定です — {$example} を追加してください"
 
-#: lib/localize_pad/refusal.ex:55
+#: lib/localize_pad/refusal.ex:63
 #, elixir-autogen, icu-format
 msgid "which place? — try {$example}"
 msgstr "どこの場所ですか — {$example} のように書いてください"
 
-#: lib/localize_pad/refusal.ex:59
+#: lib/localize_pad/refusal.ex:67
 #, elixir-autogen, icu-format
 msgid "where is {$name}?"
 msgstr "{$name} はどこですか"
@@ -62,97 +62,97 @@ msgstr ".input {$nights :number}\n.input {$over :number}\n{{{$nights} 泊、{$ov
 msgid "{$nights} nights, {$spare} to spare"
 msgstr ".input {$nights :number}\n.input {$spare :number}\n{{{$nights} 泊、{$spare} 泊の余裕}}\n"
 
-#: lib/localize_pad/refusal.ex:90
+#: lib/localize_pad/refusal.ex:98
 #, elixir-autogen, icu-format
 msgid "no trip yet — add {$example}"
 msgstr "旅程がありません — {$example} を追加してください"
 
-#: lib/localize_pad/refusal.ex:96
+#: lib/localize_pad/refusal.ex:104
 #, elixir-autogen, icu-format
 msgid "when? — add {$example}"
 msgstr "いつですか — {$example} を追加してください"
 
-#: lib/localize_pad/refusal.ex:72
-#, elixir-autogen, icu-format, fuzzy
+#: lib/localize_pad/refusal.ex:80
+#, elixir-autogen, icu-format
 msgid "no sunrise there that day"
 msgstr "その日、そこでは日の出がありません"
 
-#: lib/localize_pad/refusal.ex:76
+#: lib/localize_pad/refusal.ex:84
 #, elixir-autogen, icu-format
 msgid "no sunset there that day"
 msgstr "その日、そこでは日の入りがありません"
 
-#: lib/localize_pad/refusal.ex:80
+#: lib/localize_pad/refusal.ex:88
 #, elixir-autogen, icu-format
 msgid "the moon does not rise there that day"
 msgstr "その日、そこでは月の出がありません"
 
-#: lib/localize_pad/refusal.ex:84
+#: lib/localize_pad/refusal.ex:92
 #, elixir-autogen, icu-format
 msgid "the moon does not set there that day"
 msgstr "その日、そこでは月の入りがありません"
 
-#: lib/localize_pad/almanac.ex:267
+#: lib/localize_pad/almanac.ex:266
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "上弦の月"
 
-#: lib/localize_pad/almanac.ex:269
+#: lib/localize_pad/almanac.ex:268
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "満月"
 
-#: lib/localize_pad/almanac.ex:271
+#: lib/localize_pad/almanac.ex:270
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "下弦の月"
 
-#: lib/localize_pad/almanac.ex:265
+#: lib/localize_pad/almanac.ex:264
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "新月"
 
-#: lib/localize_pad/almanac.ex:272
+#: lib/localize_pad/almanac.ex:271
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "有明月"
 
-#: lib/localize_pad/almanac.ex:270
+#: lib/localize_pad/almanac.ex:269
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "十六夜月"
 
-#: lib/localize_pad/almanac.ex:266
+#: lib/localize_pad/almanac.ex:265
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "三日月"
 
-#: lib/localize_pad/almanac.ex:268
+#: lib/localize_pad/almanac.ex:267
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "十三夜月"
 
-#: lib/localize_pad/almanac.ex:252
+#: lib/localize_pad/almanac.ex:251
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · 輝面比 {$lit}"
 
-#: lib/localize_pad/refusal.ex:109
-#, elixir-autogen, icu-format
-msgid "ends before it starts — name the years, or swap the ends"
-msgstr "終わりが始まりより前です — 年を書くか、前後を入れ替えてください"
-
-#: lib/localize_pad/refusal.ex:124
+#: lib/localize_pad/refusal.ex:137
 #, elixir-autogen, icu-format
 msgid "not a span — try two dates, earliest first"
 msgstr "期間になりません — 日付を二つ、早い方を先に書いてください"
 
-#: lib/localize_pad/refusal.ex:113
+#: lib/localize_pad/refusal.ex:126
 #, elixir-autogen, icu-format
 msgid "two calendars in one span — write both ends in one"
 msgstr "一つの期間に二つの暦があります — 両端を同じ暦で書いてください"
 
-#: lib/localize_pad/refusal.ex:117
+#: lib/localize_pad/refusal.ex:130
 #, elixir-autogen, icu-format
 msgid "two zones in one span — write both ends in one"
 msgstr "一つの期間に二つのタイムゾーンがあります — 両端を同じゾーンで書いてください"
+
+#: lib/localize_pad/refusal.ex:122
+#, elixir-autogen, icu-format
+msgid "ends before it starts — swap the ends"
+msgstr "終わりが始まりより前です — 前後を入れ替えてください"

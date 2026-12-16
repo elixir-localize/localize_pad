@@ -4,21 +4,23 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **The inverted-span message advises the thing that causes it** — `{:interval, :order}` says "ends before it starts — name the years, or swap the ends", written when a span could invert because its ends took different years. The far end now takes its year from the near one, so naming the years is the only way left to invert a span and the advice is backwards; it should say to swap the ends. The msgid is translated into de, fr, es and ja, so rewording it orphans five translations and needs five new ones.
+* [ ] **A relative period has no reading** — `this month`, `next month`, `last month`, `next week` and `this year` all answer `:no_expression`, in every locale, and `last day of the month` needs one of them. Scoped 2026-12-16; the four layers it touches, in order:
 
-* [ ] **`last day of the month` has no reading** — five tokens with no month name in them (`word(last) unit(day) keyword(of) word(the) unit(month)`), where `last of June` now works because a month is named. It needs a relative month, which `this month` and `next month` want too, and the German, French, Spanish and Japanese forms all refuse alongside it.
+  * **The vocabulary is in CLDR and needs no authoring.** `[:date_fields, <period>, :standard, :relative_ordinal]` carries offsets -2..2 per locale: English `this month`, German `diesen Monat`, French `ce mois-ci`, Spanish `este mes`, Japanese `今月`, for `:day`, `:week`, `:month`, `:year` and `:quarter`. `Lexicon.build_deictics/1` already reads that exact key for `:day` and `:second`, so extending it is the natural first step.
 
-* [ ] **A spelled day stops at `fifth`** — `twenty-first of June` is not read, because `generated_ordinals/1` spells only `@ordinal_positions`, which is 1..5. The written forms (`21st of June`) have no such bound.
+  * **But a deictic is matched one word at a time.** `Lexicon.deictic/2` takes a single word and `classify_word/2` calls it per word, while every locale but Japanese spells a relative period in two or more. It needs a multi-word pass in the tokenizer, for which `join_zones/2` and `mark_currency_names/2` are the precedent.
 
-* [ ] **A locale's own time format is read as a bare number** — `18 Uhr` answers **18** on a German sheet, `18時` answers **18** and `午後6時` answers **6** on a Japanese one, and French `18h00` refuses. The colon form works in every locale, so a zone conversion written `18:00 Sydney in Chicago` is fine; it is the locale's own spelling of a time that is unread, and three of the four answer with the hour as a plain number rather than refusing. CLDR has the patterns.
+  * **`Temporal.resolve/2` refuses week and quarter precision today**, returning `{:unsupported_temporal, :week}` and `:quarter`, so `next week` and `this quarter` reach a deliberate refusal that this work would have to revisit. Month and year precision resolve, so `this month` is the tractable half.
+
+  * **`last day of <month>` is a separate gap on top.** It refuses even with a month named — `last day of June` gives `{:unsupported_phrase, :of, "day", :temporal}` — where `last of June` works, because the `day` between the ordinal and `of` is not read. German `letzter Tag des Monats` and French `dernier jour du mois` need their genitive read as well.
+
+* [ ] **Spanish's two-word ordinal reads as its second word** — `vigésimo primero de junio` answers **1 de junio**, because the date scanner claims `primero de junio` as a run and the `vigésimo` in front of it is dropped. CLDR spells 21 as two words in Spanish and `Lexicon.ordinal("vigésimo primero", :es)` answers `{:ok, 21}`, so the lexicon has it; what reads the line does not try two words. A confident wrong date rather than a refusal, and independent of how far the spelled range runs — it answered the same when the range stopped at five.
 
 ## Blocked
 
 * [ ] **A bare per-unit reaches the answer untranslated** — `1日あたり100`, `100 per day` and `100 pro Tag` all answer `100 per-day`, the raw CLDR identifier. LocalizePad models it correctly — a `Localize.Unit` with an empty numerator and `day` as the denominator, which is what `LocalizePad.Rate` exists *not* to duplicate — and `Localize.Unit.to_string/2` answers `{:ok, "100 per-day"}` for it in every locale, where the same unit with a numerator gives "100 kilometers per hour" and "100 Kilometer pro Stunde". Blocked on Localize rendering a per-unit whose numerator is empty: the compound pattern and the denominator's own name are both already there (`en` long `[0, " per ", 1]`, `de` `[0, " pro ", 1]`, short `[0, "/", 1]`; `day` renders as "day" and "Tag"), so the fix is to apply the pattern with no first operand.
 
-* [ ] **`mix.exs` declares `elixir: "~> 1.17"`** — an application pins `~> 1.20`, but the CI matrix deliberately tests 1.17 through 1.20, which is a library's shape. Blocked on deciding which LocalizePad is: raising the floor means trimming the matrix, and keeping the matrix means the floor is intentional.
-
-* [ ] **`core.hooksPath` is unset** — `.githooks/pre-commit` is present and executable but nothing points git at it, so the formatting backstop does not run. Blocked on confirmation, since changing git config is not ours to run: `git config core.hooksPath .githooks`.
+* [ ] **French `18h00` is not a time to Calendrical** — `Calendrical.parse("18h00", locale: :fr)` fails, as do `18 h`, `18h` and `18 h 00`, so the gate that now reads `18 Uhr` and `18時` has nothing to offer for French. CLDR's French hour-only patterns carry no literal marker either, which is why `Scanner.HourMarkers` finds none. Blocked on Calendrical or Localize parsing the form France actually writes.
 
 ## Deferred
 
@@ -27,6 +29,16 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **`mix.exs` pins `elixir: "~> 1.20"`, and the matrix follows it** — LocalizePad is an application, so it pins the toolchain it is deployed on (Kip, 2026-12-16). The 1.17, 1.18 and 1.19 rows are gone and the three OTPs Elixir 1.20 supports remain; the README's requirements line says why. Every action and toolchain checked against its latest release in the same change and all were current. 2026-12-16.
+
+* [x] **`core.hooksPath` points at `.githooks`** — it was already set; the item was stale. The hook is present, executable, and identical to `~/Development/localize/localize/.githooks/pre-commit` apart from the project named in a comment. 2026-12-16.
+
+* [x] **An hour written the locale's own way is a time** — `18 Uhr`, `18時` and `午後6時` answered 18, 18 and 6; they now answer 18:00. `Calendrical.parse/2` read all three all along, so the defect was the scanner's shape filter, which now knows each locale's hour marker from CLDR's own hour-only patterns rather than from authored vocabulary. German and Japanese zone conversion with a spelled hour came with it. 2026-12-16.
+
+* [x] **The inverted-span message says to swap the ends** — "name the years" was advising the one thing that still inverts a span, since the far end takes its year from the near one. Reworded with all four translations rewritten from their surviving halves, and a stale `fuzzy` flag cleared off the `no sunrise there that day` entry in the same files, which was marking four correct translations as unreviewed. 2026-12-16.
+
+* [x] **A spelled day runs to thirty-one, written beside the month or with `of`** — `twenty-first of June`, `einundzwanzigster Juni` and `vingt-et-unième juin` all read now. Two defects under one item: the lexicon spelled only 1..5, and `generated_ordinals/1` downcased rather than normalised, so CLDR's soft-hyphenated German compounds would have entered the map as keys no reader can type. 2026-12-16.
 
 * [x] **`LICENSE.md` records every licence the app carries** — Apache-2.0, with the vendored daisyUI and topbar (MIT), `priv/almanac/zone.tab` (public domain), and separately the Heroicons and Unicode data the build compiles in rather than the repository carrying. The README's `## License` no longer says the licence is unchosen. 2026-12-15.
 
