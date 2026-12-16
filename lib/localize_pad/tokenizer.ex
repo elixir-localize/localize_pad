@@ -100,6 +100,15 @@ defmodule LocalizePad.Tokenizer do
   # `New York` wins over a hypothetical `York`.
   @maximum_zone_words 3
 
+  # `this month`, `le trimestre prochain`, 今四半期 — a locale names a period
+  # relative to today in two or three words where it names a day in one, so
+  # the words are rejoined into a phrase before anything is classified. Three
+  # is the longest CLDR writes for any baked locale, which a test holds to.
+  #
+  # Only runs of two and longer are tried: a one-word deictic needs no
+  # rejoining, and joining a run of one would let `to day` become `today`.
+  @maximum_deictic_words 3
+
   # Languages written without word spaces. Splitting on whitespace yields one
   # enormous token, so these are segmented against the locale's own vocabulary
   # instead.
@@ -861,6 +870,55 @@ defmodule LocalizePad.Tokenizer do
   defp countdown(0), do: []
   defp countdown(count), do: Enum.to_list(count..1//-1)
 
+  # A locale names a period relative to today in words that are each ordinary
+  # on their own — `this` and `month`, `le` and `mois` and `dernier` — so the
+  # phrase is rejoined before classification rather than after it. After it,
+  # the pieces have already become a word, a unit, a keyword or even a
+  # deictic of their own: 今四半期 arrives as 今, which is `now`, beside the
+  # unit 四半期, and a pass over tokens would have to take those apart again.
+  #
+  # Rejoined, the phrase reaches `classify_word/2` as one string and matches
+  # the lexicon entry CLDR wrote, with nothing further to do.
+  defp join_deictic_phrases([], _locale), do: []
+
+  defp join_deictic_phrases(words, locale) do
+    case longest_deictic_phrase(words, locale) do
+      {:ok, phrase, consumed} ->
+        [phrase | words |> Enum.drop(consumed) |> join_deictic_phrases(locale)]
+
+      :error ->
+        [hd(words) | words |> tl() |> join_deictic_phrases(locale)]
+    end
+  end
+
+  # Only a period is rejoined, never a named day. `yesterday` and 今日 are one
+  # word already, and matching them over a run would let any two words that
+  # spell one when pushed together — `to` and `day` — become a date.
+  defp longest_deictic_phrase(words, locale) do
+    run = Enum.take(words, @maximum_deictic_words)
+    language = lexicon_locale(locale)
+
+    run
+    |> Enum.count()
+    |> countdown()
+    |> Enum.take_while(&(&1 >= 2))
+    |> Enum.flat_map(&deictic_candidates(run, &1))
+    |> Enum.find_value(:error, fn {phrase, length} ->
+      case Lexicon.deictic(phrase, language) do
+        {:ok, {_period, _offset}} -> {:ok, phrase, length}
+        _not_a_period -> nil
+      end
+    end)
+  end
+
+  # Joined without a space as well as with one, as a tax name is: 今月 is one
+  # word that the segmenter hands back as 今 and 月.
+  defp deictic_candidates(words, length) do
+    taken = Enum.take(words, length)
+
+    for joiner <- [" ", ""], do: {Enum.map_join(taken, joiner, & &1), length}
+  end
+
   # `scan/2` yields numbers already parsed, and everything else as text runs.
   defp tokenize_element(number, _locale) when is_number(number) do
     [Token.new(:number, number, to_string(number))]
@@ -874,6 +932,7 @@ defmodule LocalizePad.Tokenizer do
     text
     |> String.split(@operator_pattern, include_captures: true, trim: true)
     |> Enum.flat_map(&split_words(&1, locale))
+    |> join_deictic_phrases(locale)
     |> Enum.map(&classify(&1, locale))
   end
 

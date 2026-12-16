@@ -403,4 +403,43 @@ defmodule LocalizePad.TokenizerTest do
              ]
     end
   end
+
+  describe "a period named relative to today" do
+    # The words of the phrase are each ordinary on their own — `this` is a
+    # word, `month` a unit — so they are rejoined before classification, and
+    # the phrase reaches the lexicon as one string.
+    test "is one temporal token, not its words" do
+      assert kinds("this month") == [temporal: {:deictic, {:month, 0}}]
+      assert kinds("next year") == [temporal: {:deictic, {:year, 1}}]
+      assert kinds("last quarter") == [temporal: {:deictic, {:quarter, -1}}]
+    end
+
+    test "in a locale that writes it in three words" do
+      assert kinds("le trimestre prochain", :fr) == [temporal: {:deictic, {:quarter, 1}}]
+      assert kinds("el mes pasado", :es) == [temporal: {:deictic, {:month, -1}}]
+      assert kinds("letzten Monat", :de) == [temporal: {:deictic, {:month, -1}}]
+    end
+
+    # And in one that writes it without spaces, where the segmenter hands the
+    # pieces back separately: 今四半期 arrives as 今, which is `now` in its own
+    # right, beside the unit 四半期.
+    test "and in a locale that writes it without spaces" do
+      assert kinds("今月", :ja) == [temporal: {:deictic, {:month, 0}}]
+      assert kinds("今四半期", :ja) == [temporal: {:deictic, {:quarter, 0}}]
+      assert kinds("前四半期", :ja) == [temporal: {:deictic, {:quarter, -1}}]
+    end
+
+    # Only a period is rejoined. A named day is one word already, and pushing
+    # a run of one together would let `to` and `day` become a date.
+    test "without making a date out of two words that spell one" do
+      assert kinds("to day") == [keyword: :to, unit: "day"]
+      assert kinds("today") == [temporal: {:deictic, :today}]
+    end
+
+    # The period has to stay a unit where the line is asking how often.
+    test "and without taking the period out of a line that needed it" do
+      assert kinds("every month") == [word: "every", unit: "month"]
+      assert kinds("every 2 weeks") == [word: "every", number: 2, unit: "week"]
+    end
+  end
 end

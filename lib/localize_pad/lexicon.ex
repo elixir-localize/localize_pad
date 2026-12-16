@@ -60,7 +60,29 @@ defmodule LocalizePad.Lexicon do
   @type aggregate :: :sum | :average | :median | :count | :minimum | :maximum
 
   @type deictic ::
-          :now | :today | :tomorrow | :yesterday | :day_after_tomorrow | :day_before_yesterday
+          :now
+          | :today
+          | :tomorrow
+          | :yesterday
+          | :day_after_tomorrow
+          | :day_before_yesterday
+          | {period(), -1..1}
+
+  @type period :: :month | :year | :quarter
+
+  # The periods a locale names relatively, and the offsets it names them at.
+  # CLDR carries -2 to 2 for each, and the forms at -2 and 2 are absent for
+  # every period but the day — no locale has a word for the month before last
+  # — so reading past -1 and 1 gathers nothing.
+  #
+  # A week is absent for the reason given in `LocalizePad.Temporal`: the week
+  # a reader means begins on the day their own locale begins it, which is not
+  # the ISO week a `Tempo` holds. An hour and a minute are absent because
+  # CLDR names only their offset 0 and names it as a span rather than a
+  # moment — Japanese writes `1 時間以内`, "within 1 hour".
+  @relative_periods [:month, :year, :quarter]
+
+  @relative_offsets [-1, 0, 1]
 
   @lexicons %{
     en: %{
@@ -900,19 +922,25 @@ defmodule LocalizePad.Lexicon do
   end
 
   @doc """
-  Returns the moment a word names relative to the present, if any.
+  Returns the moment a word or phrase names relative to the present, if any.
+
+  A day is named: `now`, `today`, `tomorrow`, `yesterday` and, where the
+  locale has words for them, the day either side of those. A period is
+  described, as `{period, offset}` — `{:month, 1}` for `next month` — for a
+  month, a year and a quarter, at an offset of -1, 0 or 1.
 
   ### Arguments
 
-  * `word` - the surface form to look up.
+  * `word` - the surface form to look up. A phrase is written with one space
+    between its words, as the tokenizer rejoins it.
 
   * `locale` - a locale identifier. Locales without an authored table fall
     back to `:en`.
 
   ### Returns
 
-  * `{:ok, deictic}` where deictic is `:now`, `:today`, `:tomorrow` or
-    `:yesterday`.
+  * `{:ok, deictic}` where deictic names a day, such as `:today`, or
+    describes a period, such as `{:month, -1}`, or
 
   * `:error` otherwise.
 
@@ -920,6 +948,12 @@ defmodule LocalizePad.Lexicon do
 
       iex> LocalizePad.Lexicon.deictic("today", :en)
       {:ok, :today}
+
+      iex> LocalizePad.Lexicon.deictic("next month", :en)
+      {:ok, {:month, 1}}
+
+      iex> LocalizePad.Lexicon.deictic("letztes Jahr", :de)
+      {:ok, {:year, -1}}
 
       iex> LocalizePad.Lexicon.deictic("Tuesday", :en)
       :error
@@ -1123,7 +1157,7 @@ defmodule LocalizePad.Lexicon do
     day = relative(locale, :day)
     second = relative(locale, :second)
 
-    %{
+    named = %{
       now: forms(second[0]),
       today: forms(day[0]),
       tomorrow: forms(day[1]),
@@ -1131,6 +1165,23 @@ defmodule LocalizePad.Lexicon do
       day_after_tomorrow: forms(day[2]),
       day_before_yesterday: forms(day[-2])
     }
+
+    Map.merge(named, period_deictics(locale))
+  end
+
+  # `this month`, `next year`, `letztes Quartal`, `le mois dernier`, 今月 —
+  # written for every locale by people who speak it, in the same `date_fields`
+  # the day names above come from. A day keeps the names it has because a
+  # locale gives it names rather than a pattern: `yesterday` is not `last
+  # day`, and German has `vorgestern` where it has no word for the month
+  # before last.
+  defp period_deictics(locale) do
+    for period <- @relative_periods,
+        relatives = relative(locale, period),
+        offset <- @relative_offsets,
+        into: %{} do
+      {{period, offset}, forms(relatives[offset])}
+    end
   end
 
   defp relative(locale, field) do

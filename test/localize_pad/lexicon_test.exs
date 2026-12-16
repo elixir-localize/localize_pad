@@ -80,4 +80,63 @@ defmodule LocalizePad.LexiconTest do
       end
     end
   end
+
+  describe "the periods a locale names relative to today" do
+    # Nine entries per locale, all of them CLDR's own: `this`, `last` and
+    # `next` for a month, a year and a quarter. A locale missing one would
+    # leave that phrase unread rather than failing, which is why the table is
+    # asserted rather than a sample of it.
+    test "are complete in every baked locale" do
+      expected =
+        for period <- [:month, :year, :quarter], offset <- [-1, 0, 1], do: {period, offset}
+
+      for locale <- LocalizePad.Locales.Baked.locales() do
+        table = Lexicon.deictics(locale)
+
+        for key <- expected do
+          assert [_form] = Map.fetch!(table, key)
+        end
+      end
+    end
+
+    # A day keeps its own names, because a locale names it rather than
+    # describing it: `yesterday` is not `last day`, and German has
+    # `vorgestern` where no locale has a word for the month before last.
+    test "while a day keeps the names it has" do
+      assert Lexicon.deictic("yesterday", :en) == {:ok, :yesterday}
+      assert Lexicon.deictic("vorgestern", :de) == {:ok, :day_before_yesterday}
+      assert Lexicon.deictic("last month", :en) == {:ok, {:month, -1}}
+      assert Lexicon.deictic("ce mois-ci", :fr) == {:ok, {:month, 0}}
+      assert Lexicon.deictic("今四半期", :ja) == {:ok, {:quarter, 0}}
+    end
+
+    # The tokenizer rejoins runs of up to three words into a phrase, which is
+    # the longest CLDR writes — French `le trimestre prochain`. A locale
+    # spelling one in four would be silently unread, so the bound is held
+    # here rather than discovered on a sheet.
+    test "are never more than three words long" do
+      longest =
+        for locale <- LocalizePad.Locales.Baked.locales(),
+            {_key, forms} <- Lexicon.deictics(locale),
+            form <- forms do
+          length(String.split(form, " "))
+        end
+
+      assert Enum.max(longest) == 3
+    end
+
+    # As with the spelled ordinals: a key carrying a character no reader can
+    # type is a key that can never match.
+    test "and carry no character a reader cannot type" do
+      unwritable =
+        for locale <- LocalizePad.Locales.Baked.locales(),
+            {_key, forms} <- Lexicon.deictics(locale),
+            form <- forms,
+            Regex.match?(~r/\p{Cf}/u, form) do
+          {locale, form}
+        end
+
+      assert unwritable == []
+    end
+  end
 end

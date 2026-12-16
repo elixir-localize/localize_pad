@@ -28,8 +28,22 @@ defmodule LocalizePad.Temporal do
   @type fields :: map()
 
   # Field names `Calendrical` produces that map straight onto Tempo
-  # components, in coarse-to-fine order.
-  @components [:year, :month, :day, :hour, :minute, :second]
+  # components, in coarse-to-fine order. A quarter sits between the year and
+  # the month and never arrives beside either of them: `Q4 2026` is the only
+  # form the scanner claims, and a bare `Q4` it does not claim at all.
+  @components [:year, :quarter, :month, :day, :hour, :minute, :second]
+
+  # The CLDR skeleton each period is rendered with, for a value written to a
+  # period rather than to a day. Every locale writes these its own way —
+  # `December 2026`, `Dezember 2026`, `2026年12月`; `Q4 2026`, `T4 2026`,
+  # `2026/Q4` — so the skeleton goes to Localize and the words come from CLDR.
+  #
+  # A week is absent on purpose: the week a reader means begins on the day
+  # their own locale begins it, Sunday in `en` and Monday in `de`, while a
+  # week-precision `Tempo` is the ISO week its calendar defines. Those are
+  # different seven days, so a week is an interval rather than a `Tempo`, and
+  # the value layer carries no interval yet.
+  @period_formats %{year: :y, quarter: :yQQQ, month: :yMMMM}
 
   @doc """
   Resolves a partial field map into a `Tempo` value.
@@ -50,8 +64,8 @@ defmodule LocalizePad.Temporal do
   * `{:ok, tempo}` on success.
 
   * `{:error, reason}` when the fields describe something not yet supported —
-    a quarter, for instance, which is a span rather than an instant and
-    arrives with the interval work.
+    a week, for instance, whose first day is the reader's locale's to choose
+    and not the calendar's.
 
   ### Examples
 
@@ -66,8 +80,19 @@ defmodule LocalizePad.Temporal do
       7
 
   """
-  @spec resolve(fields() | {:deictic, atom()}, keyword()) :: {:ok, Tempo.t()} | {:error, term()}
+  @spec resolve(fields() | {:deictic, LocalizePad.Lexicon.deictic()}, keyword()) ::
+          {:ok, Tempo.t()} | {:error, term()}
   def resolve(fields, options \\ [])
+
+  # `this month`, `next year`, `le trimestre dernier`: a period named relative
+  # to today, which resolves to a value written to that period rather than to
+  # a day. The offset is in periods, so a month shifts by one month and a
+  # quarter by three.
+  def resolve({:deictic, {period, offset}}, options) when is_integer(offset) do
+    reference = Keyword.get_lazy(options, :reference_date, &Date.utc_today/0)
+
+    period_from(period, offset, reference)
+  end
 
   # `today` and its neighbours are resolved against the reference date rather
   # than being parsed, since there is nothing in them to parse.
@@ -91,9 +116,6 @@ defmodule LocalizePad.Temporal do
     reference = Keyword.get_lazy(options, :reference_date, &Date.utc_today/0)
 
     cond do
-      Map.has_key?(fields, :quarter) ->
-        {:error, {:unsupported_temporal, :quarter}}
-
       Map.has_key?(fields, :week) ->
         {:error, {:unsupported_temporal, :week}}
 
@@ -114,6 +136,35 @@ defmodule LocalizePad.Temporal do
           apply_parsed_zone(tempo, Map.get(fields, :time_zone), options)
         end
     end
+  end
+
+  # Counted from the first of the month, where a shift cannot be clamped. The
+  # day is discarded either way — a value written to a month carries none — so
+  # this changes no answer; it says in the code that the day is not part of
+  # the question.
+  #
+  # A quarter shifts by three months, which lands in the same position of the
+  # adjacent quarter whichever of its three months the reference sits in.
+  defp period_from(:year, offset, %Date{} = reference) do
+    Tempo.new(year: reference.year + offset)
+  end
+
+  defp period_from(:month, offset, %Date{} = reference) do
+    shifted = shift_months(reference, offset)
+
+    Tempo.new(year: shifted.year, month: shifted.month)
+  end
+
+  defp period_from(:quarter, offset, %Date{} = reference) do
+    shifted = shift_months(reference, offset * 3)
+
+    Tempo.new(year: shifted.year, quarter: div(shifted.month - 1, 3) + 1)
+  end
+
+  defp shift_months(%Date{} = reference, months) do
+    reference
+    |> Date.beginning_of_month()
+    |> Date.shift(month: months)
   end
 
   @doc """
@@ -540,7 +591,7 @@ defmodule LocalizePad.Temporal do
         )
 
       :error ->
-        LocalizePad.Temporal.Uncertain.explain(tempo)
+        period(tempo, locale)
     end
   end
 
@@ -548,6 +599,70 @@ defmodule LocalizePad.Temporal do
   # show. Saying what it *is* beats printing its ISO form at someone.
   defp format_from_parts(tempo, _locale) do
     LocalizePad.Temporal.Uncertain.explain(tempo)
+  end
+
+  # A value written to a period rather than to a day — `June 2026`, `this
+  # month`, `Q4 2026` — has no single date to show either, but it does have
+  # the period's own name, which is the answer the reader is after.
+  #
+  # Until this existed every one of them fell through to `explain/1`, whose
+  # prose is written in English for a terminal: `June 2026` answered "A value
+  # written to the month: Jun 1 – 30, 2026." on a German sheet as readily as
+  # on an English one, and `Juni 2026` and `2026年6月` answered the same.
+  #
+  # A masked year still explains itself. `the 1560s` is written to the year
+  # and has no year to read — `Tempo.year/1` answers `nil` for it — so it
+  # falls through, which is right: a decade is not a December.
+  defp period(%Tempo{} = tempo, locale) do
+    resolution = Tempo.resolution(tempo)
+
+    case period_start(resolution, tempo) do
+      {:ok, date} -> period_to_string(resolution, date, locale)
+      :error -> LocalizePad.Temporal.Uncertain.explain(tempo)
+    end
+  end
+
+  defp period_to_string(resolution, %Date{} = date, locale) do
+    Localize.Date.to_string(date, locale: locale, format: Map.fetch!(@period_formats, resolution))
+  end
+
+  # The first day of the period, which carries everything the skeleton needs:
+  # `:y` reads the year off it, `:yMMMM` the month and `:yQQQ` the quarter.
+  defp period_start(:year, %Tempo{} = tempo) do
+    day_one(Tempo.year(tempo), 1)
+  end
+
+  defp period_start(:month, %Tempo{} = tempo) do
+    day_one(Tempo.year(tempo), Tempo.month(tempo))
+  end
+
+  # A quarter keeps no month of its own — `Tempo.month/1` answers `nil` for
+  # `2026Y36M` — so the month is counted from the quarter the value names.
+  defp period_start(:quarter, %Tempo{} = tempo) do
+    day_one(Tempo.year(tempo), first_month(Tempo.quarter_of_year(tempo)))
+  end
+
+  defp period_start(_finer, _tempo) do
+    :error
+  end
+
+  defp first_month(quarter) when is_integer(quarter) do
+    (quarter - 1) * 3 + 1
+  end
+
+  defp first_month(_absent) do
+    nil
+  end
+
+  defp day_one(year, month) when is_integer(year) and is_integer(month) do
+    case Date.new(year, month, 1) do
+      {:ok, date} -> {:ok, date}
+      {:error, _reason} -> :error
+    end
+  end
+
+  defp day_one(_year, _month) do
+    :error
   end
 
   defp naive_date_time(%Tempo{} = tempo) do

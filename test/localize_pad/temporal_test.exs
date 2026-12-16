@@ -494,6 +494,132 @@ defmodule LocalizePad.TemporalTest do
     end
   end
 
+  describe "a period named relative to today" do
+    # CLDR names a month, a year and a quarter relative to today for every
+    # locale, in the same `date_fields` the day names come from, so nothing is
+    # written here per locale. All nine answered `:no_expression` before, in
+    # every locale, and `this month` is the one a notepad is asked for most.
+    test "a month, a year and a quarter each answer the period they name" do
+      today = Date.utc_today()
+
+      assert answer("this month") == expected_period(:month, today)
+      assert answer("this year") == expected_period(:year, today)
+      assert answer("this quarter") == expected_period(:quarter, today)
+    end
+
+    # The phrase is two or three words in every locale but Japanese, which
+    # writes it as one, so the words are rejoined before classification. Each
+    # of these answers the same month, written the locale's own way.
+    test "in the words the locale itself uses" do
+      phrases = [
+        {:en, "this month"},
+        {:de, "diesen Monat"},
+        {:fr, "ce mois-ci"},
+        {:es, "este mes"},
+        {:ja, "今月"}
+      ]
+
+      today = Date.utc_today()
+
+      for {locale, phrase} <- phrases do
+        assert answer(phrase, locale: locale) == expected_period(:month, today, locale)
+      end
+    end
+
+    # Pinned against a reference date, because the end-to-end answers above
+    # build their expectation the same way the code does. December is the
+    # month and the quarter that cross a year boundary, so one offset of each
+    # lands in 2027.
+    test "counted from the reference date, across the turn of the year" do
+      reference = ~D[2026-12-16]
+
+      assert formatted({:month, -1}, reference) == "November 2026"
+      assert formatted({:month, 0}, reference) == "December 2026"
+      assert formatted({:month, 1}, reference) == "January 2027"
+
+      assert formatted({:year, -1}, reference) == "2025"
+      assert formatted({:year, 0}, reference) == "2026"
+      assert formatted({:year, 1}, reference) == "2027"
+
+      assert formatted({:quarter, -1}, reference) == "Q3 2026"
+      assert formatted({:quarter, 0}, reference) == "Q4 2026"
+      assert formatted({:quarter, 1}, reference) == "Q1 2027"
+    end
+
+    # A quarter shifts by three months, so it must answer the same whichever
+    # of its own three months the reader asks from.
+    test "and a quarter answers the same from any month inside it" do
+      for reference <- [~D[2026-10-01], ~D[2026-11-15], ~D[2026-12-31]] do
+        assert formatted({:quarter, 0}, reference) == "Q4 2026"
+        assert formatted({:quarter, 1}, reference) == "Q1 2027"
+        assert formatted({:quarter, -1}, reference) == "Q3 2026"
+      end
+    end
+
+    test "and takes part in arithmetic like any other date" do
+      two_months_on = Date.shift(Date.utc_today(), month: 2)
+      two_years_on = Date.shift(Date.utc_today(), year: 2)
+
+      assert answer("next month + 1 month") == expected_period(:month, two_months_on)
+      assert answer("this year + 2 years") == expected_period(:year, two_years_on)
+    end
+
+    # The words are ordinary ones on their own, so the phrase must not be
+    # taken out of a line that is asking something else.
+    test "without taking the period out of a line that needed it" do
+      assert answer("every month") =~ "dates"
+      refute answer("last June") == answer("last month")
+      assert answer("last of June") == "June 30, 2026"
+    end
+
+    defp formatted(deictic, reference) do
+      {:ok, tempo} = Temporal.resolve({:deictic, deictic}, reference_date: reference)
+      {:ok, string} = Temporal.format(tempo, locale: :en)
+
+      string
+    end
+
+    defp expected_period(period, date, locale \\ :en) do
+      skeleton = %{month: :yMMMM, year: :y, quarter: :yQQQ}
+      {:ok, formatted} = Localize.Date.to_string(date, locale: locale, format: skeleton[period])
+
+      formatted
+    end
+  end
+
+  describe "a value written to a period" do
+    # These had no rendering at all: a value with no day converts to none of
+    # Tempo's Elixir types, so it fell through to the branch that explains a
+    # masked or qualified value — whose prose is English whatever the sheet is
+    # written in. `Juni 2026` answered "A value written to the month: Jun 1 –
+    # 30, 2026." on a German sheet.
+    test "a month renders in the locale, not as English prose" do
+      answers = [
+        {:en, "June 2026", "June 2026"},
+        {:de, "Juni 2026", "Juni 2026"},
+        {:fr, "juin 2026", "juin 2026"},
+        {:es, "junio de 2026", "junio de 2026"},
+        {:ja, "2026年6月", "2026年6月"}
+      ]
+
+      for {locale, written, expected} <- answers do
+        assert answer(written, locale: locale) == expected
+      end
+    end
+
+    test "and the arithmetic on it renders the same way" do
+      assert answer("June 2026 + 1 month") == "July 2026"
+      assert answer("Juni 2026 + 1 Monat", locale: :de) == "Juli 2026"
+    end
+
+    # A quarter used to be refused outright, for want of anywhere to show it.
+    test "a quarter is a quarter, and names itself" do
+      assert answer("Q4 2026") == "Q4 2026"
+      assert answer("Q4 2026", locale: :de) == "Q4 2026"
+      assert answer("Q4 2026 + 3 months") == "Q1 2027"
+    end
+  end
+
   describe "clock-time spans" do
     # Soulver's own documentation concedes the minus sign is ambiguous with
     # clock times — most people read `5pm - 7pm` as a range and `5pm - 2pm` as
@@ -796,9 +922,14 @@ defmodule LocalizePad.TemporalTest do
   end
 
   describe "declining rather than guessing" do
-    test "a quarter is a span, and spans are not supported yet" do
-      assert {:error, {:unsupported_temporal, :quarter}} =
-               Temporal.resolve(%{year: 2026, quarter: 2})
+    # A week is the one period still declined, and for a reason of its own:
+    # the week a reader means begins on the day their locale begins it, Sunday
+    # in `en` and Monday in `de`, where a week-precision `Tempo` is the ISO
+    # week its calendar defines. Those are different seven days, so the answer
+    # would be a confident wrong one.
+    test "a week is the locale's, not the calendar's" do
+      assert {:error, {:unsupported_temporal, :week}} =
+               Temporal.resolve(%{year: 2026, week: 42})
     end
 
     test "a fractional duration has no unambiguous calendar meaning" do

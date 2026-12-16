@@ -53,14 +53,18 @@ defmodule LocalizePad.ParserTest do
     end
 
     # But not as a whole line. The implicit one answered for any word that
-    # happens to name a unit, so `week` answered "1 week" and `this year`
-    # "1 year" — the word in front being prose the parser steps over. Nobody
+    # happens to name a unit, so `week` answered "1 week" and `next week`
+    # "1 week" — the word in front being prose the parser steps over. Nobody
     # asks a calculator what one week is, so it refuses as prose does.
+    #
+    # `this year` stood here beside them and is a date now, CLDR naming a
+    # month, a year and a quarter relative to today. A week it names too and
+    # this application does not read it, which is why a week is still what
+    # shows the rule.
     test "but a unit alone is no expression" do
       assert parse("meter") == {:error, :no_expression}
       assert parse("week") == {:error, :no_expression}
       assert parse("next week") == {:error, :no_expression}
-      assert parse("this year") == {:error, :no_expression}
     end
 
     test "a quantity is a number multiplied by a unit" do

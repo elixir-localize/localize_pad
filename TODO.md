@@ -4,15 +4,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **A relative period has no reading** — `this month`, `next month`, `last month`, `next week` and `this year` all answer `:no_expression`, in every locale, and `last day of the month` needs one of them. Scoped 2026-12-16; the four layers it touches, in order:
+* [ ] **A day inside a period is not read** — `last day of June` refuses with `{:unsupported_phrase, :of, "day", :temporal}` where `last of June` answers the 30th, because the `day` between the ordinal and `of` is not read; `letzter Tag des Monats` and `dernier jour du mois` need their genitive read as well. The same gap now shows on the far side: `last of this month` answers **December 2026** rather than the 31st, the parser dropping the words around a deictic as it has always dropped them — `last of today` and `end of today` have answered the bare date since deictics existed. A relative period is a plausible thing to say `last of` about, where `today` is not, so the dropped word matters here in a way it did not before.
 
-  * **The vocabulary is in CLDR and needs no authoring.** `[:date_fields, <period>, :standard, :relative_ordinal]` carries offsets -2..2 per locale: English `this month`, German `diesen Monat`, French `ce mois-ci`, Spanish `este mes`, Japanese `今月`, for `:day`, `:week`, `:month`, `:year` and `:quarter`. `Lexicon.build_deictics/1` already reads that exact key for `:day` and `:second`, so extending it is the natural first step.
-
-  * **But a deictic is matched one word at a time.** `Lexicon.deictic/2` takes a single word and `classify_word/2` calls it per word, while every locale but Japanese spells a relative period in two or more. It needs a multi-word pass in the tokenizer, for which `join_zones/2` and `mark_currency_names/2` are the precedent.
-
-  * **`Temporal.resolve/2` refuses week and quarter precision today**, returning `{:unsupported_temporal, :week}` and `:quarter`, so `next week` and `this quarter` reach a deliberate refusal that this work would have to revisit. Month and year precision resolve, so `this month` is the tractable half.
-
-  * **`last day of <month>` is a separate gap on top.** It refuses even with a month named — `last day of June` gives `{:unsupported_phrase, :of, "day", :temporal}` — where `last of June` works, because the `day` between the ordinal and `of` is not read. German `letzter Tag des Monats` and French `dernier jour du mois` need their genitive read as well.
+* [ ] **A relative week is the reader's week, not the calendar's** — `this week`, `next week` and `last week` refuse, alone among the periods CLDR names. The week a reader means begins on the day their own locale begins it, Sunday in `en` and Monday in `de` (`Localize.Calendar.first_day_for_locale/1` says which), while a week-precision `Tempo` is the ISO week its calendar defines. Those are different seven days, so the locale's week is an interval rather than a `Tempo` — and `LocalizePad.Value.format/2` carries `Tempo` and `Tempo.Duration` and no interval. Answering it needs the value layer to carry one, which is the same work `Tempo.Interval` has been waiting for.
 
 * [ ] **Spanish's two-word ordinal reads as its second word** — `vigésimo primero de junio` answers **1 de junio**, because the date scanner claims `primero de junio` as a run and the `vigésimo` in front of it is dropped. CLDR spells 21 as two words in Spanish and `Lexicon.ordinal("vigésimo primero", :es)` answers `{:ok, 21}`, so the lexicon has it; what reads the line does not try two words. A confident wrong date rather than a refusal, and independent of how far the spelled range runs — it answered the same when the range stopped at five.
 
@@ -29,6 +23,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A period named relative to today is a date** — `this month`, `next year`, `letztes Quartal`, `ce mois-ci`, 今四半期 and the rest of the nine phrases CLDR writes for each of the five languages all answered `:no_expression`; they now answer the period they name, written the locale's own way. Nothing is authored: the phrases come from the same `date_fields` the day names come from, and the tokenizer rejoins their words before classification because each is ordinary on its own. A value written to a period renders in the locale as well — `Juni 2026` answered English prose on a German sheet — and `Q4 2026` is no longer refused. 2026-12-16.
 
 * [x] **`mix.exs` pins `elixir: "~> 1.20"`, and the matrix follows it** — LocalizePad is an application, so it pins the toolchain it is deployed on (Kip, 2026-12-16). The 1.17, 1.18 and 1.19 rows are gone and the three OTPs Elixir 1.20 supports remain; the README's requirements line says why. Every action and toolchain checked against its latest release in the same change and all were current. 2026-12-16.
 
