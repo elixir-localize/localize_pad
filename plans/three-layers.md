@@ -233,7 +233,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [x] Move the other six `almanac` tables into `LocalizePad.Almanac.*` and onto the same table, one at a time. The sky's cities with their coordinates (`Almanac.Cities`), the lookup they share with the zones (`Almanac.Names`), currency names (`Almanac.Currencies`), unit names (`Almanac.Units`), weekdays and months (`Almanac.Weekdays`, `Almanac.Months`), and the month and day names the date scanner looks for (`Almanac.CalendarNames`). Added on the way: the names of the calendars themselves, in every language (`Almanac.Calendars`). The last, 2026-12-26, was the word for an hour (`Almanac.HourMarkers`).
 
-* [ ] Fetch the locale data in the Docker build with `mix localize.download_locales`, before the last baked table goes. Compiling those tables is what puts the data in the image today; without them each node downloads it, and a download that fails leaves that language in English until the node restarts.
+* [x] Fetch the locale data in the Docker build with `mix localize.download_locales`, so that it no longer depends on the baked tables being compiled there. 2026-12-26.
 
 * [x] Pass one moment, on the reader's clock, from the sheet to everything that reads a date. 2026-12-26.
 

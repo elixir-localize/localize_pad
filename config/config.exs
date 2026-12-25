@@ -85,16 +85,13 @@ config :localize,
   otp_app: :localize_pad,
   default_locale: :en,
   supported_locales: [:en, :"en-AU", :"en-GB", :de, :fr, :es, :ja],
-  # The release ships no CLDR data, so a node fetches what it needs the first
-  # time it needs it. Lazy rather than at boot: only the locales actually read
-  # are downloaded, a transient CDN failure is retried on the next request
-  # rather than lasting the life of the node, and a locale gone stale against a
-  # newer Localize refreshes itself.
+  # The Docker image carries the data for all of them, and `mix setup` and
+  # `mix test` download it, so this is only for a locale that is missing.
   #
-  # The cost is that a failed download is not loud. Localize walks the parent
-  # chain and lands on `en`, which for `en-AU` means US conventions with
-  # nothing on screen to say so — see `LocalizePad.Locales` on why that
-  # particular fallback is the one to watch.
+  # A failed download is not loud, and is not tried again until the node
+  # restarts. Localize walks the parent chain and lands on `en`, which for
+  # `en-AU` means US conventions with nothing on screen to say so — see
+  # `LocalizePad.Locales` on why that particular fallback is the one to watch.
   allow_runtime_locale_download: true
 
 # The retriever is started by this application's own supervision tree rather

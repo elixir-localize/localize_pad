@@ -30,8 +30,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **An older zone name is no place to a sunrise** — Chrome still reports India as `Asia/Calcutta`, which is not in `zone.tab`, so `sunrise` there asks for a place rather than answering for Kolkata. `priv/tz/tzdata2026f/backward` lists what each old name is called now.
 
-* [ ] **A failed locale download lasts until the node restarts** — Localize stores the English it fell back to under the locale that was asked for and does not try again, so a German sheet reads and answers in English. The comments in `config/config.exs` and the `Dockerfile` say it is retried on the next request, which is not so. The split needs the data fetched in the Docker build anyway; see [plans/three-layers.md](plans/three-layers.md).
-
 ## In progress
 
 * [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `LocalizePad.Sky` has given up the `Almanac` name, and the time zone names are on ETS, where a miss is faster than it was; the sky's cities and the currency names have followed, and four datasets are left.
@@ -57,6 +55,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **The Docker image carries the locale data** — a node that failed to download a locale read and answered its sheets in English until it restarted. A failed download now stops the build. 2026-12-26.
 
 * [x] **A gallon is the reader's own** — `3 gallons in liters` answered with American ones in `en-GB`. CLDR says whose gallon, pint, quart, cup and fluid ounce a plain name means, and `gal`, `pt` and `qt` follow; `imperial gallons` and `US gallons` name either. 2026-12-26.
 

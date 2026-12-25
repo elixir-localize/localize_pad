@@ -28,9 +28,8 @@ FROM ${BUILDER_IMAGE} AS builder
 
 # install build dependencies
 # `ca-certificates` is not in the generated list and is needed here: this
-# build downloads the ICU word-break dictionaries over HTTPS. Without it that
-# fetch fails and the image is quietly missing data the app needs. CLDR locale
-# data is *not* fetched at build time — see the note above `mix compile`.
+# build downloads the ICU word-break dictionaries and the CLDR locale data over
+# HTTPS.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends build-essential git ca-certificates \
   && rm -rf /var/lib/apt/lists/*
@@ -70,6 +69,17 @@ RUN mix deps.compile
 # build step and not a runtime fallback.
 RUN mix unicode.string.download.dictionaries
 
+# The CLDR data for every locale in `:supported_locales`, so that a node has it
+# from the start. A node can fetch a locale for itself, but where that fails
+# Localize keeps English under that locale's name until the node restarts, and
+# a German sheet is then read and answered as an English one.
+#
+# This comes before the code for two reasons. Tables of locale data are
+# compiled into the app, and would be compiled in English if a locale could
+# not be fetched; here a failed download stops the build. And the data changes
+# with the config and the dependencies, not with the code, so it caches.
+RUN mix localize.download_locales
+
 RUN mix assets.setup
 
 COPY priv priv
@@ -78,22 +88,6 @@ COPY lib lib
 
 # Compile the release
 RUN mix compile
-
-# CLDR locale data is deliberately *not* fetched here, though
-# `mix localize.download_locales` exists to do exactly that at build time.
-# Localize instead fetches a locale from its CDN the first time a node reads
-# that locale — lazily, not at boot. So the set follows `:supported_locales`
-# at run time rather than being frozen into the image, only the locales
-# actually used are paid for, a transient CDN failure is retried on the next
-# request rather than lasting the life of the node, and a locale added to the
-# config needs a restart rather than a rebuild. The reasoning is recorded with
-# `:supported_locales` in `config/config.exs`.
-#
-# The consequence to know: the runner stage needs `ca-certificates` too, and a
-# cold start pays the download for each locale it serves.
-#
-# This is the opposite choice to the word-break dictionaries above, which live
-# in a dependency's priv and never change.
 
 COPY assets assets
 

@@ -76,7 +76,7 @@ Locale behaviour is configured in `config/config.exs` under `:localize`. The app
 
 `:supported_locales` is a list of language tags, not languages, and the distinction is the product: `en-AU` and `en-US` read `3/4/2026` as two different days, so "English" is not an answer to which English. A territory only changes an answer if its data was fetched, and a tag whose data is missing falls back silently — CLDR resolves `en-AU` to `en` and hands back US conventions with nothing on screen to say so. So the picker offers exactly the tags in that list, and typing any other tag resolves through CLDR's own inheritance, which is usually right: `en-IE` inherits `en-GB` rather than `en`.
 
-Locale data is downloaded rather than vendored, and the release does not carry it — a production node fetches its own set at boot, so adding a locale is a config change and a restart rather than a rebuild. A locale that cannot be fetched is logged and dropped from the picker instead of being served with another language's rules.
+Locale data is downloaded rather than vendored. The Docker build downloads it for every locale in `:supported_locales` and stops if one cannot be fetched, so adding a locale is a config change and a new image.
 
 Sales tax has no configured rate and no default. A sheet declares its own with a line like `VAT = 15%`, and until it does, tax phrases refuse rather than answering. Rates differ by country and by US state, so any value the app picked would be wrong for most people — and wrong quietly, since `$0.00` reads like a total rather than like a missing setting. It also keeps a shared pad meaning the same thing to whoever opens it.
 
