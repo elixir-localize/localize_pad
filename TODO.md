@@ -1,64 +1,12 @@
 # TODO
 
+What a line means and how it is answered is tracked in the [TODO.md of Reckon](https://github.com/elixir-localize/reckon/blob/main/TODO.md), and this list is the web application.
+
 What is open on LocalizePad. The analysis behind an item lives in [plans/](plans/), and what shipped is in the git history rather than here.
-
-## Open
-
-* [ ] **`every Monday until June` has no end** — it answers from today and does not stop at June, and `every Monday until June 2027` runs from January to December 2027. The rule wants `UNTIL` with the date the month begins.
-
-* [ ] **`last working day of June` is refused** — `Temporal.Workdays` claims the line for its `working day` and answers `:not_a_day`, where `last weekday of June` is read. French, German and Spanish read theirs.
-
-* [ ] **Only one position or month of several is read** — `first and third Monday of the month` answers with the first alone, `毎月第2・第4土曜日` with the second, and `every Monday in June and July` with June. `BYDAY=1MO,3MO` and `BYMONTH=6,7` say each whole, as weekday lists do now.
-
-* [ ] **An ordinal in digits is read in English only** — `jede 2. Woche am Montag` answers every Monday, `jeden Freitag den 13.` every Friday, and `1er jour d'octobre` is refused. CLDR's `digits_ordinal` rules write each locale's form.
-
-* [ ] **`2 días en horas` is read as a trip** — it refuses with `:no_trip`, because `días` is a stay and `en` puts it somewhere. A stay followed by a unit is a conversion.
-
-* [ ] **A variable with a unit inside its name is not found** — `room square feet = 120` and then `room square feet * 2` answers `2 square feet`. The parser gathers a variable's name from plain words, and a unit is not one.
-
-* [ ] **A bare `francs`, `pesos` or `kroner` is ignored** — `100 EUR in francs` answers `€100.00`, as though nothing had been asked, because several countries have one and nothing says which. A reader whose own currency it is should get that one, as `rupees` does, and anybody else should be asked which they mean.
-
-* [ ] **A day inside a period is not read in Japanese** — `6月の最終日` and `今月の最終日` answer five dates apiece and `2026年6月の最終日` answers 28 June, all of them the *last Sunday*: `日` is CLDR's abbreviated Sunday as well as the day unit, and the recurrence matcher reads it as the weekday. Japanese writes the phrase in the reverse order — period, `の`, position — so the pass that reads the other four locales does not reach it, and a clause for the reversed order would read `今月の最終日` alone: the scanner claims a bare `6月` on its own but not when `の` follows, carving `6月の最終日` as one unparsable run. The same span work is what `月末` and `6月末` need, so all of it belongs in one change. Confident wrong dates rather than refusals, which is what makes it the first of these to do.
-
-* [ ] **An invalid date reaches the reader as a struct** — `31st of June` and `31st day of February` answer with `%Tempo.InvalidDateError{...}` inspected into the answer column, because `LocalizePad.Refusal.message/2` has no clause for it and nothing turns an exception struct into prose. Pre-existing and not specific to a day inside a period; `32nd of June` is refused quietly, which is the behaviour this should have.
-
-* [ ] **A month with no year explains itself in English** — `last June` and `letzter Juni` both answer "A value written to the month: Jun.", whatever the sheet's locale, because `@period_formats` renders a period from its first day and a month with no year has no first day to build. The month name alone would render it (`:MMMM` gives "Juni", "juin", "junio", 6月), and so would deciding that a bare month means the nearest one — which is what `last of June` already does with the day named. Found while reading a day inside a period; the renderer is from the change before it.
-
-* [ ] **A relative week is the reader's week, not the calendar's** — `this week`, `next week` and `last week` refuse, alone among the periods CLDR names. The week a reader means begins on the day their own locale begins it, Sunday in `en` and Monday in `de` (`Localize.Calendar.first_day_for_locale/1` says which), while a week-precision `Tempo` is the ISO week its calendar defines. Those are different seven days, so the locale's week is an interval rather than a `Tempo` — and `LocalizePad.Value.format/2` carries `Tempo` and `Tempo.Duration` and no interval. Answering it needs the value layer to carry one, which is the same work `Tempo.Interval` has been waiting for.
-
-* [ ] **Spanish's two-word ordinal reads as its second word** — `vigésimo primero de junio` answers **1 de junio**, because the date scanner claims `primero de junio` as a run and the `vigésimo` in front of it is dropped. CLDR spells 21 as two words in Spanish and `Lexicon.ordinal("vigésimo primero", :es)` answers `{:ok, 21}`, so the lexicon has it; what reads the line does not try two words. A confident wrong date rather than a refusal, and independent of how far the spelled range runs — it answered the same when the range stopped at five.
-
-* [ ] **An older zone name is no place to a sunrise** — Chrome still reports India as `Asia/Calcutta`, which is not in Almanac's `zone.tab`, so `sunrise` there asks for a place rather than answering for Kolkata. `priv/tz/tzdata2026f/backward` lists what each old name is called now.
 
 ## In progress
 
-* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `almanac` is its own project, which this one depends on by path until it is published; `reckon` is next.
-
-## Blocked
-
-* [ ] **A bare per-unit reaches the answer untranslated** — `1日あたり100`, `100 per day` and `100 pro Tag` all answer `100 per-day`, the raw CLDR identifier. LocalizePad models it correctly — a `Localize.Unit` with an empty numerator and `day` as the denominator, which is what `LocalizePad.Rate` exists *not* to duplicate — and `Localize.Unit.to_string/2` answers `{:ok, "100 per-day"}` for it in every locale, where the same unit with a numerator gives "100 kilometers per hour" and "100 Kilometer pro Stunde". Blocked on Localize rendering a per-unit whose numerator is empty: the compound pattern and the denominator's own name are both already there (`en` long `[0, " per ", 1]`, `de` `[0, " pro ", 1]`, short `[0, "/", 1]`; `day` renders as "day" and "Tag"), so the fix is to apply the pattern with no first operand.
-
-* [ ] **`18 uhr` in lower case answers 18** — `Calendrical.parse/2` reads `18 Uhr` and refuses `uhr` and `UHR`, so the hour is read as a number. The match on a pattern's literal text belongs in Calendrical.
-
-* [ ] **A time before its day is refused** — `6 PM tomorrow` and `6 PM on June 15, 2026` give no answer, where `tomorrow at 6 PM` does.
-
-* [ ] **An operator with no space beside a time hides it** — `5pm*2` answers 10 and `5pm+1 hour` has no answer, where `5pm + 1 hour` has.
-
-* [ ] **Hours cannot be multiplied by a rate of pay** — `8 hours * $20/hour` has no answer, and nor has `(9am-5pm) * $20/hour`.
-
-* [ ] **A day before `from` is not joined to the range** — `tomorrow from 9:00 to 17:00` and `morgen von 9 bis 17 Uhr` have no answer, where `tomorrow 9:00-17:00` has.
-
-* [ ] **Some ways of writing a range are not read** — Japanese `9時から17時`, French `9h30-17h`, German `9.00-17.00 Uhr`, and `9:00-1700`. `0-24 Uhr` answers no time at all rather than a day.
-
-* [ ] **Two ISO dates joined by a dash are subtracted** — `2026-06-15–2026-06-17` answers -44, each date read as three numbers.
-
-* [ ] **Minutes after a spelled hour are not read** — Calendrical refuses `18 Uhr 30` and `18時30分`, and `18時半` answers 18.
-
-* [ ] **French `18h00` is not a time to Calendrical** — `Calendrical.parse("18h00", locale: :fr)` fails, as do `18 h`, `18h` and `18 h 00`, so the gate that now reads `18 Uhr` and `18時` has nothing to offer for French. CLDR's French hour-only patterns carry no literal marker either, which is why `Almanac.HourMarkers` finds none. Blocked on Calendrical or Localize parsing the form France actually writes.
-
-## Deferred
-
-* [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
+* [ ] **Split into three packages** — `almanac` has the names, `reckon` reads and answers a line, and this is the web app over them. Designed in [plans/three-layers.md](plans/three-layers.md). Both are their own projects now, depended on by path; what is left is to publish them and depend on them from hex.
 
 ## Done
 

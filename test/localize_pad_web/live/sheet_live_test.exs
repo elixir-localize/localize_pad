@@ -128,7 +128,7 @@ defmodule LocalizePadWeb.SheetLiveTest do
       assert render_change(live, :edit, %{"source" => ""})
     end
 
-    # `LocalizePad.Refusal` gives a reason the reader cannot act on no message
+    # `Reckon.Refusal` gives a reason the reader cannot act on no message
     # at all, deliberately — "no expression" beside a line of prose is noise on
     # every sheet. The answer cell's tooltip fell back to `inspect/1` when
     # there was none, so every prose line carried `title=":no_expression"`.
@@ -361,7 +361,7 @@ defmodule LocalizePadWeb.SheetLiveTest do
     # A broadcast stands in for another window, and a window publishes the
     # resolved tag it is holding — not a name for one.
     defp tag(locale) do
-      {:ok, language_tag} = LocalizePad.Locales.resolve(locale)
+      {:ok, language_tag} = Reckon.Locales.resolve(locale)
 
       language_tag
     end
@@ -475,7 +475,7 @@ defmodule LocalizePadWeb.SheetLiveTest do
       {:ok, live, _html} = live(build_conn(), ~p"/")
 
       original = "# Trip\n\nBreakfast: 19 + 22\nhotel = 120\nhotel * 3"
-      markdown = original |> LocalizePad.Sheet.new(locale: :en) |> LocalizePad.Sheet.to_markdown()
+      markdown = original |> Reckon.Sheet.new(locale: :en) |> Reckon.Sheet.to_markdown()
 
       html = render_click(live, :open, %{"content" => markdown})
 
@@ -490,7 +490,7 @@ defmodule LocalizePadWeb.SheetLiveTest do
       {:ok, live, _html} = live(build_conn(), ~p"/")
 
       markdown =
-        "1.234,5 + 1" |> LocalizePad.Sheet.new(locale: :de) |> LocalizePad.Sheet.to_markdown()
+        "1.234,5 + 1" |> Reckon.Sheet.new(locale: :de) |> Reckon.Sheet.to_markdown()
 
       html = render_click(live, :open, %{"content" => markdown})
 

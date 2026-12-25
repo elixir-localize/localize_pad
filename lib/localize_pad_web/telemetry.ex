@@ -25,8 +25,8 @@ defmodule LocalizePadWeb.Telemetry do
       #
       # Which shapes of line people write that the engine will not read. The
       # tags are the whole point and are also the whole risk: see
-      # `LocalizePad.Telemetry` for why none of them is the text anyone typed.
-      counter("localize_pad.line.refused.count",
+      # `Reckon.Telemetry` for why none of them is the text anyone typed.
+      counter("reckon.line.refused.count",
         tags: [:reason, :shape, :locale],
         description: "Lines the engine could not evaluate, by failure category and grammar"
       ),

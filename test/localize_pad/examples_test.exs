@@ -1,7 +1,8 @@
 defmodule LocalizePad.ExamplesTest do
   use ExUnit.Case, async: true
 
-  alias LocalizePad.{Examples, Sheet}
+  alias LocalizePad.Examples
+  alias Reckon.Sheet
 
   doctest LocalizePad.Examples
 

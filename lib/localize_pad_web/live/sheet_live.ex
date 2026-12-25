@@ -20,7 +20,7 @@ defmodule LocalizePadWeb.SheetLive do
   benefits this language does not need.
 
   So the textarea stays and gains a layer beneath it: the same text, coloured,
-  drawn by `LocalizePad.Highlight` from the engine's own tokens. The textarea
+  drawn by `Reckon.Highlight` from the engine's own tokens. The textarea
   above it keeps its caret and its selection and gives up only its text colour.
 
   The two layers must agree byte for byte on every metric — font, size, line
@@ -74,7 +74,7 @@ defmodule LocalizePadWeb.SheetLive do
   is March in `en-US` and April in `en-AU`. The suggestions cover the tags whose
   data was downloaded; anything else valid can be typed. A tag this application
   cannot honour leaves the sheet as it was and says so — see
-  `LocalizePad.Locales`.
+  `Reckon.Locales`.
 
   ## Where a sheet lives
 
@@ -145,17 +145,8 @@ defmodule LocalizePadWeb.SheetLive do
 
   use LocalizePadWeb, :live_view
 
-  alias LocalizePad.{
-    Examples,
-    Highlight,
-    Line,
-    Locales,
-    Refusal,
-    Share,
-    Sheet,
-    Timeline,
-    Value
-  }
+  alias LocalizePad.{Examples, Share}
+  alias Reckon.{Highlight, Line, Locales, Refusal, Sheet, Timeline, Value}
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -236,7 +227,7 @@ defmodule LocalizePadWeb.SheetLive do
   # The hook reads the file in the browser and sends its text, so an upload is
   # an ordinary edit by the time it arrives — no upload plumbing, and the
   # server still never receives a file. `from_markdown/1` undoes the answer
-  # column the exporter writes; see `LocalizePad.Sheet`.
+  # column the exporter writes; see `Reckon.Sheet`.
   def handle_event("open", %{"content" => content}, socket) when is_binary(content) do
     case Sheet.from_markdown(content) do
       {:ok, source, locale} ->
@@ -280,7 +271,7 @@ defmodule LocalizePadWeb.SheetLive do
   end
 
   def handle_event("download", _params, socket) do
-    markdown = Sheet.to_markdown(socket.assigns.sheet)
+    markdown = Sheet.to_markdown(socket.assigns.sheet, title: "LocalizePad sheet")
 
     {:noreply, push_event(socket, "download", %{filename: "localize-pad.md", content: markdown})}
   end
@@ -305,7 +296,7 @@ defmodule LocalizePadWeb.SheetLive do
   end
 
   # TEMPORARY, for a demo. Delete this, its assign, `token_class/1`, the
-  # `mark_authored` option in `LocalizePad.Highlight` and `Lexicon.authored/1`.
+  # `mark_authored` option in `Reckon.Highlight` and `Lexicon.authored/1`.
   def handle_event("toggle_authored", _params, socket) do
     {:noreply,
      socket |> assign(:show_authored, not socket.assigns.show_authored) |> recalculate()}
@@ -528,7 +519,7 @@ defmodule LocalizePadWeb.SheetLive do
   end
 
   # The whole language tag, which is what a sheet is evaluated against — see
-  # `LocalizePad.Locales` for why nothing here reduces it to a name.
+  # `Reckon.Locales` for why nothing here reduces it to a name.
   #
   # Resolved rather than taken as given. `Localize.Plug.PutLocale` honours the
   # query string and `Accept-Language`, and neither is limited to locales this

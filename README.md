@@ -20,6 +20,8 @@ See [plans/localize_pad.md](plans/localize_pad.md) for the full design and deliv
 
 | Library | Role |
 |---|---|
+| [`reckon`](https://github.com/elixir-localize/reckon) | The calculation engine: reads a line and answers it |
+| [`almanac`](https://github.com/elixir-localize/almanac) | The names of places, currencies, units, months and calendars, in the reader's language |
 | [`localize`](https://hex.pm/packages/localize) | CLDR formatting, locale-aware number parsing, MF2 messages |
 | [`calendrical`](https://hex.pm/packages/calendrical) | Locale-aware date/time/interval parsing across 18 calendars |
 | [`ex_tempo`](https://hex.pm/packages/ex_tempo) | The temporal value type — intervals, set algebra, recurrence, scheduling |
@@ -29,6 +31,18 @@ See [plans/localize_pad.md](plans/localize_pad.md) for the full design and deliv
 | [`unicode_string`](https://hex.pm/packages/unicode_string) | UAX #29 word segmentation, with ICU dictionaries for scripts written without spaces |
 
 ## Getting started
+
+`mix.exs` has `reckon` as a path, and `reckon` has `almanac`, so clone both beside this folder first:
+
+```bash
+git clone https://github.com/elixir-localize/almanac.git ../almanac
+```
+
+```bash
+git clone https://github.com/elixir-localize/reckon.git ../reckon
+```
+
+Then:
 
 ```bash
 mix setup

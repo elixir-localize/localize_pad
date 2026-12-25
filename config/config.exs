@@ -91,7 +91,7 @@ config :localize,
   # A failed download is not loud, and is not tried again until the node
   # restarts. Localize walks the parent chain and lands on `en`, which for
   # `en-AU` means US conventions with nothing on screen to say so — see
-  # `LocalizePad.Locales` on why that particular fallback is the one to watch.
+  # `Reckon.Locales` on why that particular fallback is the one to watch.
   allow_runtime_locale_download: true
 
 # The retriever is started by this application's own supervision tree rather

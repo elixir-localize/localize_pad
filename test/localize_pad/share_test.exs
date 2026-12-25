@@ -1,7 +1,8 @@
 defmodule LocalizePad.ShareTest do
   use ExUnit.Case, async: true
 
-  alias LocalizePad.{Share, Sheet}
+  alias LocalizePad.Share
+  alias Reckon.Sheet
 
   doctest LocalizePad.Share
 

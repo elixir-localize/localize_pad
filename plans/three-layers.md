@@ -2,7 +2,7 @@
 
 **Status:** in progress, 2026-12-26
 
-LocalizePad is one Phoenix application that does three separable things: it holds matchable CLDR data, it evaluates a localized expression language over that data, and it presents the result as a LiveView notepad. This plan proposes making that structure explicit as three packages — `almanac` for the data, an expression engine over it, and `localize_pad` as the web app over both. Nothing about what the app does changes; only where the code lives and who else can use it.
+LocalizePad was one Phoenix application that did three separable things: it held matchable CLDR data, it evaluated a localized expression language over that data, and it presented the result as a LiveView notepad. This plan proposes making that structure explicit as three packages — `almanac` for the data, an expression engine over it, and `localize_pad` as the web app over both. Nothing about what the app does changes; only where the code lives and who else can use it.
 
 ## The shape
 
@@ -162,7 +162,7 @@ Eight of the ten tables are `almanac`'s: zone cities, zone countries, the sky's 
 
 * **`Almanac` the matcher and `Almanac` the package.** The module that reads a line as a sunrise or moon-phase question had the name the data package wants. It has been `LocalizePad.Sky` since 2026-12-26, and becomes `Reckon.Sky`. The coordinates and the list of zones are data, and moved to `LocalizePad.Almanac.Cities` the same day.
 
-* **`Gettext`** exists in both the core and the web layer today. The core's copy is a placeholder with a moduledoc explaining that the web one is the real backend; it should not be carried into either library.
+* **`Gettext`** exists in both the core and the web layer. The core's has the words of an answer, such as `yes`, the refusals and the lines of a trip, so it is `Reckon.Gettext` with its translations. This said until 2026-12-26 that it was a placeholder to leave behind, which had stopped being true.
 
 ## The AST stays private
 
@@ -171,7 +171,7 @@ The AST is good, and that is exactly why it should not be published yet. `{:bina
 The public API is **`Reckon.calculate/2`** for one line and `Sheet`, `Line` and `Value` for a sheet (Kip, 2026-12-11). One line is the front door because it is the smallest useful thing the engine does and the one a consumer reaches for first — a bot, a CLI, a form field — where a sheet, with its variables and running totals, is what the notepad needs:
 
 ```elixir
-iex> Reckon.calculate("$25/hour * 14 hours of work", locale: :en)
+iex> Reckon.calculate("$25/hour * 14 hours", locale: :en)
 {:ok, "$350.00"}
 ```
 
@@ -203,7 +203,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 5. Extract `almanac` to its own repository with the full standard treatment: CI with the matrix and OTP-scoped cache keys, a `dependencies` job, `.githooks/pre-commit`, `STATUS.md`, `TODO.md`, `LICENSE.md` and `formatters: ["html", "markdown"]`. Publish `0.1.0` and depend on it here with `{:almanac, "~> 0.1"}`. Extracted 2026-12-26, and depended on by path until it is published.
 
-6. Extract `reckon` the same way, with the app depending on it.
+6. Extract `reckon` the same way, with the app depending on it. Extracted 2026-12-26, by path as `almanac` is.
 
 ## What it costs
 
@@ -233,6 +233,8 @@ None at present.
 
 * 2026-12-26 — **Calendrical is an optional dependency of `almanac`**, which names its modules and calls none of them, so that a consumer after currency names is not given Calendrical and Astro.
 
+* 2026-12-26 — **The app keeps the example sheets, the samples, share links and the JSON adapter**, and `reckon` has the rest, highlighting and the timeline included, since neither emits markup. A refused line is now reported as `[:reckon, :line, :refused]`.
+
 ## Tasks
 
 * [x] Record every data source in `LICENSE.md` with its attribution. `mix.exs` lists Apache-2.0 alone: `zone.tab` is in the public domain, which has no SPDX identifier, and the CLDR data is not in the package. 2026-12-26.
@@ -259,4 +261,6 @@ None at present.
 
 * [ ] Publish `almanac` 0.1.0, and depend on it here from hex and no longer by path.
 
-* [ ] Extract `reckon`.
+* [x] Extract `reckon`, with `Reckon.calculate/2` in front of it. 2026-12-26.
+
+* [ ] Publish `reckon` 0.1.0 once `almanac` is on hex, and depend on it here from hex.

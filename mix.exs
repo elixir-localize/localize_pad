@@ -71,15 +71,15 @@ defmodule LocalizePad.MixProject do
       {:dns_cluster, "~> 0.2"},
       {:bandit, "~> 1.5"},
 
-      # The calculation engine. Localize supplies CLDR number/unit/date
-      # formatting and locale-aware number parsing; Calendrical parses dates,
-      # times and intervals against CLDR patterns; Tempo is the temporal value
-      # type; Unity is the unit engine; Money is currency and finance.
+      # The calculation engine. A checkout beside this one until it is
+      # published, as Almanac, which it depends on, is too, so that the three
+      # can be worked on together.
+      {:reckon, path: "../reckon"},
+
+      # What the pages themselves use: locale discovery and formatting, and the
+      # exchange rates, whose retriever this application starts.
       {:localize, "~> 1.14"},
       {:localize_web, "~> 1.1"},
-      {:calendrical, "~> 2.6"},
-      {:ex_tempo, "~> 2.7"},
-      {:unity, "~> 1.1"},
       {:ex_money, "~> 6.2"},
 
       # The time zone database behind every zone-bearing answer. Its IANA data
@@ -90,11 +90,6 @@ defmodule LocalizePad.MixProject do
       # scripts written without word spaces. Needs
       # `mix unicode.string.download.dictionaries` — see `mix setup`.
       {:unicode_string, "~> 2.3"},
-
-      # The names a reader types for places, currencies, units, months and
-      # calendars. A checkout beside this one until it is published, so that
-      # the two can be worked on together.
-      {:almanac, path: "../almanac"},
 
       # Static analysis. Both are lint-row-only in CI.
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

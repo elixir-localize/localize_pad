@@ -28,7 +28,7 @@ defmodule LocalizePad.Examples do
 
   """
 
-  alias LocalizePad.{Locales, Sheet}
+  alias Reckon.{Locales, Sheet}
 
   @directory "examples"
   @samples "samples"

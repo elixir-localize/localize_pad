@@ -47,4 +47,12 @@ defmodule LocalizePad.TimeZoneDatabaseTest do
     assert offset(~D[2026-12-25], "America/Winnipeg") == -5 * 3600
     assert offset(~D[2026-12-25], "America/Havana") == -4 * 3600
   end
+
+  # The rules are this application's and the names are Almanac's, so either can
+  # be left behind when IANA adds a zone.
+  test "every zone Almanac names is one the database knows" do
+    named = Almanac.Zones.zones() ++ Almanac.Cities.zones()
+
+    assert Enum.reject(named, &match?({:ok, _now}, DateTime.now(&1))) == []
+  end
 end

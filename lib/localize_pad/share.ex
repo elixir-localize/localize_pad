@@ -56,7 +56,7 @@ defmodule LocalizePad.Share do
       {"19 + 22", "en"}
 
   """
-  @spec encode(String.t(), LocalizePad.Locales.tag() | String.t() | atom()) :: String.t()
+  @spec encode(String.t(), Reckon.Locales.tag() | String.t() | atom()) :: String.t()
   def encode(source, locale) when is_binary(source) do
     payload = to_string(locale) <> @separator <> source
 
@@ -86,9 +86,9 @@ defmodule LocalizePad.Share do
       :error
 
   """
-  @spec decode(String.t()) :: {:ok, String.t(), LocalizePad.Locales.tag()} | :error
+  @spec decode(String.t()) :: {:ok, String.t(), Reckon.Locales.tag()} | :error
   def decode(encoded) when is_binary(encoded) do
-    # `LocalizePad.Locales.resolve/1` rather than `Localize.validate_locale/1`:
+    # `Reckon.Locales.resolve/1` rather than `Localize.validate_locale/1`:
     # the tag has to survive whole, because a sheet shared as `en-AU` read back
     # as `en` answers `42.195 km to miles` for a reader who never asked, and a
     # language with no data has to be refused rather than quietly read in
@@ -104,7 +104,7 @@ defmodule LocalizePad.Share do
   # `:zlib.gunzip/1` raises on anything that is not gzip, and this is fed
   # directly from a URL.
   defp sheet_from([locale, source]) do
-    case LocalizePad.Locales.resolve(locale) do
+    case Reckon.Locales.resolve(locale) do
       {:ok, tag} -> {:ok, source, tag}
       _not_a_locale -> :error
     end

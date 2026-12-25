@@ -99,16 +99,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # `mix.exs` has Almanac as `path: "../almanac"`. The action checks out only
-      # inside this folder, so the checkout is moved to stand beside it.
+      # `mix.exs` has Reckon as `path: "../reckon"`, and Reckon has Almanac the
+      # same way. The action checks out only inside this folder, so both are
+      # moved to stand beside it.
       - name: Checkout Almanac
         uses: actions/checkout@v7
         with:
           repository: elixir-localize/almanac
           path: almanac
 
-      - name: Move Almanac beside the app
-        run: mv almanac ../almanac
+      - name: Checkout Reckon
+        uses: actions/checkout@v7
+        with:
+          repository: elixir-localize/reckon
+          path: reckon
+
+      - name: Move both beside the app
+        run: mv almanac reckon ../
 
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
@@ -211,16 +218,23 @@ jobs:
 
       # The lint row's toolchain, so a failure here is a dependency change
       # rather than a toolchain difference.
-      # `mix.exs` has Almanac as `path: "../almanac"`. The action checks out only
-      # inside this folder, so the checkout is moved to stand beside it.
+      # `mix.exs` has Reckon as `path: "../reckon"`, and Reckon has Almanac the
+      # same way. The action checks out only inside this folder, so both are
+      # moved to stand beside it.
       - name: Checkout Almanac
         uses: actions/checkout@v7
         with:
           repository: elixir-localize/almanac
           path: almanac
 
-      - name: Move Almanac beside the app
-        run: mv almanac ../almanac
+      - name: Checkout Reckon
+        uses: actions/checkout@v7
+        with:
+          repository: elixir-localize/reckon
+          path: reckon
+
+      - name: Move both beside the app
+        run: mv almanac reckon ../
 
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
