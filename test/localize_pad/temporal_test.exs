@@ -970,17 +970,17 @@ defmodule LocalizePad.TemporalTest do
     # exactly the information they are trying not to assert.
     test "a decade is a masked year" do
       assert answer("the 1560s") ==
-               "A value with unspecified digits, some one of the values they allow, written to the year: Jan 1560 – Dec 1569."
+               "A value with unspecified digits, some one of the values they allow, written to the year: 1560 – 1569."
 
       assert answer("the 1990s") ==
-               "A value with unspecified digits, some one of the values they allow, written to the year: Jan 1990 – Dec 1999."
+               "A value with unspecified digits, some one of the values they allow, written to the year: 1990 – 1999."
     end
 
     test "an approximation keeps its qualification" do
-      assert answer("circa 2022") == "A value written to the year: Jan – Dec 2022. Approximate."
+      assert answer("circa 2022") == "A value written to the year: 2022. Approximate."
 
       assert answer("circa 600 BCE") ==
-               "A value written to the year: Jan – Dec 601 BC. Approximate."
+               "A value written to the year: 601 BC. Approximate."
     end
 
     test "a plain year is still a number" do
