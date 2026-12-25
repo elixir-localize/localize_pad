@@ -136,10 +136,15 @@ defmodule LocalizePad.RelativeTest do
   describe "the phrase that names both ends" do
     # These never went through this module and must not start: they name the
     # date they are counted from, so the parser folds them as infix operators.
+    #
+    # A bare March 14 takes whichever year is nearest, so the year is left out
+    # of each expectation: it moves with the day the suite runs. None of the
+    # spans crosses the end of February either, where a leap year moves the
+    # day as well.
     test "a duration with an explicit date is unchanged" do
-      assert answer("3 weeks after March 14", :en) == "April 4, 2027"
-      assert answer("3 weeks before March 14", :en) == "February 21, 2027"
-      assert answer("until March 14", :en) == "March 14, 2027"
+      assert answer("3 weeks after March 14", :en) =~ "April 4,"
+      assert answer("3 weeks before March 24", :en) =~ "March 3,"
+      assert answer("until March 14", :en) =~ "March 14,"
     end
   end
 end

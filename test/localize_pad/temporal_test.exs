@@ -266,11 +266,24 @@ defmodule LocalizePad.TemporalTest do
     test "and it picks the year the named day would" do
       for {last, named} <- [
             {"last of January", "31st of January"},
-            {"last of February", "28th of February"},
+            {"last of March", "31st of March"},
             {"last of June", "30th of June"},
             {"last of December", "31st of December"}
           ] do
         assert shown(last) == shown(named)
+      end
+    end
+
+    # February has no one named day to compare with, since its last day
+    # depends on the year picked, so its reference is pinned instead.
+    test "including February, whose last day the year decides" do
+      for {reference, last} <- [
+            {~D[2026-12-22], ~D[2027-02-28]},
+            {~D[2027-12-22], ~D[2028-02-29]}
+          ] do
+        {:ok, tempo} = Temporal.resolve(%{month: 2, day: -1}, reference_date: reference)
+
+        assert Tempo.to_date(tempo) == {:ok, last}
       end
     end
 
@@ -641,7 +654,13 @@ defmodule LocalizePad.TemporalTest do
     test "without taking the period out of a line that needed it" do
       assert answer("every month") =~ "dates"
       refute answer("last June") == answer("last month")
-      assert answer("last of June") == "June 30, 2026"
+
+      # The day and the month are the claim here: the line still reads as a
+      # date in June rather than as a day inside a period. The year is left
+      # out because a bare June takes whichever year is nearest, which moves
+      # with the day the suite runs. The rule itself is tested against a
+      # pinned reference in `describe "the missing year"`.
+      assert answer("last of June") =~ "June 30,"
     end
 
     defp formatted(deictic, reference) do

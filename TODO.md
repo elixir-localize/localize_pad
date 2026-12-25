@@ -10,8 +10,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A month with no year explains itself in English** — `last June` and `letzter Juni` both answer "A value written to the month: Jun.", whatever the sheet's locale, because `@period_formats` renders a period from its first day and a month with no year has no first day to build. The month name alone would render it (`:MMMM` gives "Juni", "juin", "junio", 6月), and so would deciding that a bare month means the nearest one — which is what `last of June` already does with the day named. Found while reading a day inside a period; the renderer is from the change before it.
 
-* [ ] **A test pins a date that moves** — `test/localize_pad/temporal_test.exs` asserts `answer("last of June") == "June 30, 2026"`, and `last of June` takes the June nearest today, so the assertion flips to 2027 around the middle of January 2027 and CI fails on a change that touched nothing. One of several date-pinned assertions worth sweeping for at once.
-
 * [ ] **A relative week is the reader's week, not the calendar's** — `this week`, `next week` and `last week` refuse, alone among the periods CLDR names. The week a reader means begins on the day their own locale begins it, Sunday in `en` and Monday in `de` (`Localize.Calendar.first_day_for_locale/1` says which), while a week-precision `Tempo` is the ISO week its calendar defines. Those are different seven days, so the locale's week is an interval rather than a `Tempo` — and `LocalizePad.Value.format/2` carries `Tempo` and `Tempo.Duration` and no interval. Answering it needs the value layer to carry one, which is the same work `Tempo.Interval` has been waiting for.
 
 * [ ] **Spanish's two-word ordinal reads as its second word** — `vigésimo primero de junio` answers **1 de junio**, because the date scanner claims `primero de junio` as a run and the `vigésimo` in front of it is dropped. CLDR spells 21 as two words in Spanish and `Lexicon.ordinal("vigésimo primero", :es)` answers `{:ok, 21}`, so the lexicon has it; what reads the line does not try two words. A confident wrong date rather than a refusal, and independent of how far the spelled range runs — it answered the same when the range stopped at five.
@@ -29,6 +27,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **The suite answers the same whatever day it runs** — nine assertions in four test files moved with the nearest year, a leap day or a daylight-saving change, the first of them due to fail on 2026-12-30. Found by running the whole suite with its clock moved to dates up to March 2028. 2026-12-22.
 
 * [x] **A day inside a period is a date** — `last day of June`, `last day of the month`, `last of this month`, `letzter Tag des Monats`, `dernier jour du mois` and `último día del mes` all refused or answered the bare period; they now answer the day they name. One pass reads `<position> [day] [of the] <period>` for every locale: the word `day` and the period are CLDR's unit identifiers rather than words written here, and the articles and genitives between them need no reading at all, only stepping over. The period may be a month the reader named, one they pointed at, or the one they are in. A line that says `every` is left for the recurrence matcher, which `every 1st of June` was not. 2026-12-16.
 

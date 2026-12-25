@@ -138,9 +138,22 @@ defmodule LocalizePad.GermanTest do
   describe "a time between zones" do
     # Conversion between zones is not English only: German reads it with its
     # own preposition, the one it kept for the role.
+    #
+    # The expectation is computed for today, because the answer depends on
+    # which side of each city's daylight-saving boundary the suite runs on.
+    defp converted(time, from_zone, to_zone) do
+      {:ok, datetime} = DateTime.new(Date.utc_today(), time, from_zone)
+      {:ok, shifted} = DateTime.shift_zone(datetime, to_zone)
+
+      Calendar.strftime(shifted, "%H:%M")
+    end
+
     test "converts with German's own preposition" do
-      assert de("18:00 Sydney in Chicago") == "01:00"
-      assert de("18:00 Sydney in Tokio") == "16:00"
+      assert de("18:00 Sydney in Chicago") ==
+               converted(~T[18:00:00], "Australia/Sydney", "America/Chicago")
+
+      assert de("18:00 Sydney in Tokio") ==
+               converted(~T[18:00:00], "Australia/Sydney", "Asia/Tokyo")
     end
 
     # The hour written the German way reaches the conversion too, which it

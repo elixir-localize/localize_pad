@@ -107,16 +107,22 @@ defmodule LocalizePad.TimelineTest do
       # The overlap of two working days begins at 9am in New York and ends at
       # 5pm in London. Labelling each end against its own clock makes a
       # three-hour overlap read as eight.
+      #
+      # It is four hours in the weeks when only one of the two cities has
+      # changed its clocks, so the end is computed for today.
       source = "9am to 5pm London and 9am to 5pm New York"
       [line | _rest] = Sheet.new(source, locale: :en).lines
       {:ok, timeline} = Timeline.build(line.value, locale: :en)
 
-      assert line.formatted == "3 hours"
+      {:ok, london_close} = DateTime.new(Date.utc_today(), ~T[17:00:00], "Europe/London")
+      {:ok, close} = DateTime.shift_zone(london_close, "America/New_York")
+
+      assert line.formatted == "#{close.hour - 9} hours"
       assert timeline.zone == "America/New_York"
 
       assert [%{label: label}] = timeline.marks
       assert label =~ "9:00"
-      assert label =~ "12:00"
+      assert label =~ Calendar.strftime(close, "%-I:%M")
     end
 
     test "an unzoned window stays in UTC" do
