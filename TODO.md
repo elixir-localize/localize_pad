@@ -42,7 +42,11 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A time before its day is refused** — `6 PM tomorrow` and `6 PM on June 15, 2026` give no answer, where `tomorrow at 6 PM` does.
 
-* [ ] **A range of bare hours is not read** — `9:00-17` answers 9:00, `9-5pm` 4, `9-17 Uhr` -8 and `9h-17h` -8 hours, since a number becomes a time only beside minutes or a word for the hour.
+* [ ] **A bracket or comma beside a time hides it** — `(5pm)` answers 5, `(9:00-17:00)` has no answer, and nor has `9:00-17:00, 18:00-20:00`.
+
+* [ ] **A day before `from` is not joined to the range** — `tomorrow from 9:00 to 17:00` and `morgen von 9 bis 17 Uhr` have no answer, where `tomorrow 9:00-17:00` has.
+
+* [ ] **Some ways of writing a range are not read** — Japanese `9時から17時`, French `9h30-17h`, German `9.00-17.00 Uhr`, and `9:00-1700`. `0-24 Uhr` answers no time at all rather than a day.
 
 * [ ] **Two ISO dates joined by a dash are subtracted** — `2026-06-15–2026-06-17` answers -44, each date read as three numbers.
 
@@ -55,6 +59,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A bare hour is read in a range** — `9-5pm` answered 4 and `9-17 Uhr` -8. A number is an hour where the other end is a time, and `2:30-5pm` starts in the afternoon. `5 p.m.` answered 5 and is now a time. 2026-12-26.
 
 * [x] **`9:00-17:00` is a range** — the end was read as an offset from UTC, so it answered 9:00. A dash of any kind between two times is now a range, except where ISO 8601 or `GMT` makes it an offset. 2026-12-26.
 

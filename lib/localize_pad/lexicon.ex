@@ -692,6 +692,16 @@ defmodule LocalizePad.Lexicon do
     ja: ["の"]
   }
 
+  # What stands between the two ends of a range of time: `9 to 5pm`, `9 bis 17
+  # Uhr`. Each is one of the conversion words, and the others ask for a zone.
+  @until %{
+    en: ["to"],
+    de: ["bis"],
+    fr: ["à"],
+    es: ["a"],
+    ja: []
+  }
+
   # What may stand between a date and the calendar it is asked for in, where a
   # conversion word does not: `im jüdischen Kalender`, `au calendrier hébreu`.
   # An article after a conversion word is here too. A calendar's name has to
@@ -2077,6 +2087,32 @@ defmodule LocalizePad.Lexicon do
     @at
     |> Map.get(language(locale), @at.en)
     |> Enum.map(&String.split/1)
+  end
+
+  @doc """
+  The words that stand between the two ends of a range of time.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A list of words, which is empty for a language that writes one after the
+    first time instead.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.until(:de)
+      ["bis"]
+
+      iex> LocalizePad.Lexicon.until(:ja)
+      []
+
+  """
+  @spec until(Locales.locale()) :: [String.t()]
+  def until(locale \\ :en) do
+    Map.get(@until, language(locale), @until.en)
   end
 
   @doc """

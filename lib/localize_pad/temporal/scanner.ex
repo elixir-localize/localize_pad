@@ -51,7 +51,7 @@ defmodule LocalizePad.Temporal.Scanner do
   @time_words 2
 
   @clock_time ~r/\d\s*:\s*\d/u
-  @day_period ~r/\d\s*(am|pm|a\.m\.|p\.m\.)\b/iu
+  @day_period ~r/\d\s*[ap](m|\.\s?m\.)(?!\p{L})/iu
   @quarter ~r/\bq[1-4]\b/iu
 
   # An hour standing immediately before the locale's word for one, which is
@@ -156,18 +156,42 @@ defmodule LocalizePad.Temporal.Scanner do
   def scan(text, options \\ []) when is_binary(text) do
     locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
 
+    ranges = TimeRange.find(text, locale)
+
     text
-    |> stretches(locale)
+    |> stretches(ranges)
     |> Enum.flat_map(&claim(text, words_in(text, &1, locale), locale, []))
+    |> Enum.map(&turn(&1, ranges.turned))
+    |> Enum.concat(ranges.hours)
+    |> Enum.sort_by(fn {:temporal, _fields, _source, start, _finish} -> start end)
     |> merge_text(text)
   end
 
-  # No date or time reaches across the dash of a range, so the text on either
-  # side of one is read on its own.
-  defp stretches(text, locale) do
-    text
-    |> TimeRange.dashes(locale)
+  # No date or time reaches across what joins a range, nor across an hour the
+  # range has read already, so the text on either side of each is read on its
+  # own.
+  defp stretches(text, ranges) do
+    hours =
+      Enum.map(ranges.hours, fn {:temporal, _fields, _source, start, finish} ->
+        {start, finish - start}
+      end)
+
+    ranges.between
+    |> Enum.concat(hours)
+    |> Enum.sort()
     |> gaps(byte_size(text))
+  end
+
+  # `2:30` is half past two in the afternoon in `2:30-5pm`.
+  defp turn({:temporal, %{hour: _hour} = fields, source, start, finish} = claim, turned) do
+    case Enum.find(turned, fn {position, _hour} -> position in start..(finish - 1)//1 end) do
+      {_position, hour} -> {:temporal, %{fields | hour: hour}, source, start, finish}
+      nil -> claim
+    end
+  end
+
+  defp turn(claim, _turned) do
+    claim
   end
 
   defp words_in(text, {start, length}, locale) do
