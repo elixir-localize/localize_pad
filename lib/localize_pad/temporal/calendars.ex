@@ -6,8 +6,9 @@ defmodule LocalizePad.Temporal.Calendars do
 
   A date is a position in time; a *calendar* is one way of naming it. Most
   software offers exactly one naming, and users of the other eighteen convert
-  by hand. Calendrical implements them all, so the only work here is
-  recognising the calendar's name and handing the date over.
+  by hand. Calendrical implements them all, so the only work here is handing
+  the date over. `LocalizePad.Almanac.Calendars` has the names, and
+  `LocalizePad.Tokenizer` finds one in a line.
 
   The answers are properly localized, not transliterated: `2026-06-15 in
   Japanese` on a `:ja` sheet reads `令和8年6月15日` — the imperial era, the
@@ -29,49 +30,6 @@ defmodule LocalizePad.Temporal.Calendars do
   something to work around here.
 
   """
-
-  @calendars %{
-    "gregorian" => Calendar.ISO,
-    "buddhist" => Calendrical.Buddhist,
-    "chinese" => Calendrical.Chinese,
-    "coptic" => Calendrical.Coptic,
-    "ethiopic" => Calendrical.Ethiopic,
-    "hebrew" => Calendrical.Hebrew,
-    "indian" => Calendrical.Indian,
-    "japanese" => Calendrical.Japanese,
-    "julian" => Calendrical.Julian,
-    "persian" => Calendrical.Persian,
-    "jalali" => Calendrical.Persian,
-    "roc" => Calendrical.Roc,
-    "minguo" => Calendrical.Roc
-  }
-
-  @doc """
-  Resolves a calendar's name to its module.
-
-  ### Arguments
-
-  * `name` - the calendar's name, in any case.
-
-  ### Returns
-
-  * `{:ok, module}` when the name is a calendar.
-
-  * `:error` otherwise, which is the common case.
-
-  ### Examples
-
-      iex> LocalizePad.Temporal.Calendars.resolve("Hebrew")
-      {:ok, Calendrical.Hebrew}
-
-      iex> LocalizePad.Temporal.Calendars.resolve("breakfast")
-      :error
-
-  """
-  @spec resolve(String.t()) :: {:ok, module()} | :error
-  def resolve(name) when is_binary(name) do
-    Map.fetch(@calendars, String.downcase(String.trim(name)))
-  end
 
   @doc """
   Converts a date into another calendar.

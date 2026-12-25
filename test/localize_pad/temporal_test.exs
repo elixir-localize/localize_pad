@@ -937,7 +937,7 @@ defmodule LocalizePad.TemporalTest do
     test "every calendar that has a name can be converted to" do
       for name <-
             ~w(gregorian buddhist chinese coptic ethiopic hebrew indian japanese julian persian jalali roc minguo) do
-        {:ok, calendar} = LocalizePad.Temporal.Calendars.resolve(name)
+        {:ok, {calendar, _form}} = LocalizePad.Almanac.Calendars.resolve(name)
 
         assert {:ok, %Date{calendar: ^calendar}} =
                  LocalizePad.Temporal.Calendars.convert(~D[2026-06-15], calendar)

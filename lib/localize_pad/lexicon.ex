@@ -682,6 +682,18 @@ defmodule LocalizePad.Lexicon do
     ja: ["優先", "現地", "ローカル"]
   }
 
+  # What may stand between a date and the calendar it is asked for in, where a
+  # conversion word does not: `im jüdischen Kalender`, `au calendrier hébreu`.
+  # An article after a conversion word is here too. A calendar's name has to
+  # follow, so none of these words means anything on its own.
+  @calendar_openings %{
+    en: ["in the", "to the", "into the", "as the", "on the", "by the", "according to the"],
+    de: ["im", "in den", "in dem", "in einen", "zum", "nach dem", "gemäß dem", "laut"],
+    fr: ["dans le", "au", "selon le", "suivant le", "vers le"],
+    es: ["en el", "al", "según el", "a el"],
+    ja: []
+  }
+
   # What a currency is called without its country, which CLDR never says: it
   # has `US dollar` and `British pound`, and no plain `dollar` or `pound`.
   #
@@ -2028,6 +2040,37 @@ defmodule LocalizePad.Lexicon do
   @spec preference?(String.t(), Locales.locale()) :: boolean()
   def preference?(word, locale \\ :en) when is_binary(word) do
     String.downcase(word) in Map.get(@preferences, language(locale), @preferences.en)
+  end
+
+  @doc """
+  The words that may stand between a date and the calendar it is asked for in.
+
+  Only meaningful directly before a calendar's name. The conversion words are
+  not here: see `lexicon/1`.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A list of phrases, each a list of words, the longest first.
+
+  ### Examples
+
+      iex> ["im"] in LocalizePad.Lexicon.calendar_openings(:de)
+      true
+
+      iex> LocalizePad.Lexicon.calendar_openings(:ja)
+      []
+
+  """
+  @spec calendar_openings(Locales.locale()) :: [[String.t()]]
+  def calendar_openings(locale \\ :en) do
+    @calendar_openings
+    |> Map.get(language(locale), @calendar_openings.en)
+    |> Enum.map(&String.split/1)
+    |> Enum.sort_by(&length/1, :desc)
   end
 
   @doc """

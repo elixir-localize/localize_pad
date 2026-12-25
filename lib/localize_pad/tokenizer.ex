@@ -47,7 +47,8 @@ defmodule LocalizePad.Tokenizer do
   """
 
   alias LocalizePad.{Almanac, Currency, Lexicon, SalesTax, Text, Token, Units}
-  alias LocalizePad.Temporal.{Calendars, Scanner, Zones}
+  alias LocalizePad.Temporal.{Scanner, Zones}
+  alias LocalizePad.Tokenizer.CalendarTarget
 
   # Multi-character operators must be tried before their single-character
   # prefixes, hence "->" and "**" first. The `u` modifier is required: without
@@ -185,7 +186,7 @@ defmodule LocalizePad.Tokenizer do
       |> mark_currencies(locale)
       |> join_zones(locale)
       |> join_taxes(locale)
-      |> mark_calendars()
+      |> CalendarTarget.mark(locale, lexicon_locale(locale))
       |> mark_currency_names(locale)
       |> mark_preferences(locale)
       |> promote_everyday()
@@ -949,21 +950,6 @@ defmodule LocalizePad.Tokenizer do
   end
 
   defp usage_of(_covered, _lexicon), do: :default
-
-  # A calendar's name is only ever a conversion target, so like a zone it is
-  # marked but declines to be a value on its own.
-  defp mark_calendars(tokens) do
-    Enum.map(tokens, fn
-      %Token{kind: :word, source: word} = token ->
-        case Calendars.resolve(word) do
-          {:ok, calendar} -> Token.covering(Token.new(:calendar, calendar, word), [token])
-          :error -> token
-        end
-
-      token ->
-        token
-    end)
-  end
 
   defp join_taxes([], _locale), do: []
 
