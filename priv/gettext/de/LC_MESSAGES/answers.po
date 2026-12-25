@@ -11,17 +11,17 @@ msgstr ""
 "Language: de\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/localize_pad/value.ex:146
+#: lib/localize_pad/value.ex:155
 #, elixir-autogen, icu-format
 msgid "no"
 msgstr "nein"
 
-#: lib/localize_pad/value.ex:145
+#: lib/localize_pad/value.ex:154
 #, elixir-autogen, icu-format
 msgid "yes"
 msgstr "ja"
 
-#: lib/localize_pad/value.ex:318
+#: lib/localize_pad/value.ex:328
 #, elixir-autogen, icu-format
 msgid "{$count} dates · {$listed} …"
 msgstr ""
@@ -92,47 +92,47 @@ msgstr "der Mond geht dort an diesem Tag nicht auf"
 msgid "the moon does not set there that day"
 msgstr "der Mond geht dort an diesem Tag nicht unter"
 
-#: lib/localize_pad/sky.ex:273
+#: lib/localize_pad/sky.ex:274
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "Erstes Viertel"
 
-#: lib/localize_pad/sky.ex:275
+#: lib/localize_pad/sky.ex:276
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "Vollmond"
 
-#: lib/localize_pad/sky.ex:277
+#: lib/localize_pad/sky.ex:278
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "Letztes Viertel"
 
-#: lib/localize_pad/sky.ex:271
+#: lib/localize_pad/sky.ex:272
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "Neumond"
 
-#: lib/localize_pad/sky.ex:278
+#: lib/localize_pad/sky.ex:279
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "Abnehmende Sichel"
 
-#: lib/localize_pad/sky.ex:276
+#: lib/localize_pad/sky.ex:277
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "Abnehmender Dreiviertelmond"
 
-#: lib/localize_pad/sky.ex:272
+#: lib/localize_pad/sky.ex:273
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "Zunehmende Sichel"
 
-#: lib/localize_pad/sky.ex:274
+#: lib/localize_pad/sky.ex:275
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "Zunehmender Dreiviertelmond"
 
-#: lib/localize_pad/sky.ex:258
+#: lib/localize_pad/sky.ex:259
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · {$lit} beleuchtet"

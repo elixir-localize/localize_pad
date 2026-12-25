@@ -1,7 +1,7 @@
 defmodule LocalizePad.Temporal.ZonesTest do
   use ExUnit.Case, async: true
 
-  alias LocalizePad.Sheet
+  alias LocalizePad.{Sheet, Tokenizer}
   alias LocalizePad.Temporal.Zones
 
   @december ~U[2026-12-26 09:00:00Z]
@@ -63,6 +63,33 @@ defmodule LocalizePad.Temporal.ZonesTest do
     test "gives way to a tax" do
       assert answer("GST = 10%\n$300 + GST", :"en-GB", @december) == "US$330.00"
       assert answer("GST = 10%\n$300 + GST", :"en-AU", @december) =~ "330.00"
+    end
+  end
+
+  describe "a fixed offset" do
+    test "is a zone, however it is written" do
+      for name <- ["GMT+2", "UTC+2", "gmt+2", "GMT +2", "GMT+02:00", "GMT+0200", "+02:00"] do
+        assert zone(name, :en) == "+02:00", name
+      end
+
+      assert zone("UTC−4", :en) == "-04:00"
+      assert zone("UTC+5:30", :de) == "+05:30"
+      assert zone("utc", :en) == "Etc/UTC"
+    end
+
+    test "is one token where it stands" do
+      source = "6pm Chicago in UTC+5:30 please"
+      {:ok, tokens} = Tokenizer.tokenize(source, locale: :en)
+
+      assert [token] = Enum.filter(tokens, &(&1.kind == :zone))
+      assert binary_part(source, token.start, token.length) == "UTC+5:30"
+      assert List.last(tokens).source == "please"
+    end
+
+    test "is not a sum" do
+      {:ok, tokens} = Tokenizer.tokenize("6pm UTC + 2 hours", locale: :en)
+
+      assert Enum.map(tokens, & &1.kind) == [:temporal, :operator, :number, :unit]
     end
   end
 

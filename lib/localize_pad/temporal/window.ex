@@ -76,7 +76,13 @@ defmodule LocalizePad.Temporal.Window do
     end
   end
 
-  defp at(date, time, zone) do
+  # A wall-clock time on a daylight-saving boundary may name two instants or
+  # none. Both are resolved rather than reported, because a notepad answer is
+  # better slightly arbitrary than absent: the earlier of an ambiguous pair,
+  # and the instant just before a gap.
+  @doc false
+  @spec at(Date.t(), Time.t(), String.t()) :: {:ok, DateTime.t()} | {:error, term()}
+  def at(date, time, zone) do
     case DateTime.new(date, time, zone) do
       {:ok, datetime} -> {:ok, datetime}
       {:ambiguous, first, _second} -> {:ok, first}

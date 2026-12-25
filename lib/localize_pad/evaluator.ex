@@ -30,7 +30,7 @@ defmodule LocalizePad.Evaluator do
   alias Localize.Unit
   alias Localize.Unit.Math
   alias LocalizePad.{Finance, Inversion, Parser, Percentage, Rate, SalesTax, Sky, Temporal}
-  alias LocalizePad.Temporal.{Calendars, Recurrence, Uncertain, Window, Workdays, Zones}
+  alias LocalizePad.Temporal.{Calendars, Moment, Recurrence, Uncertain, Window, Workdays, Zones}
 
   # `Decimal` is in the lattice even though nothing in M1 produces one: the
   # number scanner can be asked for decimals, `Localize.Unit` values may carry
@@ -38,6 +38,14 @@ defmodule LocalizePad.Evaluator do
   # keeps the defensive clauses below reachable — the alternative, a narrower
   # type, makes dialyzer prune them as dead and a stray Decimal then raises on
   # the render path.
+  # A time in a place, on the day the sheet is read or on one it names.
+  defguardp is_zoned(value) when is_struct(value, DateTime) or is_struct(value, Moment)
+
+  # Two times, at least one of them in a place.
+  defguardp is_between_zones(from, to)
+            when (is_zoned(from) and (is_zoned(to) or is_struct(to, Tempo))) or
+                   (is_struct(from, Tempo) and is_zoned(to))
+
   @type value ::
           number()
           | Decimal.t()
@@ -50,6 +58,7 @@ defmodule LocalizePad.Evaluator do
           | Tempo.Duration.t()
           | Localize.Duration.t()
           | DateTime.t()
+          | Moment.t()
           | Zones.t()
           | Percentage.t()
           | Money.t()
@@ -201,6 +210,16 @@ defmodule LocalizePad.Evaluator do
     end
   end
 
+  # `now Chicago` and `now in Chicago`. What `now` resolves to is the reader's
+  # clock with the place left off, so the moment itself is taken there.
+  def eval({:binary, :mul, {:temporal, {:deictic, :now}}, {:zone, zone}}, _environment, options) do
+    now_in(zone, options)
+  end
+
+  def eval({:convert, {:temporal, {:deictic, :now}}, {:zone, zone}}, _environment, options) do
+    now_in(zone, options)
+  end
+
   def eval({:binary, operator, left, right}, environment, options) do
     with {:ok, left_value} <- eval(left, environment, options),
          {:ok, right_value} <- eval(right, environment, options) do
@@ -249,8 +268,11 @@ defmodule LocalizePad.Evaluator do
   #
   # `tomorrow at 9:00 to 17:00` ends on the day it starts, or on the next where
   # the clock has gone round, as `22:00 to 6:00` does.
+  #
+  # A time with a zone of its own waits for `Moment.span/2`, which knows what
+  # day it is there.
   defp eval_end(%{hour: _hour} = time, %Tempo{} = value, options)
-       when not is_map_key(time, :day) do
+       when not is_map_key(time, :day) and not is_map_key(time, :time_zone) do
     if is_nil(Tempo.hour(value)) or is_nil(Tempo.day(value)) do
       Temporal.resolve(time, options)
     else
@@ -265,8 +287,18 @@ defmodule LocalizePad.Evaluator do
     end
   end
 
+  defp eval_end(fields, %Moment{at: at}, options) do
+    Temporal.resolve_end(fields, DateTime.to_date(at), options)
+  end
+
   defp eval_end(fields, _value, options) do
     Temporal.resolve(fields, options)
+  end
+
+  defp now_in(%Zones{name: zone}, options) do
+    options
+    |> Keyword.get_lazy(:reference_datetime, &DateTime.utc_now/0)
+    |> Moment.shift_zone(zone)
   end
 
   defp time_after(time, value, options) do
@@ -346,6 +378,10 @@ defmodule LocalizePad.Evaluator do
       _not_a_date ->
         clock_span(left, right, options)
     end
+  end
+
+  defp combine(:sub, left, right, options) when is_between_zones(left, right) do
+    convert(left, right, options)
   end
 
   defp combine(operator, left, right, _options) do
@@ -651,6 +687,18 @@ defmodule LocalizePad.Evaluator do
     end
   end
 
+  # `6pm Sydney + 2 hours`, on the clock in Sydney.
+  defp apply_operator(operator, left, %Unit{} = right)
+       when operator in [:add, :sub] and is_zoned(left) do
+    with {:ok, duration} <- Temporal.duration(right) do
+      Moment.shift(left, duration, operator)
+    end
+  end
+
+  defp apply_operator(:add, %Unit{} = left, right) when is_zoned(right) do
+    apply_operator(:add, right, left)
+  end
+
   defp apply_operator(operator, left, right) do
     {:error, {:unsupported_operation, operator, describe(left), describe(right)}}
   end
@@ -778,9 +826,14 @@ defmodule LocalizePad.Evaluator do
   # that endpoint is exactly right, because both endpoints are wall-clock
   # readings in the same place.
   defp convert(%Tempo{} = from, %DateTime{} = to, options) do
-    with {:ok, time} <- Temporal.to_time(from) do
-      window(time, DateTime.to_time(to), to.time_zone, options)
+    case Temporal.to_time(from) do
+      {:ok, time} -> window(time, DateTime.to_time(to), to.time_zone, options)
+      :error -> Moment.span(from, to)
     end
+  end
+
+  defp convert(from, to, _options) when is_between_zones(from, to) do
+    Moment.span(from, to)
   end
 
   defp convert(source, target, _options) do
@@ -829,11 +882,12 @@ defmodule LocalizePad.Evaluator do
 
   # `6pm Sydney in Chicago` — the source is already anchored to a zone, so this
   # is the shift to the target one.
-  defp convert(%DateTime{} = datetime, %Zones{name: name}) do
-    case DateTime.shift_zone(datetime, name) do
-      {:ok, shifted} -> {:ok, shifted}
-      {:error, reason} -> {:error, {:unknown_zone, name, reason}}
-    end
+  defp convert(moment, %Zones{name: name}) when is_zoned(moment) do
+    Moment.shift_zone(moment, name)
+  end
+
+  defp convert(%Moment{at: at}, {:calendar, calendar}) do
+    Calendars.convert(DateTime.to_date(at), calendar)
   end
 
   # `100 USD in dollars` asks for what it already has, which needs no rate.
@@ -880,6 +934,7 @@ defmodule LocalizePad.Evaluator do
   defp describe(%Localize.Duration{}), do: :duration
   defp describe(%Zones{name: name}), do: name
   defp describe(%DateTime{}), do: :zoned_time
+  defp describe(%Moment{}), do: :zoned_time
   defp describe(%Percentage{}), do: :percentage
   defp describe(%Money{currency: code}), do: code
   defp describe(%Rate{}), do: :rate

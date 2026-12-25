@@ -42,9 +42,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A time before its day is refused** — `6 PM tomorrow` and `6 PM on June 15, 2026` give no answer, where `tomorrow at 6 PM` does.
 
-* [ ] **A date and time in a named zone is refused** — `June 15 at 6 PM Sydney` answers `:not_a_clock_time`, where `6 PM Sydney` is read.
-
-* [ ] **A fixed offset is not a zone** — `6pm Chicago in GMT+2` is refused, and `6pm GMT+2` answers `6:00 PM` with the offset dropped.
+* [ ] **`9:00-17:00` answers 9:00** — written without spaces, the end of the span is read as an offset from UTC, as ISO 8601 writes one. `9:00 - 17:00` answers 8 hours.
 
 * [ ] **Minutes after a spelled hour are not read** — Calendrical refuses `18 Uhr 30` and `18時30分`, and `18時半` answers 18.
 

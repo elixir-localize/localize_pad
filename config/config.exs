@@ -109,7 +109,11 @@ config :ex_money,
 # Calendrical resolves IANA zone names ("Asia/Tokyo") through whichever
 # timezone database the host application installs. Without this, every
 # zone-bearing calculation falls back to UTC.
-config :elixir, :time_zone_database, Tz.TimeZoneDatabase
+#
+# Localize's database knows the zone of a fixed offset, `6pm GMT+2`, and asks
+# `tz` for all the others.
+config :elixir, :time_zone_database, Localize.TimeZoneDatabase
+config :localize, :time_zone_database, Tz.TimeZoneDatabase
 
 # The IANA release the zones are compiled from. `tz` carries data of its own,
 # but only as new as its last release, and governments change their clocks at

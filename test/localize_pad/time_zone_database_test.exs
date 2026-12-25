@@ -13,10 +13,16 @@ defmodule LocalizePad.TimeZoneDatabaseTest do
     datetime.utc_offset + datetime.std_offset
   end
 
+  # Localize's database answers for a fixed offset and asks `tz` for the rest.
   test "every zone calculation asks tz" do
-    assert Application.get_env(:elixir, :time_zone_database) == Tz.TimeZoneDatabase
-    assert Calendrical.TimeZone.tz_database() == Tz.TimeZoneDatabase
-    assert Tempo.time_zone_database() == Tz.TimeZoneDatabase
+    assert Application.get_env(:elixir, :time_zone_database) == Localize.TimeZoneDatabase
+    assert Calendrical.TimeZone.tz_database() == Localize.TimeZoneDatabase
+    assert Tempo.time_zone_database() == Localize.TimeZoneDatabase
+    assert Localize.TimeZoneDatabase.wrapped() == Tz.TimeZoneDatabase
+  end
+
+  test "a fixed offset is a zone" do
+    assert offset(~D[2026-07-15], "+05:30") == 19_800
   end
 
   test "the zones are compiled from the release the configuration names" do

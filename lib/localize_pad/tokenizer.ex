@@ -65,6 +65,10 @@ defmodule LocalizePad.Tokenizer do
   # hyphens left to judge are the ones inside text.
   @operator_pattern ~r/(->|\*\*|[+*\/^()=,;×÷%]|(?<!\p{L})-|-(?!\p{L}))/u
 
+  # `GMT+2`, `UTC −4`, `UTC+5:30`, and `+02:00` on its own. A space may stand
+  # before the sign and not after it: `6pm UTC + 2 hours` is a sum.
+  @offset_zone ~r/(?<![\p{L}\p{N}])(?:(?:GMT|UTC)\s?[-+−]\d{1,2}(?::?\d\d)?|(?<=\s)[-+−]\d\d:\d\d)(?![\p{L}\p{N}:]|[.,]\d)/iu
+
   @operators %{
     "+" => :plus,
     "-" => :minus,
@@ -207,10 +211,54 @@ defmodule LocalizePad.Tokenizer do
           {[token], cursor + byte_size(source)}
 
         {:text, text}, cursor ->
-          {tokenize_text(text, locale, cursor), cursor + byte_size(text)}
+          {tokenize_offsets(text, locale, cursor), cursor + byte_size(text)}
       end)
 
     tokens
+  end
+
+  # `GMT+2` is one zone, where the number scanner would make a zone, a sign and
+  # a number of it. What is around it is read as it would be without it.
+  defp tokenize_offsets(text, locale, cursor) do
+    {tokens, _cursor} =
+      @offset_zone
+      |> Regex.split(text, include_captures: true)
+      |> Enum.chunk_every(2)
+      |> Enum.flat_map_reduce(cursor, fn [text | offset], cursor ->
+        next = cursor + byte_size(text)
+        tokens = tokenize_text(text, locale, cursor)
+
+        {tokens ++ tokenize_offset(offset, locale, next), next + length_of(offset)}
+      end)
+
+    tokens
+  end
+
+  # What the split puts after each run of text, and nothing after the last.
+  defp tokenize_offset([], _locale, _cursor) do
+    []
+  end
+
+  defp tokenize_offset([source], locale, cursor) do
+    source
+    |> Zones.resolve(locale)
+    |> offset_zone(source, locale, cursor)
+  end
+
+  defp length_of([]) do
+    0
+  end
+
+  defp length_of([source]) do
+    byte_size(source)
+  end
+
+  defp offset_zone({:ok, zone}, source, _locale, cursor) do
+    [:zone |> Token.new(zone, source) |> Token.at(cursor, byte_size(source))]
+  end
+
+  defp offset_zone(:error, source, locale, cursor) do
+    tokenize_text(source, locale, cursor)
   end
 
   defp tokenize_text(text, locale, offset) do

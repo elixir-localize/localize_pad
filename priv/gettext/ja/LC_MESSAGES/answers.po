@@ -11,17 +11,17 @@ msgstr ""
 "Language: ja\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: lib/localize_pad/value.ex:146
+#: lib/localize_pad/value.ex:155
 #, elixir-autogen, icu-format
 msgid "no"
 msgstr "いいえ"
 
-#: lib/localize_pad/value.ex:145
+#: lib/localize_pad/value.ex:154
 #, elixir-autogen, icu-format
 msgid "yes"
 msgstr "はい"
 
-#: lib/localize_pad/value.ex:318
+#: lib/localize_pad/value.ex:328
 #, elixir-autogen, icu-format
 msgid "{$count} dates · {$listed} …"
 msgstr ""
@@ -92,47 +92,47 @@ msgstr "その日、そこでは月の出がありません"
 msgid "the moon does not set there that day"
 msgstr "その日、そこでは月の入りがありません"
 
-#: lib/localize_pad/sky.ex:273
+#: lib/localize_pad/sky.ex:274
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "上弦の月"
 
-#: lib/localize_pad/sky.ex:275
+#: lib/localize_pad/sky.ex:276
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "満月"
 
-#: lib/localize_pad/sky.ex:277
+#: lib/localize_pad/sky.ex:278
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "下弦の月"
 
-#: lib/localize_pad/sky.ex:271
+#: lib/localize_pad/sky.ex:272
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "新月"
 
-#: lib/localize_pad/sky.ex:278
+#: lib/localize_pad/sky.ex:279
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "有明月"
 
-#: lib/localize_pad/sky.ex:276
+#: lib/localize_pad/sky.ex:277
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "十六夜月"
 
-#: lib/localize_pad/sky.ex:272
+#: lib/localize_pad/sky.ex:273
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "三日月"
 
-#: lib/localize_pad/sky.ex:274
+#: lib/localize_pad/sky.ex:275
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "十三夜月"
 
-#: lib/localize_pad/sky.ex:258
+#: lib/localize_pad/sky.ex:259
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · 輝面比 {$lit}"

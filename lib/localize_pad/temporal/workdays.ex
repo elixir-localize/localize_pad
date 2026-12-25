@@ -30,7 +30,7 @@ defmodule LocalizePad.Temporal.Workdays do
 
   """
 
-  alias LocalizePad.{Lexicon, Token}
+  alias LocalizePad.{Lexicon, Temporal, Token}
   alias Tempo.IntervalEndpointsError
 
   @type node_type :: {:workdays, atom(), map()}
@@ -228,7 +228,9 @@ defmodule LocalizePad.Temporal.Workdays do
 
   defp resolve(fields, options) do
     with {:ok, resolved} <-
-           LocalizePad.Temporal.resolve(fields, Keyword.take(options, [:reference_date])) do
+           fields
+           |> Temporal.without_zone()
+           |> Temporal.resolve(Keyword.take(options, [:reference_date])) do
       day(resolved)
     end
   end
@@ -239,8 +241,8 @@ defmodule LocalizePad.Temporal.Workdays do
   defp resolve_end(fields, from, options) do
     with {:ok, start} <- Tempo.to_date(from),
          {:ok, resolved} <-
-           LocalizePad.Temporal.resolve_end(
-             fields,
+           Temporal.resolve_end(
+             Temporal.without_zone(fields),
              start,
              Keyword.take(options, [:reference_date])
            ) do

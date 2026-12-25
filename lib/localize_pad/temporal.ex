@@ -25,6 +25,8 @@ defmodule LocalizePad.Temporal do
 
   """
 
+  alias LocalizePad.Temporal.{Moment, Window, Zones}
+
   @type fields :: map()
 
   # Field names `Calendrical` produces that map straight onto Tempo
@@ -102,7 +104,7 @@ defmodule LocalizePad.Temporal do
           | {:period_day, {LocalizePad.Lexicon.period(), integer()}, integer()}
           | {:at, day :: tuple(), time :: fields()},
           keyword()
-        ) :: {:ok, Tempo.t()} | {:error, term()}
+        ) :: {:ok, Tempo.t() | DateTime.t() | Moment.t()} | {:error, term()}
   def resolve(fields, options \\ [])
 
   # `tomorrow at 6 PM`: the day has to be found before the time can be put on
@@ -309,7 +311,8 @@ defmodule LocalizePad.Temporal do
       {:ok, ~D[2027-01-05]}
 
   """
-  @spec resolve_end(fields(), Date.t(), keyword()) :: {:ok, Tempo.t()} | {:error, term()}
+  @spec resolve_end(fields(), Date.t(), keyword()) ::
+          {:ok, Tempo.t() | DateTime.t() | Moment.t()} | {:error, term()}
   def resolve_end(fields, start, options \\ [])
 
   # Each end of a span was completed against today, independently, so the two
@@ -351,7 +354,7 @@ defmodule LocalizePad.Temporal do
   defp apply_parsed_zone(tempo, nil, _options), do: {:ok, tempo}
 
   defp apply_parsed_zone(tempo, zone_string, options) do
-    case LocalizePad.Temporal.Zones.resolve(zone_string) do
+    case Zones.resolve(zone_string) do
       {:ok, zone} -> in_zone(tempo, zone, options)
       # An unrecognised zone leaves the time as a plain wall-clock value rather
       # than failing the line — the time is still the time.
@@ -562,41 +565,96 @@ defmodule LocalizePad.Temporal do
 
   ### Returns
 
-  * `{:ok, datetime}` on success.
+  * `{:ok, datetime}` for a time of day,
+
+  * `{:ok, moment}`, a `t:LocalizePad.Temporal.Moment.t/0`, for a time on a day
+    the value names, or
 
   * `{:error, reason}` when the value carries no clock time, or the zone is
     not in the loaded timezone database.
 
   """
-  @spec in_zone(Tempo.t(), LocalizePad.Temporal.Zones.t(), keyword()) ::
-          {:ok, DateTime.t()} | {:error, term()}
-  def in_zone(%Tempo{} = tempo, %LocalizePad.Temporal.Zones{name: zone}, options \\ []) do
+  @spec in_zone(Tempo.t(), Zones.t(), keyword()) ::
+          {:ok, DateTime.t() | Moment.t()} | {:error, term()}
+  def in_zone(%Tempo{} = tempo, %Zones{name: zone}, options \\ []) do
     reference = Keyword.get_lazy(options, :reference_date, &Date.utc_today/0)
 
     case to_time(tempo) do
-      {:ok, time} -> anchor(tempo, time, zone, reference)
-      :error -> {:error, :not_a_clock_time}
+      {:ok, time} -> Window.at(reference, time, zone)
+      :error -> moment(tempo, zone)
     end
   end
 
-  # A wall-clock time on a daylight-saving boundary may name two instants or
-  # none. Both are resolved rather than reported, because a notepad answer is
-  # better slightly arbitrary than absent: the earlier of an ambiguous pair,
-  # and the instant just before a gap.
-  defp anchor(tempo, time, zone, reference) do
-    case DateTime.new(date_of(tempo, reference), time, zone) do
-      {:ok, datetime} -> {:ok, datetime}
-      {:ambiguous, first, _second} -> {:ok, first}
-      {:gap, just_before, _just_after} -> {:ok, just_before}
-      {:error, reason} -> {:error, {:unknown_zone, zone, reason}}
+  defp moment(tempo, zone) do
+    with {:ok, time} <- time_on_day(Tempo.hour(tempo), tempo),
+         {:ok, date} <- Tempo.to_date(tempo),
+         {:ok, datetime} <- Window.at(date, time, zone) do
+      {:ok, %Moment{at: datetime}}
     end
   end
 
-  defp date_of(%Tempo{} = tempo, reference) do
-    case Tempo.to_date(tempo) do
-      {:ok, date} -> date
-      _no_date -> reference
-    end
+  defp time_on_day(hour, tempo) when is_integer(hour) do
+    Time.new(hour, Tempo.minute(tempo) || 0, Tempo.second(tempo) || 0)
+  end
+
+  defp time_on_day(_no_hour, _tempo) do
+    {:error, :not_a_clock_time}
+  end
+
+  @doc """
+  What a clock and a calendar in the place show, with the place left out.
+
+  ### Arguments
+
+  * `datetime` - a `t:DateTime.t/0`.
+
+  ### Returns
+
+  * `{:ok, tempo}`, to the minute.
+
+  ### Examples
+
+      iex> {:ok, tempo} = LocalizePad.Temporal.wall_clock(~U[2026-06-15 18:00:00Z])
+      iex> LocalizePad.Temporal.format(tempo, locale: :de)
+      {:ok, "15.06.2026, 18:00"}
+
+  """
+  @spec wall_clock(DateTime.t()) :: {:ok, Tempo.t()} | {:error, term()}
+  def wall_clock(%DateTime{} = datetime) do
+    from_datetime(datetime)
+  end
+
+  @doc """
+  A date's fields without the time zone written after them.
+
+  A trip that starts `March 3, 2026 18:00 GMT+2` starts on the third, and what
+  wants a day has no use for the zone.
+
+  ### Arguments
+
+  * `value` - a temporal token's value, as `resolve/2` takes.
+
+  ### Returns
+
+  * The value, with no time zone.
+
+  ### Examples
+
+      iex> LocalizePad.Temporal.without_zone(%{day: 3, month: 3, time_zone: "+02:00"})
+      %{day: 3, month: 3}
+
+  """
+  @spec without_zone(term()) :: term()
+  def without_zone({:at, day, time}) do
+    {:at, day, without_zone(time)}
+  end
+
+  def without_zone(fields) when is_map(fields) do
+    Map.delete(fields, :time_zone)
+  end
+
+  def without_zone(value) do
+    value
   end
 
   @doc """

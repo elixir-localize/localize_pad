@@ -392,7 +392,7 @@ defmodule LocalizePad.Trip do
   end
 
   defp resolved(fields, options) do
-    with {:ok, tempo} <- Temporal.resolve(fields, options) do
+    with {:ok, tempo} <- Temporal.resolve(Temporal.without_zone(fields), options) do
       Tempo.to_date(tempo)
     end
   end

@@ -27,6 +27,7 @@ defmodule LocalizePad.Temporal.Zones do
   """
 
   alias Localize.DateTime.Timezone
+  alias Localize.TimeZoneDatabase
   alias LocalizePad.{Almanac, Locales}
 
   defstruct [:name]
@@ -34,12 +35,12 @@ defmodule LocalizePad.Temporal.Zones do
   @type t :: %__MODULE__{name: String.t()}
 
   # Names shaped like a zone identifier rather than an English word: an
-  # all-caps abbreviation (`PST`, `JST`), an IANA path (`Asia/Tokyo`), or a CLDR
-  # zone name (`Pacific Time`).
+  # all-caps abbreviation (`PST`, `JST`), an offset (`GMT+2`, `+02:00`), an IANA
+  # path (`Asia/Tokyo`), or a CLDR zone name (`Pacific Time`).
   #
   # The shape test matters for cost as much as for correctness — without it,
   # every word of every line would be handed to the zone resolver.
-  @zone_shaped ~r/^([A-Z]{2,5}|.+\/.+|.*\bTime)$/u
+  @zone_shaped ~r/^([A-Z]{2,5}|(?i:gmt|utc)(\s?[-+−]\d.*)?|[-+−]\d\d:\d\d|.+\/.+|.*\bTime)$/u
 
   @doc """
   Resolves a name to a zone.
@@ -73,6 +74,9 @@ defmodule LocalizePad.Temporal.Zones do
       iex> LocalizePad.Temporal.Zones.resolve("MEZ", :de)
       {:ok, %LocalizePad.Temporal.Zones{name: "Europe/Berlin"}}
 
+      iex> LocalizePad.Temporal.Zones.resolve("GMT+2")
+      {:ok, %LocalizePad.Temporal.Zones{name: "+02:00"}}
+
       iex> LocalizePad.Temporal.Zones.resolve("breakfast")
       :error
 
@@ -99,10 +103,15 @@ defmodule LocalizePad.Temporal.Zones do
     end
   end
 
+  # The name of a fixed offset's zone is the offset, `+02:00`.
+  defp fixed(offset) do
+    %__MODULE__{name: TimeZoneDatabase.fixed_offset_zone(offset)}
+  end
+
   defp named_zone(name, locale) do
     case Timezone.parse_zone(name, locale: locale) do
       {:ok, {:zone, zone, _type}} -> {:ok, %__MODULE__{name: zone}}
-      {:ok, {:offset, 0}} -> {:ok, %__MODULE__{name: "Etc/UTC"}}
+      {:ok, {:offset, offset}} -> {:ok, fixed(offset)}
       _no_zone -> nil
     end
   end

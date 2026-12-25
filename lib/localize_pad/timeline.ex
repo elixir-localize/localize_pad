@@ -48,7 +48,7 @@ defmodule LocalizePad.Timeline do
 
   """
 
-  alias LocalizePad.Temporal.Window
+  alias LocalizePad.Temporal.{Moment, Window}
 
   defmodule Mark do
     @moduledoc """
@@ -166,6 +166,7 @@ defmodule LocalizePad.Timeline do
   end
 
   defp spans(%DateTime{} = at), do: {:ok, [{at, at}]}
+  defp spans(%Moment{at: at}), do: {:ok, [{at, at}]}
 
   defp spans(%Date{} = date) do
     with {:ok, from} <- midnight(date) do

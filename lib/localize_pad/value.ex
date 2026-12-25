@@ -19,6 +19,8 @@ defmodule LocalizePad.Value do
     sigils: [domain: "answers"]
 
   alias Localize.Unit
+  alias LocalizePad.Temporal
+  alias LocalizePad.Temporal.Moment
 
   # Answers are rounded for display while the underlying value keeps full
   # precision, because float conversion produces things like
@@ -117,6 +119,13 @@ defmodule LocalizePad.Value do
       locale: locale_of(options),
       format: :short
     )
+  end
+
+  # A line that names the day is answered with one.
+  def format(%Moment{at: at}, options) do
+    with {:ok, tempo} <- Temporal.wall_clock(at) do
+      Temporal.format(tempo, locale: locale_of(options))
+    end
   end
 
   # A recurrence has no single answer, so the margin gets a summary and the
@@ -275,6 +284,7 @@ defmodule LocalizePad.Value do
   def kind(%Tempo.Duration{}), do: :duration
   def kind(%Localize.Duration{}), do: :duration
   def kind(%DateTime{}), do: :zoned_time
+  def kind(%Moment{}), do: :zoned_time
   def kind(%LocalizePad.Percentage{}), do: :percentage
   def kind(%Money{}), do: :money
   def kind(%LocalizePad.Rate{}), do: :rate

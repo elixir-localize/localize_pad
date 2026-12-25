@@ -182,6 +182,7 @@ defmodule LocalizePad.Sky do
 
   defp date(%{date: fields, zone: zone}, options) do
     fields
+    |> Temporal.without_zone()
     |> Temporal.resolve(reference_date: today(zone, options))
     |> single_day()
   end

@@ -11,17 +11,17 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/localize_pad/value.ex:146
+#: lib/localize_pad/value.ex:155
 #, elixir-autogen, icu-format
 msgid "no"
 msgstr "no"
 
-#: lib/localize_pad/value.ex:145
+#: lib/localize_pad/value.ex:154
 #, elixir-autogen, icu-format
 msgid "yes"
 msgstr "sí"
 
-#: lib/localize_pad/value.ex:318
+#: lib/localize_pad/value.ex:328
 #, elixir-autogen, icu-format
 msgid "{$count} dates · {$listed} …"
 msgstr ""
@@ -92,47 +92,47 @@ msgstr "ese día la Luna no sale allí"
 msgid "the moon does not set there that day"
 msgstr "ese día la Luna no se pone allí"
 
-#: lib/localize_pad/sky.ex:273
+#: lib/localize_pad/sky.ex:274
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "Cuarto creciente"
 
-#: lib/localize_pad/sky.ex:275
+#: lib/localize_pad/sky.ex:276
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "Luna llena"
 
-#: lib/localize_pad/sky.ex:277
+#: lib/localize_pad/sky.ex:278
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "Cuarto menguante"
 
-#: lib/localize_pad/sky.ex:271
+#: lib/localize_pad/sky.ex:272
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "Luna nueva"
 
-#: lib/localize_pad/sky.ex:278
+#: lib/localize_pad/sky.ex:279
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "Luna menguante"
 
-#: lib/localize_pad/sky.ex:276
+#: lib/localize_pad/sky.ex:277
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "Gibosa menguante"
 
-#: lib/localize_pad/sky.ex:272
+#: lib/localize_pad/sky.ex:273
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "Luna creciente"
 
-#: lib/localize_pad/sky.ex:274
+#: lib/localize_pad/sky.ex:275
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "Gibosa creciente"
 
-#: lib/localize_pad/sky.ex:258
+#: lib/localize_pad/sky.ex:259
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · {$lit} iluminada"
