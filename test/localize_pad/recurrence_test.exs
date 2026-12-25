@@ -713,4 +713,125 @@ defmodule LocalizePad.RecurrenceTest do
       assert rule("jeden Montag bis Juni", :de) == "FREQ=WEEKLY;BYDAY=MO;COUNT=5"
     end
   end
+
+  describe "days left out" do
+    test "are taken from every day, in every locale's own words" do
+      for {source, locale} <- [
+            {"every day except Sunday", :en},
+            {"every day but Sunday", :"en-GB"},
+            {"every day except on Sundays", :en},
+            {"every day other than Sunday", :en},
+            {"jeden Tag außer Sonntag", :de},
+            {"jeden Tag bis auf Sonntag", :de},
+            {"tous les jours sauf le dimanche", :fr},
+            {"tous les jours à l’exception du dimanche", :fr},
+            {"todos los días excepto el domingo", :es},
+            {"日曜日以外の毎日", :ja},
+            {"毎日(日曜日を除く)", :ja}
+          ] do
+        assert rule(source, locale) == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA;COUNT=5", source
+      end
+    end
+
+    test "from the working week, and from days that are named" do
+      for source <- [
+            "every weekday except Wednesday",
+            "every Monday to Friday except Wednesday",
+            "every day except Wednesday, Saturday and Sunday"
+          ] do
+        assert rule(source) == "FREQ=WEEKLY;BYDAY=MO,TU,TH,FR;COUNT=5", source
+      end
+    end
+
+    test "and the month is still kept to" do
+      expected = "FREQ=YEARLY;BYMONTH=6;BYDAY=MO,TU,WE,TH,FR,SA;COUNT=5"
+
+      assert rule("every day except Sunday in June") == expected
+      assert rule("every day in June except Sundays") == expected
+    end
+
+    test "but anything else left out is refused rather than ignored" do
+      for source <- [
+            "every day except weekends",
+            "every day except June",
+            "every Monday except in June",
+            "every Monday except the first",
+            "every day except Friday the 13th",
+            "every weekday except Friday the 13th",
+            "every Monday except Monday",
+            "every other day except Sunday"
+          ] do
+        assert matched(source) == :error, source
+      end
+    end
+
+    test "and a `but` that leaves no day out is prose" do
+      assert rule("every Monday but I am busy") == "FREQ=WEEKLY;BYDAY=MO;COUNT=5"
+    end
+  end
+
+  describe "weekdays spaced apart" do
+    test "are read with the count before the day or before the week" do
+      for {source, locale} <- [
+            {"every other Monday", :en},
+            {"every alternate Monday", :"en-GB"},
+            {"every two Mondays", :en},
+            {"every 2 weeks on Monday", :en},
+            {"every second week on Monday", :en},
+            {"every 2nd week on Monday", :en},
+            {"Mondays every other week", :en},
+            {"alle zwei Wochen am Montag", :de},
+            {"jede zweite Woche am Montag", :de},
+            {"toutes les deux semaines le lundi", :fr},
+            {"cada dos lunes", :es},
+            {"隔週月曜日", :ja}
+          ] do
+        assert rule(source, locale) == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=5", source
+      end
+    end
+
+    # An interval counts from the week the rule starts in, so asked on a
+    # Saturday it would pass over the Monday two days on.
+    test "are counted from the first to come" do
+      saturday = ~U[2026-12-26 09:00:00Z]
+
+      assert [~D[2026-12-28], ~D[2027-01-11] | _rest] =
+               dates("every other Monday", reference_datetime: saturday)
+
+      assert [~D[2026-12-28], ~D[2027-01-01], ~D[2027-01-11] | _rest] =
+               dates("every other Monday and Friday", reference_datetime: saturday)
+
+      assert [~D[2027-01-04], ~D[2027-03-01] | _rest] =
+               dates("first Monday of every other month", reference_datetime: saturday)
+    end
+
+    test "and a position keeps to the period it is in" do
+      assert rule("first Monday of every quarter") ==
+               "FREQ=MONTHLY;BYMONTH=1,4,7,10;BYDAY=1MO;COUNT=5"
+
+      assert rule("last weekday of every quarter") ==
+               "FREQ=MONTHLY;BYMONTH=3,6,9,12;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=5"
+
+      assert rule("first Monday of every year") == "FREQ=YEARLY;BYDAY=1MO;COUNT=5"
+    end
+
+    test "but a position in front of a weekday is still one in the month" do
+      assert rule("every second Monday") == "FREQ=MONTHLY;BYDAY=2MO;COUNT=5"
+    end
+
+    test "and what no one rule says is refused" do
+      for source <- [
+            "every other workday",
+            "every 2 working days",
+            "every other Friday the 13th",
+            "every Monday and every other Friday"
+          ] do
+        assert matched(source) == :error, source
+      end
+    end
+  end
+
+  test "a Japanese joining word is parted from the day the dictionary gives it" do
+    assert rule("毎週月曜日と金曜日", :ja) == "FREQ=WEEKLY;BYDAY=MO,FR;COUNT=5"
+  end
 end

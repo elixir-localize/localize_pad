@@ -66,6 +66,11 @@ defmodule LocalizePad.Temporal.Recurrence do
   Several weekdays are read together, as a list or a span: `every Monday and
   Wednesday`, `jeden Montag bis Freitag`, `毎週月水金`.
 
+  Weekdays may be left out, `every day except Sunday`, and spaced apart, `every
+  other Monday` or `every 2 weeks on Monday`, counted from the first one to
+  come. What no one rule can say is refused: `every other working day`, or
+  `every Monday except the first`.
+
   ## Japanese needs no spaces
 
   `毎週月曜日` is one run of characters that the tokenizer segments into 毎週
@@ -81,7 +86,7 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   alias LocalizePad.Almanac.Months
   alias LocalizePad.{Lexicon, Token}
-  alias LocalizePad.Temporal.Recurrence.WeekdayList
+  alias LocalizePad.Temporal.Recurrence.{Excluded, WeekdayList}
 
   # Enough occurrences to answer "when is the next one" and see the pattern,
   # few enough to render in a margin. A stated year bounds it instead.
@@ -93,7 +98,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   # `LocalizePad.Temporal.Workdays`, which asks CLDR; a recurrence rule has to
   # name the days in the rule itself, and RFC 5545 has nowhere to say "the
   # working week" instead.
-  @working_week "MO,TU,WE,TH,FR"
+  @working_week [1, 2, 3, 4, 5]
 
   # An ordinal written in digits — `4th`, `13th`. No locale spells these, and
   # the tokenizer no longer hands them over on their own: Calendrical 2 reads
@@ -107,7 +112,8 @@ defmodule LocalizePad.Temporal.Recurrence do
   # names that unit in their locale — `every month`, `jeden Monat`, `chaque
   # mois`, `cada mes` — and no period vocabulary is written here. A quarter,
   # a decade and a century have no frequency of their own in RFC 5545 and are
-  # a longer interval of one that does.
+  # a longer interval of one that does. The quarter keeps its name until the
+  # rule is written, since its first Monday is not that of any third month.
   #
   # Nothing shorter than a day: a recurrence here answers with dates, and the
   # phrase is counted from a date with no time of day in it, so `every hour`
@@ -117,7 +123,7 @@ defmodule LocalizePad.Temporal.Recurrence do
     "week" => {"WEEKLY", 1},
     "month" => {"MONTHLY", 1},
     "year" => {"YEARLY", 1},
-    "quarter" => {"MONTHLY", 3},
+    "quarter" => {"QUARTERLY", 1},
     "decade" => {"YEARLY", 10},
     "century" => {"YEARLY", 100}
   }
@@ -159,7 +165,7 @@ defmodule LocalizePad.Temporal.Recurrence do
     words = words(tokens, lexicon_locale(locale))
 
     if recurring?(words, tokens, lexicon_locale(locale)) do
-      build(words, tokens, locale, options)
+      build(tokens, locale, options)
     else
       :error
     end
@@ -220,45 +226,110 @@ defmodule LocalizePad.Temporal.Recurrence do
     end
   end
 
-  defp build(words, tokens, locale, options) do
-    with {:ok, rule} <- rule(words, tokens, locale) do
-      {:ok, {:recurrence, bound(rule, words, tokens), start_date(tokens, options)}}
+  defp build(tokens, locale, options) do
+    lexicon = lexicon_locale(locale)
+    {spacing, spent} = find_spacing(tokens, locale, lexicon)
+
+    with {:ok, facts} <- facts(spend(tokens, spent), spacing, locale, lexicon),
+         {:ok, {frequency, parts}} <- compose(facts),
+         {:ok, frequency, interval} <- space(frequency, facts) do
+      from = start_date(tokens, options)
+      rule = bound(write(frequency, interval, parts), tokens)
+
+      {:ok, {:recurrence, rule, anchor(from, frequency, interval, parts)}}
     end
   end
 
-  defp rule(words, tokens, locale) do
-    words = WeekdayList.split(words, locale)
-    {month, month_words} = find_month(words, tokens, locale)
+  # The word that says how far apart the occurrences fall is spent on that:
+  # `every second week on Friday` is no second Friday.
+  defp spend(tokens, nil) do
+    tokens
+  end
 
-    # A Japanese month is a number and its counter — `11月` — and CLDR's
-    # abbreviation for Monday is that same counter on its own. Once the pair
-    # has been read as November its words are spent, so they are blanked
-    # before the weekday is looked for. Left in, `11月の第4木曜日` found
-    # Monday inside November, which put the weekday before the ordinal and
-    # answered with the 4th of every month instead of the 4th Thursday.
-    remaining = blank(words, month_words)
+  defp spend(tokens, index) do
+    List.update_at(tokens, index, &%{&1 | kind: :word, value: "", source: ""})
+  end
 
-    lexicon = lexicon_locale(locale)
-    {ordinal, ordinal_position} = find_ordinal(remaining, tokens, lexicon)
-    {days, weekday_position} = WeekdayList.find(remaining, locale, lexicon)
+  defp facts(tokens, spacing, locale, lexicon) do
+    words = tokens |> words(lexicon) |> WeekdayList.split(locale)
 
-    compose(%{
-      days: Enum.map(days, &Map.fetch!(@weekday_codes, &1)),
-      month: kept_to(month, month_words, words, lexicon),
-      ordinal: ordinal,
-      # Whether the ordinal names a position or a day of the month comes down
-      # to where it sits. `4th Thursday` puts it before the weekday and means
-      # the fourth one; `Friday the 13th` puts it after and means the 13th day.
-      trailing?: !!(ordinal && weekday_position && ordinal_position > weekday_position),
-      weekdays?: weekday?(remaining, lexicon),
-      coarser_period?: coarser_period?(tokens),
-      # The lexicon locale, not the sheet's: `en-GB` has no vocabulary of its
-      # own and reads English's, exactly as the ordinal and the weekday above
-      # do. Given the tag as it stands, `every second week` and `隔月` were
-      # read in `en` and `ja` and nowhere else — the sheet's default locale
-      # here is `en-GB`, so the app's own default read neither.
-      period: find_period(tokens, lexicon)
-    })
+    with {:ok, words, excluded, exception_position} <- Excluded.split(words, locale, lexicon) do
+      {month, month_words} = find_month(words, tokens, locale)
+
+      # A Japanese month is a number and its counter — `11月` — and CLDR's
+      # abbreviation for Monday is that same counter on its own. Once the pair
+      # has been read as November its words are spent, so they are blanked
+      # before the weekday is looked for. Left in, `11月の第4木曜日` found
+      # Monday inside November, which put the weekday before the ordinal and
+      # answered with the 4th of every month instead of the 4th Thursday.
+      remaining = blank(words, month_words)
+
+      {ordinal, ordinal_position} = find_ordinal(remaining, tokens, lexicon)
+      {days, weekday_position} = WeekdayList.find(remaining, locale, lexicon)
+
+      without(
+        %{
+          days: days,
+          month: kept_to(month, month_words, words, lexicon),
+          ordinal: ordinal,
+          # Whether the ordinal names a position or a day of the month comes
+          # down to where it sits. `4th Thursday` puts it before the weekday
+          # and means the fourth one; `Friday the 13th` puts it after and means
+          # the 13th day.
+          trailing?: !!(ordinal && weekday_position && ordinal_position > weekday_position),
+          working: working(remaining, lexicon),
+          coarser_period?: coarser_period?(tokens),
+          names_a_month?: Enum.any?(tokens, &(&1.kind == :unit and &1.value == "month")),
+          spacing: spacing
+        },
+        excluded,
+        # `every Monday except Friday the 13th` leaves out one date and not a
+        # weekday, which no rule here says.
+        !!(ordinal && exception_position && ordinal_position > exception_position)
+      )
+    end
+  end
+
+  defp working(words, lexicon) do
+    if Enum.any?(words, &Lexicon.weekday?(&1, lexicon)) do
+      @working_week
+    else
+      []
+    end
+  end
+
+  # The facts with the days left out taken from the days the line is about,
+  # whichever way it says which those are.
+  defp without(facts, [], _dated?) do
+    {:ok, facts}
+  end
+
+  defp without(_facts, _excluded, true) do
+    :error
+  end
+
+  defp without(%{days: [_ | _] = days} = facts, excluded, _dated?) do
+    left(%{facts | days: days -- excluded}, :days)
+  end
+
+  defp without(%{working: [_ | _] = working} = facts, excluded, _dated?) do
+    left(%{facts | working: working -- excluded}, :working)
+  end
+
+  defp without(%{spacing: {"DAILY", 1}, ordinal: nil} = facts, excluded, _dated?) do
+    left(%{facts | days: Enum.to_list(1..7) -- excluded, spacing: nil}, :days)
+  end
+
+  defp without(_facts, _excluded, _dated?) do
+    :error
+  end
+
+  defp left(facts, kind) do
+    if Enum.empty?(Map.fetch!(facts, kind)) do
+      :error
+    else
+      {:ok, facts}
+    end
   end
 
   # The month the line keeps to, which is not one it runs up to: `every Monday
@@ -293,7 +364,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   # `every Friday the 13th` — day 13 of each month, kept only when it is a
   # Friday. `BYDAY` filters rather than selects once `BYMONTHDAY` is present.
   defp compose(%{days: [weekday], ordinal: day, trailing?: true}) when is_integer(day) do
-    {:ok, "FREQ=MONTHLY;BYMONTHDAY=#{day};BYDAY=#{weekday}"}
+    {:ok, {"MONTHLY", "BYMONTHDAY=#{day};BYDAY=#{by_day([weekday])}"}}
   end
 
   # `every Monday and Friday the 13th` may mean every Monday as well, which no
@@ -325,36 +396,52 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   # `4th Thursday of November` — Thanksgiving, as a rule.
   defp compose(%{days: [_ | _] = days, month: month, ordinal: ordinal})
-       when is_integer(month) and is_integer(ordinal) do
-    {:ok, "FREQ=YEARLY;BYMONTH=#{month};BYDAY=#{by_day(days, ordinal)}"}
+       when not is_nil(month) and is_integer(ordinal) do
+    {:ok, {"YEARLY", "BYMONTH=#{month};BYDAY=#{by_day(days, ordinal)}"}}
   end
 
   # `last working day of June` — the working days of June, then the last.
-  defp compose(%{ordinal: ordinal, month: month, weekdays?: true})
-       when is_integer(ordinal) and is_integer(month) do
-    {:ok, "FREQ=YEARLY;BYMONTH=#{month};BYDAY=#{@working_week};BYSETPOS=#{ordinal}"}
+  defp compose(%{ordinal: ordinal, month: month, working: [_ | _] = working})
+       when is_integer(ordinal) and not is_nil(month) do
+    {:ok, {"YEARLY", "BYMONTH=#{month};BYDAY=#{by_day(working)};BYSETPOS=#{ordinal}"}}
+  end
+
+  # The first Monday of a quarter is in its first month, and the last in its
+  # last.
+  defp compose(%{spacing: {"QUARTERLY", 1}, ordinal: ordinal, trailing?: false} = facts)
+       when is_integer(ordinal) do
+    months =
+      if ordinal > 0 do
+        "1,4,7,10"
+      else
+        "3,6,9,12"
+      end
+
+    with {:ok, {frequency, parts}} <- compose(%{facts | spacing: nil}) do
+      {:ok, {frequency, "BYMONTH=#{months};#{parts}"}}
+    end
   end
 
   # `last weekday of every month` — every weekday expanded, then the last.
-  defp compose(%{ordinal: ordinal, weekdays?: true}) when is_integer(ordinal) do
-    {:ok, "FREQ=MONTHLY;BYDAY=#{@working_week};BYSETPOS=#{ordinal}"}
+  defp compose(%{ordinal: ordinal, working: [_ | _] = working}) when is_integer(ordinal) do
+    {:ok, {"MONTHLY", "BYDAY=#{by_day(working)};BYSETPOS=#{ordinal}"}}
   end
 
   # `first Monday and Friday of the month` is the first of each.
   defp compose(%{days: [_ | _] = days, ordinal: ordinal}) when is_integer(ordinal) do
-    {:ok, "FREQ=MONTHLY;BYDAY=#{by_day(days, ordinal)}"}
+    {:ok, {"MONTHLY", "BYDAY=#{by_day(days, ordinal)}"}}
   end
 
   # `every Monday in June` — every Monday, but only in that month. Without
   # this the month was read and then dropped: the phrase fell through to the
   # weekly rule below and answered with the next five Mondays from today,
   # which is a plausible-looking answer to a question nobody asked.
-  defp compose(%{days: [_ | _] = days, month: month}) when is_integer(month) do
-    {:ok, "FREQ=YEARLY;BYMONTH=#{month};BYDAY=#{by_day(days)}"}
+  defp compose(%{days: [_ | _] = days, month: month}) when not is_nil(month) do
+    {:ok, {"YEARLY", "BYMONTH=#{month};BYDAY=#{by_day(days)}"}}
   end
 
   defp compose(%{days: [_ | _] = days}) do
-    {:ok, "FREQ=WEEKLY;BYDAY=#{by_day(days)}"}
+    {:ok, {"WEEKLY", "BYDAY=#{by_day(days)}"}}
   end
 
   # `every workday` — the working week, Monday to Friday. Two phrasings reach
@@ -383,13 +470,13 @@ defmodule LocalizePad.Temporal.Recurrence do
   # as it is for `every workday`. And it cannot be adjacency to the weekday
   # word either, because French and Spanish put the qualifier behind the noun
   # — `jour ouvrable`, `día laborable` — where English puts it in front.
-  defp compose(%{weekdays?: true, coarser_period?: false, month: month})
-       when is_integer(month) do
-    {:ok, "FREQ=YEARLY;BYMONTH=#{month};BYDAY=#{@working_week}"}
+  defp compose(%{working: [_ | _] = working, coarser_period?: false, month: month})
+       when not is_nil(month) do
+    {:ok, {"YEARLY", "BYMONTH=#{month};BYDAY=#{by_day(working)}"}}
   end
 
-  defp compose(%{weekdays?: true, coarser_period?: false}) do
-    {:ok, "FREQ=WEEKLY;BYDAY=#{@working_week}"}
+  defp compose(%{working: [_ | _] = working, coarser_period?: false}) do
+    {:ok, {"WEEKLY", "BYDAY=#{by_day(working)}"}}
   end
 
   # `every month` — a period with nothing else said about it repeats on its
@@ -399,22 +486,114 @@ defmodule LocalizePad.Temporal.Recurrence do
   # weekday of it rather than simply monthly.
   #
   # A day may be kept to a month, as `every day in June` is.
-  defp compose(%{period: {"DAILY", 1}, month: month, weekdays?: false}) when is_integer(month) do
-    {:ok, "FREQ=DAILY;BYMONTH=#{month}"}
+  defp compose(%{spacing: {"DAILY", _interval}, month: month, working: []})
+       when not is_nil(month) do
+    {:ok, {"DAILY", "BYMONTH=#{month}"}}
   end
 
-  defp compose(%{period: {frequency, 1}, weekdays?: false}) do
-    {:ok, "FREQ=#{frequency}"}
+  defp compose(%{spacing: {frequency, _interval}, working: []}) do
+    {:ok, {frequency, ""}}
   end
 
-  defp compose(%{period: {frequency, interval}, weekdays?: false}) when interval > 1 do
-    {:ok, "FREQ=#{frequency};INTERVAL=#{interval}"}
+  defp compose(_facts) do
+    :error
   end
 
-  defp compose(_facts), do: :error
+  # How often the rule comes round, from how often its days do and how far
+  # apart the line says they fall. The two have to be of a kind: a rule cannot
+  # say every other working day, so that is refused rather than answered with
+  # each of them.
+  defp space(frequency, %{spacing: nil}) do
+    {:ok, frequency, 1}
+  end
+
+  defp space(frequency, %{spacing: {frequency, interval}}) do
+    {:ok, frequency, interval}
+  end
+
+  # `first Monday of every year` is one in the year and not one in each month,
+  # unless the line names the month as well.
+  defp space("MONTHLY", %{
+         spacing: {"YEARLY", interval},
+         ordinal: ordinal,
+         trailing?: false,
+         names_a_month?: false
+       })
+       when is_integer(ordinal) do
+    {:ok, "YEARLY", interval}
+  end
+
+  # `every other Monday in June` counts weeks and keeps to the month.
+  defp space("YEARLY", %{spacing: {"WEEKLY", interval}, ordinal: nil}) when interval > 1 do
+    {:ok, "WEEKLY", interval}
+  end
+
+  # Composed with the months of the quarter in it, which is all it needs.
+  defp space("MONTHLY", %{spacing: {"QUARTERLY", 1}, ordinal: ordinal, trailing?: false})
+       when is_integer(ordinal) do
+    {:ok, "MONTHLY", 1}
+  end
+
+  defp space(_frequency, %{spacing: {"QUARTERLY", _interval}}) do
+    :error
+  end
+
+  defp space(frequency, %{spacing: {_period, 1}}) do
+    {:ok, frequency, 1}
+  end
+
+  defp space(_frequency, _facts) do
+    :error
+  end
+
+  defp write("QUARTERLY", interval, parts) do
+    write("MONTHLY", 3 * interval, parts)
+  end
+
+  defp write(frequency, interval, parts) do
+    spaced =
+      if interval > 1 do
+        "INTERVAL=#{interval}"
+      else
+        ""
+      end
+
+    ["FREQ=#{frequency}", spaced, parts]
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.join(";")
+  end
+
+  # RFC 5545 counts an interval from the week or month the rule starts in, so
+  # `every other Monday` asked on a Saturday passed over the Monday two days
+  # on. It is counted from the first date the line names instead.
+  defp anchor(from, frequency, interval, parts) when interval > 1 and parts != "" do
+    once = write(frequency, 1, parts) <> ";COUNT=1"
+
+    case occurrences(once, from) do
+      {:ok, set} -> first_date(Tempo.IntervalSet.members(set), from)
+      {:error, _reason} -> from
+    end
+  end
+
+  defp anchor(from, _frequency, _interval, _parts) do
+    from
+  end
+
+  defp first_date([first | _rest], from) do
+    start = Tempo.Interval.from(first)
+
+    case Tempo.to_date(start) do
+      {:ok, date} -> date
+      _no_date -> from
+    end
+  end
+
+  defp first_date([], from) do
+    from
+  end
 
   defp by_day(days, ordinal \\ "") do
-    Enum.map_join(days, ",", &"#{ordinal}#{&1}")
+    Enum.map_join(days, ",", &"#{ordinal}#{Map.fetch!(@weekday_codes, &1)}")
   end
 
   # The frequency the line repeats at, read from the unit of time in it.
@@ -437,6 +616,80 @@ defmodule LocalizePad.Temporal.Recurrence do
     |> Enum.any?(&(elem(&1, 0) != "DAILY"))
   end
 
+  # How often the line repeats, and the token that says how far apart when one
+  # does. A count stands in front of the period, `every 2 weeks on Monday`, or
+  # of the weekday itself, `every other Monday`.
+  defp find_spacing(tokens, locale, lexicon) do
+    period = find_period(tokens, lexicon)
+
+    case period || {nil, nil} do
+      {{_frequency, interval}, _spent} when interval > 1 -> period
+      other -> weekday_spacing(tokens, locale, lexicon) || other
+    end
+  end
+
+  # Only the first day named may be spaced apart, since the rest of its list
+  # goes with it. `every Monday and every other Friday` is two rules, and the
+  # frequency given it is one that no rule has.
+  defp weekday_spacing(tokens, locale, lexicon) do
+    spacings =
+      for {token, index} <- Enum.with_index(tokens),
+          frequency = weekday_frequency(token, locale, lexicon) do
+        {frequency, weekday_interval(tokens, index, lexicon)}
+      end
+
+    case Enum.split_while(spacings, &(not spaced_apart?(&1))) do
+      {_together, []} -> nil
+      {[], [{frequency, {interval, spent}} | _rest]} -> {{frequency, interval}, spent}
+      {_together, [{_frequency, {interval, spent}} | _rest]} -> {{"MIXED", interval}, spent}
+    end
+  end
+
+  defp spaced_apart?({_frequency, {interval, _spent}}) do
+    interval > 1
+  end
+
+  defp spaced_apart?({_frequency, nil}) do
+    false
+  end
+
+  # Mondays come round by the week and working days by the day.
+  defp weekday_frequency(token, locale, lexicon) do
+    word =
+      [token]
+      |> words(lexicon)
+      |> List.first("")
+
+    cond do
+      Lexicon.weekday?(word, lexicon) -> "DAILY"
+      WeekdayList.weekday?(String.trim_trailing(word, ","), locale) -> "WEEKLY"
+      true -> nil
+    end
+  end
+
+  # A word that is a position is one in front of a weekday: `every second
+  # Monday` is the second of the month, where `every second week` is every
+  # other.
+  defp weekday_interval(tokens, index, lexicon) do
+    if position?(preceding(tokens, index - 1), lexicon) do
+      nil
+    else
+      interval_before(tokens, index, lexicon)
+    end
+  end
+
+  defp position?(%Token{kind: :ordinal}, _lexicon) do
+    true
+  end
+
+  defp position?(%Token{source: source}, lexicon) do
+    match?({:ok, _position}, Lexicon.ordinal(String.downcase(source), lexicon))
+  end
+
+  defp position?(nil, _lexicon) do
+    false
+  end
+
   defp find_period(tokens, locale) do
     tokens
     |> Enum.with_index()
@@ -456,7 +709,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   # round.
   defp period_at({%Token{kind: :word} = token, _index}, _tokens, locale) do
     case Lexicon.period(String.downcase(token.source), locale) do
-      {:ok, {unit, interval}} -> scaled(Map.get(@frequencies, unit), interval)
+      {:ok, {unit, interval}} -> scaled(Map.get(@frequencies, unit), {interval, nil})
       :error -> nil
     end
   end
@@ -465,16 +718,16 @@ defmodule LocalizePad.Temporal.Recurrence do
     nil
   end
 
-  defp scaled({frequency, step}, interval) when is_integer(interval) do
-    {frequency, step * interval}
+  defp scaled({frequency, step}, {interval, spent}) do
+    {{frequency, step * interval}, spent}
   end
 
   defp scaled(_frequency, _interval) do
     nil
   end
 
-  # How many periods apart the occurrences fall, or `nil` when the line does
-  # not say that the period repeats at all.
+  # How many periods apart the occurrences fall and the token that says so, or
+  # `nil` when the line does not say that the period repeats at all.
   #
   # The marker has to stand immediately in front of the unit, or in front of
   # a count that multiplies it, and that adjacency is doing real work rather
@@ -497,8 +750,8 @@ defmodule LocalizePad.Temporal.Recurrence do
     repeats = count(preceding(tokens, index - 1), locale)
 
     cond do
-      marker_ends_at?(tokens, index - 1, locale) -> 1
-      repeats && marker_ends_at?(tokens, index - 2, locale) -> repeats
+      marker_ends_at?(tokens, index - 1, locale) -> {1, nil}
+      repeats && marker_ends_at?(tokens, index - 2, locale) -> {repeats, index - 1}
       true -> nil
     end
   end
@@ -529,6 +782,10 @@ defmodule LocalizePad.Temporal.Recurrence do
   end
 
   defp count(%Token{kind: :number, value: value}, _locale) when is_integer(value) and value > 0 do
+    value
+  end
+
+  defp count(%Token{kind: :ordinal, value: value}, _locale) when value > 1 do
     value
   end
 
@@ -618,8 +875,6 @@ defmodule LocalizePad.Temporal.Recurrence do
     end)
   end
 
-  defp weekday?(words, locale), do: Enum.any?(words, &Lexicon.weekday?(&1, locale))
-
   # The lexicon is keyed by language, so a regional tag reads its parent's
   # vocabulary rather than falling all the way back to English.
   defp lexicon_locale(locale) do
@@ -632,7 +887,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   end
 
   # A stated year bounds the rule to that year; otherwise take a handful.
-  defp bound(rule, _words, tokens) do
+  defp bound(rule, tokens) do
     case find_year(tokens) do
       nil -> "#{rule};COUNT=#{@default_count}"
       year -> "#{rule};UNTIL=#{year}-12-31"

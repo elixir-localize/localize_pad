@@ -25,6 +25,28 @@ defmodule LocalizePad.Temporal.Recurrence.WeekdayList do
     words
     |> Enum.flat_map(&String.split(&1, @comma, trim: true))
     |> Enum.flat_map(&split_word(&1, locale))
+    |> restore(locale)
+  end
+
+  # The Japanese dictionary has `と金`, a piece in shogi, so `月曜日と金曜日`
+  # arrives as `月曜日`, `と金` and `曜日`. The joining word is parted from the
+  # day it has taken the front of.
+  defp restore([word, next | rest], locale) do
+    {opening, last} = String.split_at(word, -1)
+
+    if parted?(opening, last <> next, next, locale) do
+      [opening, last <> next | restore(rest, locale)]
+    else
+      [word | restore([next | rest], locale)]
+    end
+  end
+
+  defp restore(words, _locale) do
+    words
+  end
+
+  defp parted?(opening, day, next, locale) do
+    weekday?(day, locale) and link(opening, locale) != :error and link(next, locale) == :error
   end
 
   @doc false
@@ -33,15 +55,38 @@ defmodule LocalizePad.Temporal.Recurrence.WeekdayList do
   def find(words, locale, lexicon_locale) do
     {before, rest} = Enum.split_while(words, &(not weekday?(&1, locale)))
 
-    case next_day(rest, locale) do
-      {:ok, day, rest} ->
-        days = collect(rest, [day], locale, lexicon_locale)
-
-        {Enum.sort(Enum.uniq(days)), length(before)}
-
-      :error ->
-        {[], nil}
+    case take(rest, locale, lexicon_locale) do
+      {:ok, days, _used} -> {days, length(before)}
+      :error -> {[], nil}
     end
+  end
+
+  # The list the words open with, after any words that join, and how many of
+  # them it takes.
+  @doc false
+  @spec take([String.t()], Locales.locale(), Locales.locale()) ::
+          {:ok, [1..7], non_neg_integer()} | :error
+  def take(words, locale, lexicon_locale) do
+    {_links, rest} = take_links(words, lexicon_locale, [])
+
+    with {:ok, day, rest} <- next_day(rest, locale) do
+      {days, rest} = collect(rest, [day], locale, lexicon_locale)
+
+      {:ok, Enum.sort(Enum.uniq(days)), length(words) - length(rest)}
+    end
+  end
+
+  # Whether a word may stand in a list, as a day or between two.
+  @doc false
+  @spec part?(String.t(), Locales.locale(), Locales.locale()) :: boolean()
+  def part?(word, locale, lexicon_locale) do
+    weekday?(word, locale) or link(word, lexicon_locale) != :error
+  end
+
+  @doc false
+  @spec weekday?(String.t(), Locales.locale()) :: boolean()
+  def weekday?(word, locale) do
+    match?({:ok, _day}, Weekdays.resolve(word, locale))
   end
 
   # `days` holds the days read so far, the latest first, since that is the one
@@ -54,7 +99,7 @@ defmodule LocalizePad.Temporal.Recurrence.WeekdayList do
         collect(rest, reached(latest, day, links) ++ days, locale, lexicon_locale)
 
       :error ->
-        days
+        {days, words}
     end
   end
 
@@ -133,9 +178,5 @@ defmodule LocalizePad.Temporal.Recurrence.WeekdayList do
 
   defp weekdays_in(_pieces, _locale) do
     nil
-  end
-
-  defp weekday?(word, locale) do
-    match?({:ok, _day}, Weekdays.resolve(word, locale))
   end
 end

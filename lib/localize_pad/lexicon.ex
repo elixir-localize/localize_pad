@@ -201,15 +201,30 @@ defmodule LocalizePad.Lexicon do
       # counting; the spelled numbers that do the same job — `second`, `two`
       # — are generated from CLDR and need no entry. See `build_recurrence/1`.
       intervals: %{"other" => 2, "alternate" => 2},
+      # The words that may stand between two weekdays: those that add another,
+      # articles among them, and those that run from one to the other.
+      links: %{join: ["and", "or", "on", "the"], span: ["to", "through", "thru", "until", "till"]},
+      # The words that leave days out. Those under `maybe` do it only in front of
+      # a weekday, and Japanese writes its own `after` the days.
+      exceptions: %{
+        before: [
+          "except",
+          "except for",
+          "excluding",
+          "other than",
+          "apart from",
+          "aside from",
+          "but not",
+          "with the exception of"
+        ],
+        maybe: ["but", "not", "without"]
+      },
       # `business` and `working` qualify the day rather than naming it, which
       # is why they stand alone here: `business day` and `working day` are
       # read from the one word, as `jour ouvrable` and `día laborable` are
       # below. The working week is every locale's, so each carries its own
       # synonyms — German both Werktag and Arbeitstag, Spanish both laborable
       # and hábil.
-      # The words that may stand between two weekdays: those that add another,
-      # articles among them, and those that run from one to the other.
-      links: %{join: ["and", "or", "on", "the"], span: ["to", "through", "thru", "until", "till"]},
       weekday: ["workday", "workdays", "weekday", "weekdays", "business", "working"],
       # Word sets, each of which must appear in full. `day` and `week` together
       # catch "what day of the week is…" without claiming either word alone.
@@ -225,6 +240,10 @@ defmodule LocalizePad.Lexicon do
       # `jeden Montag`, `alle zwei Wochen`.
       every: ["jeden", "jede", "jedes", "alle"],
       intervals: %{},
+      exceptions: %{
+        before: ["außer", "ausser", "ausgenommen", "bis auf", "mit ausnahme von", "aber nicht"],
+        maybe: ["ohne", "nicht"]
+      },
       links: %{join: ["und", "oder", "sowie", "am", "den"], span: ["bis"]},
       weekday: ["werktag", "werktage", "arbeitstag", "arbeitstage"],
       day_of_week: [["wochentag"]],
@@ -247,6 +266,19 @@ defmodule LocalizePad.Lexicon do
       intervals: %{},
       # `jour ouvrable` and `jour ouvré` are two words each and the marker only
       # needs the one that carries the meaning.
+      exceptions: %{
+        before: [
+          "sauf",
+          "excepté",
+          "hormis",
+          "à part",
+          "à l'exception de",
+          "à l'exception du",
+          "à l'exception des",
+          "mais pas"
+        ],
+        maybe: ["pas"]
+      },
       links: %{
         join: ["et", "ou", "le", "les"],
         span: ["à", "au", "aux", "jusqu'à", "jusqu'au", "jusqu'en"]
@@ -269,6 +301,18 @@ defmodule LocalizePad.Lexicon do
       # article, exactly as French does above.
       every: ["cada", "todos", "todas", "todos los", "todas las"],
       intervals: %{},
+      exceptions: %{
+        before: [
+          "excepto",
+          "salvo",
+          "a excepción de",
+          "a excepción del",
+          "con excepción de",
+          "con excepción del",
+          "pero no"
+        ],
+        maybe: ["menos"]
+      },
       links: %{join: ["y", "e", "o", "u", "el", "los"], span: ["a", "al", "hasta"]},
       weekday: ["laborable", "laborables", "hábil", "hábiles"],
       day_of_week: [["día", "semana"]],
@@ -313,6 +357,7 @@ defmodule LocalizePad.Lexicon do
         "隔月" => {"month", 2},
         "隔年" => {"year", 2}
       },
+      exceptions: %{after: ["以外", "を 除く", "を 除 い て", "を 除い て", "を 除 き", "を 除き"]},
       links: %{join: ["と", "や", "か"], span: ["から"]},
       weekday: ["平日", "営業日"],
       # The segmenter splits 何曜日 into 何 and 曜日, so the set is the pair.
@@ -1304,6 +1349,7 @@ defmodule LocalizePad.Lexicon do
       List.flatten(recurrence.day_of_week),
       Map.keys(recurrence.ordinals),
       recurrence.links |> Map.values() |> List.flatten(),
+      recurrence.exceptions |> Map.values() |> List.flatten() |> Enum.flat_map(&String.split/1),
       @aggregates |> Map.get(language, @aggregates.en) |> Map.values() |> List.flatten(),
       Map.get(@preferences, language, @preferences.en),
       @usages |> Map.get(language, @usages.en) |> Map.keys(),
@@ -1620,6 +1666,40 @@ defmodule LocalizePad.Lexicon do
       word in links.span -> {:ok, :span}
       true -> :error
     end
+  end
+
+  @doc """
+  Returns the phrases that leave days out of a recurrence.
+
+  ### Arguments
+
+  * `locale` - a locale identifier. Locales without an authored table fall
+    back to `:en`.
+
+  ### Returns
+
+  * A list of `{words, kind}`, the longest phrase first. `kind` is `:before`
+    for a phrase written in front of the days it leaves out, `:after` for one
+    written behind them, and `:maybe` for one that leaves days out only when a
+    weekday follows it.
+
+  ### Examples
+
+      iex> {["except"], :before} in LocalizePad.Lexicon.exceptions(:en)
+      true
+
+      iex> LocalizePad.Lexicon.exceptions(:ja) |> List.last()
+      {["以外"], :after}
+
+  """
+  @spec exceptions(Locales.locale()) :: [{[String.t()], :before | :after | :maybe}]
+  def exceptions(locale \\ :en) do
+    phrases =
+      for {kind, phrases} <- recurrence(locale).exceptions, phrase <- phrases do
+        {String.split(phrase), kind}
+      end
+
+    Enum.sort_by(phrases, fn {words, _kind} -> length(words) end, :desc)
   end
 
   @doc """
