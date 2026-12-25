@@ -88,7 +88,7 @@ That independence is internal rather than a public extension point: it is what l
 
 ### `reckon` — the expression engine
 
-* **The language** — `Lexicon` and `Lexicon.Tables`, the per-locale operator words.
+* **The language** — `Lexicon`, `Lexicon.Tables` and `Lexicon.Words`, the per-locale operator words.
 
 * **Reading a line** — `Tokenizer`, `Token`, `Parser`, `Evaluator`, `Value`, `Line`, `Sheet`, `Refusal`, `Highlight`.
 
@@ -112,7 +112,7 @@ The test to apply to any module in doubt: could an app that never evaluates an e
 
 ## Locale data is loaded at run time, not baked at compile time
 
-[locales/baked.ex:21](../lib/localize_pad/locales/baked.ex:21) reads `Application.compile_env(:localize, :supported_locales, [:en])`, and ten compile-time tables are built from the result. That is right for an application, which owns its own configuration. It is wrong for a library, and the usual escape — a backend module the consumer defines with `use` — is **rejected**: it moves the compile-time work into the consumer's build, and it is a decade-proven maintenance burden rather than a theory (Kip, 2026-12-11, from maintaining exactly that pattern in `ex_cldr`).
+`LocalizePad.Locales.Baked`, gone since 2026-12-26, read `Application.compile_env(:localize, :supported_locales, [:en])`, and ten compile-time tables were built from the result. That is right for an application, which owns its own configuration. It is wrong for a library, and the usual escape — a backend module the consumer defines with `use` — is **rejected**: it moves the compile-time work into the consumer's build, and it is a decade-proven maintenance burden rather than a theory (Kip, 2026-12-11, from maintaining exactly that pattern in `ex_cldr`).
 
 So `almanac` has no `use`, no backend module and no `compile_env`. Its API is plain functions, and the locale is an argument:
 
@@ -121,7 +121,7 @@ iex> Almanac.Zones.resolve("Reykjavík", :de)
 {:ok, "Atlantic/Reykjavik"}
 ```
 
-The data behind those functions is built at run time and owned by a supervised process, which is the same shape `localize` itself uses — its locale data sits behind `Localize.Locale.Loader` and cannot be read until its application has started, which is why every compile-time table here currently calls `Application.ensure_all_started(:localize)` first.
+The data behind those functions is built at run time and owned by a supervised process, which is the same shape `localize` itself uses — its locale data sits behind `Localize.Locale.Loader` and cannot be read until its application has started, which is why every compile-time table here had to call `Application.ensure_all_started(:localize)` first.
 
 * **A supervised process owns an ETS table.** `almanac`'s own application starts it, so a consumer who adds the dependency and does nothing has it running and supervised. It exports a `child_spec/1` for a host that would rather own it, with the dependency set to `runtime: false`, and the documentation shows both forms.
 
@@ -154,7 +154,7 @@ A miss is faster because every layer of names (the reader's cities, English citi
 
 ### Whose tables they are
 
-Eight of the ten tables are `almanac`'s: zone cities, zone countries, the sky's cities, currency names, unit names, weekday and month names, calendar names and hour markers. The other two, the deictics and the recurrence words in `Lexicon.Tables`, belong to the operator lexicon and go to `reckon`, which is a library too and so cannot bake them from an application's `:supported_locales` either. How it keeps them is an open question below.
+Eight of the ten tables are `almanac`'s: zone cities, zone countries, the sky's cities, currency names, unit names, weekday and month names, calendar names and hour markers. The other two, the deictics and the recurrence words in `Lexicon.Tables`, belong to the operator lexicon and go to `reckon`, which is a library too and so cannot bake them from an application's `:supported_locales` either. It compiles them from a file of its own, as decided below.
 
 ## What is messy
 
@@ -213,9 +213,11 @@ Against that: the data layer is independently useful to anybody matching user in
 
 ## Open questions
 
-* **How does `reckon` keep its two locale tables?** The authored lexicon covers a fixed set of languages that belongs to `reckon` rather than to the host's configuration, so baking them for that set at compile time breaks no rule. But the CLDR half of each table exists for every locale, and baking would narrow it to the authored ones. The alternative is a small supervised table of its own, on `almanac`'s pattern. Baking keeps the engine free of processes and is the place to start.
+None at present.
 
 ## Decisions
+
+* 2026-12-26 — **`reckon` compiles its two locale tables from a committed file**, for the languages its lexicon covers, so it needs no process (Kip). The file is `priv/reckon/words.exs`, written from CLDR by `mix reckon.generate_words`, and a test fails when it is not what CLDR has. It is not read from CLDR as the library compiles, because that depends on the host: in a project with only `:en` in `:supported_locales`, Localize answers for German with English, and the German table would be compiled as `today` and `yesterday` without an error. A language outside the lexicon reads as English, its day names included.
 
 * 2026-12-26 — **The operator lexicon goes in `reckon`**, by the test above: an app that never evaluates an expression has no use for it.
 
@@ -241,7 +243,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [x] Write the mix task that fetches `zone.tab`, `mix almanac.download_cities`, and add it to the weekly IANA check. 2026-12-26.
 
-* [ ] Decide how `reckon` keeps the deictic and recurrence tables.
+* [x] Decide how `reckon` keeps the deictic and recurrence tables, and move them to `priv/reckon/words.exs`. 2026-12-26.
 
 * [ ] Give each dataset one module and a uniform lookup, and name its source in the moduledoc.
 

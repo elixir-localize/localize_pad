@@ -6,11 +6,9 @@ defmodule LocalizePad.LexiconTest do
   doctest LocalizePad.Lexicon
 
   describe "a regional tag reads its language's vocabulary" do
-    # CLDR holds RBNF against the language alone, so `en-GB` and `en-AU` have
-    # none of their own, and unlike every other locale key `Locale.get/2`
-    # does not walk up to the parent for it. Reading the tag as it stood gave
-    # those two no spelled ordinals at all: 1 against English's 6, and 13
-    # intervals against 17.
+    # CLDR holds spelled numbers against the language alone, so `en-GB` and
+    # `en-AU` have none of their own. The tables are kept by language, which is
+    # what gives those two English's.
     test "a spelled ordinal is read under a regional tag" do
       assert Lexicon.ordinal("first", :"en-GB") == {:ok, 1}
       assert Lexicon.ordinal("second", :"en-GB") == {:ok, 2}
@@ -32,6 +30,18 @@ defmodule LocalizePad.LexiconTest do
 
       for locale <- [:"en-GB", :"en-AU"] do
         assert Lexicon.recurrence(locale) == english
+        assert Lexicon.deictics(locale) == Lexicon.deictics(:en)
+      end
+    end
+  end
+
+  describe "a language the lexicon has no words for" do
+    # As every other table of the lexicon does. It used to be built from CLDR
+    # on every call, with English's written words and the language's own.
+    test "reads as English" do
+      for locale <- [:it, :"pt-BR", "xx", nil] do
+        assert Lexicon.recurrence(locale) == Lexicon.recurrence(:en)
+        assert Lexicon.deictics(locale) == Lexicon.deictics(:en)
       end
     end
   end
@@ -73,7 +83,7 @@ defmodule LocalizePad.LexiconTest do
       assert Lexicon.ordinal("einundzwanzigster", :de) == {:ok, 21}
       assert Lexicon.ordinal("einundzwanzigste", :de) == {:ok, 21}
 
-      for locale <- LocalizePad.Locales.Baked.locales() do
+      for locale <- Lexicon.known_locales() do
         keys = Map.keys(Lexicon.recurrence(locale).ordinals)
 
         assert Enum.filter(keys, &Regex.match?(~r/\p{Cf}/u, &1)) == []
@@ -86,11 +96,11 @@ defmodule LocalizePad.LexiconTest do
     # `next` for a month, a year and a quarter. A locale missing one would
     # leave that phrase unread rather than failing, which is why the table is
     # asserted rather than a sample of it.
-    test "are complete in every baked locale" do
+    test "are complete in every language of the lexicon" do
       expected =
         for period <- [:month, :year, :quarter], offset <- [-1, 0, 1], do: {period, offset}
 
-      for locale <- LocalizePad.Locales.Baked.locales() do
+      for locale <- Lexicon.known_locales() do
         table = Lexicon.deictics(locale)
 
         for key <- expected do
@@ -116,7 +126,7 @@ defmodule LocalizePad.LexiconTest do
     # here rather than discovered on a sheet.
     test "are never more than three words long" do
       longest =
-        for locale <- LocalizePad.Locales.Baked.locales(),
+        for locale <- Lexicon.known_locales(),
             {_key, forms} <- Lexicon.deictics(locale),
             form <- forms do
           length(String.split(form, " "))
@@ -129,7 +139,7 @@ defmodule LocalizePad.LexiconTest do
     # type is a key that can never match.
     test "and carry no character a reader cannot type" do
       unwritable =
-        for locale <- LocalizePad.Locales.Baked.locales(),
+        for locale <- Lexicon.known_locales(),
             {_key, forms} <- Lexicon.deictics(locale),
             form <- forms,
             Regex.match?(~r/\p{Cf}/u, form) do

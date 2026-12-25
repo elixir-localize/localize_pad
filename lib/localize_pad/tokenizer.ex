@@ -106,7 +106,8 @@ defmodule LocalizePad.Tokenizer do
   # `this month`, `le trimestre prochain`, 今四半期 — a locale names a period
   # relative to today in two or three words where it names a day in one, so
   # the words are rejoined into a phrase before anything is classified. Three
-  # is the longest CLDR writes for any baked locale, which a test holds to.
+  # is the longest CLDR writes for any language of the lexicon, which a test
+  # holds to.
   #
   # Only runs of two and longer are tried: a one-word deictic needs no
   # rejoining, and joining a run of one would let `to day` become `today`.

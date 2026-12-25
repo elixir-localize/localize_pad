@@ -41,7 +41,7 @@ defmodule LocalizePad.Lexicon do
 
   """
 
-  alias LocalizePad.Lexicon.Tables
+  alias LocalizePad.Lexicon.{Tables, Words}
   alias LocalizePad.Locales
   alias LocalizePad.Name
 
@@ -75,15 +75,6 @@ defmodule LocalizePad.Lexicon do
   # every period but the day — no locale has a word for the month before last
   # — so reading past -1 and 1 gathers nothing.
   #
-  # A week is absent for the reason given in `LocalizePad.Temporal`: the week
-  # a reader means begins on the day their own locale begins it, which is not
-  # the ISO week a `Tempo` holds. An hour and a minute are absent because
-  # CLDR names only their offset 0 and names it as a span rather than a
-  # moment — Japanese writes `1 時間以内`, "within 1 hour".
-  @relative_periods [:month, :year, :quarter]
-
-  @relative_offsets [-1, 0, 1]
-
   @lexicons %{
     en: %{
       # Conversion. "in" is also the unit `inch`; the tokenizer reports both
@@ -887,18 +878,6 @@ defmodule LocalizePad.Lexicon do
     }
   }
 
-  # Every day a month has, spelled across every ordinal rule set the locale
-  # has. Anything the locale cannot spell is simply absent rather than guessed
-  # at.
-  #
-  # Each consumer bounds this for itself and none wants the same range, so the
-  # lexicon holds the widest: the tokenizer takes 1 to 31 for a day of the
-  # month, `Recurrence` refuses a weekday position outside -5..5, and
-  # `intervals/1` filters to `@intervals`. Spelling fewer than 31
-  # left `twenty-first of June` reading as June with the day dropped, while
-  # `21st of June` worked.
-  @spelled_ordinals 1..31
-
   @doc """
   The function a word names, when that word is alone on a line.
 
@@ -1345,8 +1324,8 @@ defmodule LocalizePad.Lexicon do
 
   The five authored tables and nothing else: the operator lexicon, the
   recurrence words a rule set cannot spell, preference targets, usages and the
-  totalling words. It deliberately excludes everything `build_recurrence/1` and
-  `build_deictics/1` derive, so `heute` and `zweiter` do not appear while
+  totalling words. It deliberately excludes everything CLDR supplies through
+  `LocalizePad.Lexicon.Words`, so `heute` and `zweiter` do not appear while
   `jeden` and `letzte` do — which is the distinction being shown.
 
   ### Arguments
@@ -1438,71 +1417,10 @@ defmodule LocalizePad.Lexicon do
   """
   @spec deictics(Locales.locale()) :: %{deictic() => [String.t()]}
   def deictics(locale \\ :en) do
-    # Built for the supported locales when `Lexicon.Tables` compiles. Anything
-    # else is built here and not kept, which is what this did before it cached
-    # into `:persistent_term` — a write there collects the whole node.
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, id} -> baked_or_built(Tables.deictics(id), locale, &build_deictics/1)
-      {:error, _reason} -> build_deictics(locale)
-    end
+    locale
+    |> language()
+    |> Tables.deictics()
   end
-
-  # `today`, `tomorrow` and `yesterday` are CLDR's relative day names, and
-  # `now` is the relative *second*. Both live in `date_fields`, where they are
-  # written for every locale by people who speak it — so this table used to be
-  # four words per locale transcribed from data already downloaded.
-  #
-  # CLDR carries more than was transcribed: German also has `vorgestern` and
-  # `übermorgen`, which are read here as the days they name.
-  defp baked_or_built(nil, locale, build) do
-    build.(locale)
-  end
-
-  defp baked_or_built(baked, _locale, _build) do
-    baked
-  end
-
-  @doc false
-  def build_deictics(locale) do
-    day = relative(locale, :day)
-    second = relative(locale, :second)
-
-    named = %{
-      now: forms(second[0]),
-      today: forms(day[0]),
-      tomorrow: forms(day[1]),
-      yesterday: forms(day[-1]),
-      day_after_tomorrow: forms(day[2]),
-      day_before_yesterday: forms(day[-2])
-    }
-
-    Map.merge(named, period_deictics(locale))
-  end
-
-  # `this month`, `next year`, `letztes Quartal`, `le mois dernier`, 今月 —
-  # written for every locale by people who speak it, in the same `date_fields`
-  # the day names above come from. A day keeps the names it has because a
-  # locale gives it names rather than a pattern: `yesterday` is not `last
-  # day`, and German has `vorgestern` where it has no word for the month
-  # before last.
-  defp period_deictics(locale) do
-    for period <- @relative_periods,
-        relatives = relative(locale, period),
-        offset <- @relative_offsets,
-        into: %{} do
-      {{period, offset}, forms(relatives[offset])}
-    end
-  end
-
-  defp relative(locale, field) do
-    case Localize.Locale.get(locale, [:date_fields, field, :standard, :relative_ordinal]) do
-      {:ok, relatives} when is_map(relatives) -> relatives
-      _absent -> %{}
-    end
-  end
-
-  defp forms(nil), do: []
-  defp forms(word) when is_binary(word), do: [String.downcase(word)]
 
   @doc """
   Returns whether a word or a phrase marks a line as recurring.
@@ -1876,140 +1794,47 @@ defmodule LocalizePad.Lexicon do
   """
   @spec recurrence(Locales.locale()) :: map()
   def recurrence(locale \\ :en) do
-    # As `deictics/1` above: baked for the supported locales, built on the
-    # spot for anything else.
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, id} -> baked_or_built(Tables.recurrence(id), locale, &build_recurrence/1)
-      {:error, _reason} -> build_recurrence(locale)
-    end
+    locale
+    |> language()
+    |> Tables.recurrence()
   end
 
-  # Two of these four come from CLDR now.
+  # Joins the words written here with the ones CLDR supplies, which are spelled
+  # numbers, spelled positions and the words for a day of the week. Called by
+  # `Lexicon.Tables` when it compiles.
   #
-  # The spelled ordinals are generated from the locale's own RBNF rule sets,
-  # which is where the inflections live: German has `spellout_ordinal` and four
-  # more for its cases, French has masculine, feminine and their plurals, and
-  # Spanish has no plain set at all. Generating across all of them produces 25
-  # German forms where 18 were written by hand — `erstem` and `erstes` are
-  # recognised now and were not.
-  #
-  # `day_of_week` is CLDR's own field name for the concept: "Wochentag",
-  # "jour de la semaine", "曜日". The word sets it produces are what the
-  # matcher already expects.
-  #
-  # What stays authored is `every`, the working-day words, and `last`. `last`
+  # What stays written is `every`, the working-day words, and `last`. `last`
   # is not an ordinal number but a position, and no rule set spells it; the
   # working-day words are not in CLDR at all — `Werktag` appears nowhere in
   # the whole common tree, because CLDR models which days are the weekend and
   # not what the concept is called.
+  #
+  # A recurrence is spaced out with a number (`alle zwei Wochen`) or with a
+  # position (`every second week`), so the intervals are drawn from both. Only
+  # an idiom with no number in it is written here, which in these five
+  # languages is English's `other` alone. The ordinals include the ones written
+  # here, so that `chaque second mois` is read as `chaque deuxième mois` is.
   @doc false
-  def build_recurrence(locale) do
-    authored = Map.get(@recurrence, language(locale), @recurrence.en)
-    ordinals = Map.merge(generated_ordinals(locale), authored.ordinals)
+  @spec build_recurrence(atom(), Words.t()) :: map()
+  def build_recurrence(language, words) do
+    authored = Map.fetch!(@recurrence, language)
+    ordinals = Map.merge(words.ordinals, authored.ordinals)
+
+    intervals =
+      words.cardinals
+      |> Map.merge(intervals(ordinals))
+      |> Map.merge(authored.intervals)
 
     %{
       authored
       | ordinals: ordinals,
-        intervals:
-          locale
-          |> generated_cardinals()
-          |> Map.merge(intervals(ordinals))
-          |> Map.merge(authored.intervals),
-        day_of_week: Enum.uniq(authored.day_of_week ++ derived_day_of_week(locale))
+        intervals: intervals,
+        day_of_week: Enum.uniq(authored.day_of_week ++ words.day_of_week)
     }
-  end
-
-  # How many periods apart `every second week` and `alle zwei Wochen` put
-  # their occurrences, spelled rather than written in digits.
-  #
-  # Both spellings come from the locale's own CLDR rule sets, so nothing is
-  # written here: the cardinal is how the locale says the number (`two`,
-  # `zwei`, `deux`, `dos`), the ordinal how it says the position (`second`,
-  # `zweiten`, `segundo`), and a locale says `every other week` with whichever
-  # of them it uses. Only an idiom with no number in it has to be authored,
-  # which in these five locales is English's `other` alone.
-  #
-  # The ordinals include the ones written here, so that `chaque second mois` is
-  # read as `chaque deuxième mois` is.
-  defp generated_cardinals(locale) do
-    for count <- @intervals,
-        {:ok, spelled} <-
-          [Localize.Number.to_string(count, locale: locale, format: :spellout_cardinal)],
-        into: %{} do
-      {String.downcase(spelled), count}
-    end
   end
 
   defp intervals(ordinals) do
     Map.filter(ordinals, fn {_spelled, position} -> position in @intervals end)
-  end
-
-  # `Name.normalize/1` rather than `String.downcase/1`, because CLDR spells a
-  # German compound with soft hyphens in it — 21 is `ein\u00ADund\u00ADzwanzigster` —
-  # and a key carrying those is one no reader can ever type. Nothing below 6 has
-  # them, so this was invisible until the range widened: it would have added 20
-  # dead German keys and left `einundzwanzigster Juni` refusing.
-  defp generated_ordinals(locale) do
-    for position <- @spelled_ordinals,
-        format <- ordinal_formats(locale),
-        {:ok, spelled} <- [Localize.Number.to_string(position, locale: locale, format: format)],
-        into: %{} do
-      {Name.normalize(spelled), position}
-    end
-  end
-
-  # The spelled-ordinal rule sets the locale has, which is what gives each one
-  # its inflections.
-  #
-  # CLDR holds RBNF against the language alone, so a regional tag carries none
-  # of it: `Localize.Locale.get(:"en-GB", [:rbnf])` succeeds with an empty map
-  # where `:en` answers with two groups. Other keys do reach a regional tag —
-  # `[:date_fields, :weekday, …]` gives `en-GB` "day of the week" — so reading
-  # the tag as it stands looked right and silently yielded no spelled ordinals
-  # at all. Those two locales held 1 ordinal against English's 6 and 13
-  # intervals against 17, and `Lexicon.ordinal("second", :"en-GB")` was
-  # `:error` where `:en` answered.
-  #
-  # Formatting was never the problem: `Localize.Number.to_string/2` falls back
-  # on its own, and the generated cardinals below always worked. Only finding
-  # the rule sets to ask it for did not.
-  defp ordinal_formats(locale) do
-    case rule_sets(locale) do
-      [] -> rule_sets(language(locale))
-      sets -> sets
-    end
-  end
-
-  defp rule_sets(locale) do
-    case Localize.Locale.get(locale, [:rbnf]) do
-      {:ok, rbnf} ->
-        rbnf
-        |> Map.values()
-        |> Enum.flat_map(&Map.keys/1)
-        |> Enum.filter(&String.starts_with?(to_string(&1), "spellout_ordinal"))
-
-      _absent ->
-        []
-    end
-  end
-
-  # CLDR writes the field name as a phrase — "day of the week" — and the
-  # matcher wants the words that carry it. Short words are dropped because
-  # `of` and `the` are in every English sentence and would match anything.
-  defp derived_day_of_week(locale) do
-    case Localize.Locale.get(locale, [:date_fields, :weekday, :standard, :display_name]) do
-      {:ok, name} ->
-        words =
-          name
-          |> String.downcase()
-          |> String.split(~r/\s+/u, trim: true)
-          |> Enum.filter(&(String.length(&1) > 2))
-
-        if words == [], do: [], else: [words]
-
-      _absent ->
-        []
-    end
   end
 
   @doc """

@@ -74,10 +74,8 @@ RUN mix unicode.string.download.dictionaries
 # Localize keeps English under that locale's name until the node restarts, and
 # a German sheet is then read and answered as an English one.
 #
-# This comes before the code for two reasons. Tables of locale data are
-# compiled into the app, and would be compiled in English if a locale could
-# not be fetched; here a failed download stops the build. And the data changes
-# with the config and the dependencies, not with the code, so it caches.
+# Here a failed download stops the build. It comes before the code because the
+# data changes with the config and the dependencies, so it caches.
 RUN mix localize.download_locales
 
 RUN mix assets.setup
