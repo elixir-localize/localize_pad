@@ -36,6 +36,7 @@ defmodule LocalizePad.Temporal.Scanner do
   alias Calendrical.Japanese
   alias LocalizePad.Almanac.{CalendarNames, HourMarkers}
   alias LocalizePad.Lexicon
+  alias LocalizePad.Temporal.Zones
 
   # Longest candidate window, in words. The binding case is Spanish:
   # `3 de julio de 2026` is five, where English `Saturday, May 16, 2026` is
@@ -113,6 +114,9 @@ defmodule LocalizePad.Temporal.Scanner do
   # parser reads, and the line answered 18. `3時間` is three hours, and `18時半`
   # is half past, which would lose its half.
   @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日|(?:午[前後]\s*)?\d+\s*時(?:\s*\d+\s*分)?(?![\d間半])|(?<=[\p{Han}\p{Hiragana}\p{Katakana}])\d+:\d+|\d+:\d+(?=[\p{Han}\p{Hiragana}\p{Katakana}])/u
+
+  # An abbreviation at the end of a time, `18 Uhr EST`.
+  @closing_abbreviation ~r/[A-Z]{2,5}$/
 
   @type segment :: {:text, String.t()} | {:temporal, map(), String.t()}
 
@@ -248,7 +252,10 @@ defmodule LocalizePad.Temporal.Scanner do
     source = window_source(text, words, window)
 
     if not spans_an_operator?(source) and temporal_shape?(source, locale) do
-      window_fields(parse(source, locale), source, window)
+      source
+      |> parse(locale)
+      |> abbreviated_zone(source, locale)
+      |> window_fields(source, window)
     end
   end
 
@@ -258,6 +265,27 @@ defmodule LocalizePad.Temporal.Scanner do
 
   defp window_fields(_parsed, _source, _window) do
     nil
+  end
+
+  # The parser reads `EST` on a German sheet as Panama. An abbreviation is read
+  # here as it is everywhere else on the sheet, which `Zones` decides.
+  defp abbreviated_zone({:ok, %{time_zone: _zone} = fields} = parsed, source, locale) do
+    case Regex.run(@closing_abbreviation, source) do
+      [abbreviation] -> named_zone(Zones.resolve(abbreviation, locale), fields)
+      nil -> parsed
+    end
+  end
+
+  defp abbreviated_zone(parsed, _source, _locale) do
+    parsed
+  end
+
+  defp named_zone({:ok, %Zones{name: zone}}, fields) do
+    {:ok, %{fields | time_zone: zone}}
+  end
+
+  defp named_zone(:error, fields) do
+    {:ok, fields}
   end
 
   defp window_source(text, words, window) do

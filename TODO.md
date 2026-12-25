@@ -46,6 +46,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A date and time in a named zone is refused** — `June 15 at 6 PM Sydney` answers `:not_a_clock_time`, where `6 PM Sydney` is read.
 
+* [ ] **A fixed offset is not a zone** — `6pm Chicago in GMT+2` is refused, and `6pm GMT+2` answers `6:00 PM` with the offset dropped.
+
 * [ ] **Minutes after a spelled hour are not read** — Calendrical refuses `18 Uhr 30` and `18時30分`, and `18時半` answers 18.
 
 * [ ] **French `18h00` is not a time to Calendrical** — `Calendrical.parse("18h00", locale: :fr)` fails, as do `18 h`, `18h` and `18 h 00`, so the gate that now reads `18 Uhr` and `18時` has nothing to offer for French. CLDR's French hour-only patterns carry no literal marker either, which is why `Almanac.HourMarkers` finds none. Blocked on Calendrical or Localize parsing the form France actually writes.

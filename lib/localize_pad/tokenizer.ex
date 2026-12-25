@@ -185,8 +185,9 @@ defmodule LocalizePad.Tokenizer do
       |> join_percentages()
       |> join_money(locale)
       |> mark_currencies(locale)
-      |> join_zones(locale)
+      # Taxes first: British English also reads `GST` as Gulf Standard Time.
       |> join_taxes(locale)
+      |> join_zones(locale)
       |> CalendarTarget.mark(locale, lexicon_locale(locale))
       |> mark_currency_names(locale)
       |> mark_preferences(locale)

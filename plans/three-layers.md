@@ -207,7 +207,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 ## What it costs
 
-Three packages mean three release cycles, three changelogs and a version requirement between each pair, so a change that spans layers becomes two releases and a bump. The engine also needs to be told what "now" is. Since 2026-12-26 it is: `Sheet` takes `:reference_datetime`, reads it on the reader's clock once, and passes the moment and its date to every line. One direct read is left, in `Temporal.Zones.via_calendrical/1`, which asks which zone an abbreviation such as `PST` names at this time of year. The tokenizer calls it, so the moment has to reach the tokenizer too.
+Three packages mean three release cycles, three changelogs and a version requirement between each pair, so a change that spans layers becomes two releases and a bump. The engine also needs to be told what "now" is. Since 2026-12-26 it is: `Sheet` takes `:reference_datetime`, reads it on the reader's clock once, and passes the moment and its date to every line. The one direct read that was left, for abbreviations such as `PST`, is gone too: they are read without a date.
 
 Against that: the data layer is independently useful to anybody matching user input to a place, a zone, a currency or a unit, which is the finding in [plans/name-matching.md](name-matching.md); the engine becomes embeddable in a CLI, a bot, a Nerves device or an LSP; and the app shrinks to the thing it should be.
 
@@ -237,7 +237,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [x] Pass one moment, on the reader's clock, from the sheet to everything that reads a date. 2026-12-26.
 
-* [ ] Pass the same moment to the tokenizer, and remove the clock read in `Temporal.Zones.via_calendrical/1`.
+* [x] Remove the last clock read, in `Temporal.Zones`. No moment is passed to the tokenizer, since an abbreviation names a zone whatever the date. 2026-12-26.
 
 * [ ] Write the mix task that fetches `zone.tab`, and add it to the weekly IANA check.
 
