@@ -30,6 +30,24 @@ defmodule LocalizePad.Almanac.NamesTest do
     assert Names.resolve(Dataset, "coast", :en) == :error
   end
 
+  test "the longest name counts the folded ones, and nothing is 0" do
+    defmodule Folded do
+      @behaviour Table
+
+      @impl Table
+      def rows(:en) do
+        Names.rows([%{"straße" => 1}])
+      end
+
+      def rows(_locale_id) do
+        Names.rows([%{}])
+      end
+    end
+
+    assert Names.maximum_length(Folded, :en) == String.length("strasse")
+    assert Names.maximum_length(Folded, :de) == 0
+  end
+
   test "a locale is matched to the one whose names it reads" do
     {:ok, tag} = Localize.validate_locale("de-AT")
 

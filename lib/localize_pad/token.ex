@@ -157,6 +157,62 @@ defmodule LocalizePad.Token do
   end
 
   @doc """
+  The text of every run of tokens from the first, longest run first.
+
+  A name can hold words that mean something else on their own: `New Zealand`
+  is a time zone inside `New Zealand dollars`, and `pounds` a unit inside
+  `British pounds`. So a name is looked up as the text the reader typed rather
+  than by the kinds of token it became, and the first run that is a name is the
+  longest.
+
+  ### Arguments
+
+  * `tokens` - the tokens a name may start at the head of, in source order.
+
+  * `maximum_length` - the most characters a run may have, which is the length
+    of the longest name worth looking for.
+
+  ### Returns
+
+  * A list of `{text, count}`, where `count` is how many tokens the text
+    covers. The text has a space wherever the reader left a gap. A token that
+    was never placed ends the last run, because there is no telling where it
+    stands.
+
+  ### Example
+
+      iex> {:ok, tokens} = LocalizePad.Tokenizer.tokenize("hotel, New York", locale: :en)
+      iex> LocalizePad.Token.runs(tokens, 6)
+      [{"hotel,", 2}, {"hotel", 1}]
+
+  """
+  @spec runs([t()], non_neg_integer()) :: [{String.t(), pos_integer()}]
+  def runs(tokens, maximum_length) when is_list(tokens) do
+    tokens
+    |> Stream.take_while(&placed?/1)
+    |> Stream.scan({"", nil, 0}, &appended/2)
+    |> Stream.map(fn {text, _ending, count} -> {text, count} end)
+    |> Enum.take_while(fn {text, _count} -> String.length(text) <= maximum_length end)
+    |> Enum.reverse()
+  end
+
+  defp placed?(%__MODULE__{start: start, length: length}) do
+    not is_nil(start) and not is_nil(length)
+  end
+
+  defp appended(%__MODULE__{} = token, {text, ending, count}) do
+    {text <> gap(ending, token) <> token.source, token.start + token.length, count + 1}
+  end
+
+  defp gap(ending, %__MODULE__{start: start}) when is_integer(ending) and start > ending do
+    " "
+  end
+
+  defp gap(_ending, _token) do
+    ""
+  end
+
+  @doc """
   Returns the token's value under an alternative reading.
 
   ### Arguments

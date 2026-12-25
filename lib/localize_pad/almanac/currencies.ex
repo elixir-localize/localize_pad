@@ -54,6 +54,28 @@ defmodule LocalizePad.Almanac.Currencies do
     Names.resolve(__MODULE__, name, locale)
   end
 
+  @doc """
+  The length of the longest name a locale can match, in characters.
+
+  ### Arguments
+
+  * `locale` is the locale the name is written in. The default is `:en`.
+
+  ### Returns
+
+  * An integer.
+
+  ### Example
+
+      iex> LocalizePad.Almanac.Currencies.maximum_length(:en) >= String.length("New Zealand dollars")
+      true
+
+  """
+  @spec maximum_length(Locales.locale()) :: non_neg_integer()
+  def maximum_length(locale \\ :en) do
+    Names.maximum_length(__MODULE__, locale)
+  end
+
   @doc false
   @impl Table
   def rows(locale_id) do

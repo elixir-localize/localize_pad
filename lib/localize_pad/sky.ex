@@ -417,56 +417,17 @@ defmodule LocalizePad.Sky do
 
   defp preposition?(_token, _locale), do: false
 
-  # `Port Moresby`, `Ho Chi Minh City` and `New Salem, North Dakota` are each
-  # one name in several words, so the longest run wins — exactly as the
-  # tokenizer matches multi-word zone names.
-  #
-  # The run is bounded by the longest name in the table rather than by a count
-  # of words. A count cannot bound it: `New Salem (Dakota du Nord)` is five
-  # words and seven tokens, `Saint-Jean de Terre-Neuve` three words and more
-  # tokens again, and how a name's commas, parentheses and hyphens are split
-  # is the tokenizer's business. Counting words stopped at three, so neither
-  # of those names could ever be matched.
-  # Longest first, so the longest name that matches wins.
-  defp runs(tokens, locale) do
-    limit = Cities.maximum_length(locale)
-
-    tokens
-    |> Stream.scan({"", nil}, &appended/2)
-    |> Stream.map(fn {text, _ending} -> text end)
-    |> Enum.take_while(&(String.length(&1) <= limit))
-    |> Enum.reverse()
-  end
-
-  # A token's text appended to the run before it, with a space wherever the
-  # reader left one — which the tokenizer records as a gap between the end of
-  # one token and the start of the next. Reassembling the line this way is
-  # what lets a name hold the punctuation CLDR writes into it.
-  defp appended(%Token{} = token, {text, ending}) do
-    {text <> separator(ending, token) <> token.source, token.start + token.length}
-  end
-
-  defp separator(nil, _token) do
-    ""
-  end
-
-  defp separator(ending, %Token{start: start}) when start > ending do
-    " "
-  end
-
-  defp separator(_ending, _token) do
-    ""
-  end
-
   # Matched in lower case and reported as typed. The reader wrote `Atlantis`
   # and the message that comes back should say `Atlantis`.
   defp lookup(tokens, locale) do
     tokens
-    |> runs(locale)
+    |> Token.runs(Cities.maximum_length(locale))
     |> Enum.find_value({:unknown, words(tokens)}, &zone_for(&1, locale))
   end
 
-  defp zone_for(run, locale) do
+  # `Port Moresby`, `Ho Chi Minh City` and `New Salem, North Dakota` are each
+  # one name in several words, so the longest run that is a name wins.
+  defp zone_for({run, _count}, locale) do
     case Cities.resolve(run, locale) do
       {:ok, zone} -> zone
       :error -> nil

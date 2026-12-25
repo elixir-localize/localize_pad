@@ -33,9 +33,11 @@ defmodule LocalizePad.Almanac.Names do
     with.
 
   """
-  @spec rows([layer()]) :: [{{:exact | :folded, String.t()}, term()}]
+  @spec rows([layer()]) :: [{{:exact | :folded, String.t()} | :maximum_length, term()}]
   def rows(layers) when is_list(layers) do
-    keyed(:exact, layers) ++ keyed(:folded, Enum.map(layers, &Name.folded_index/1))
+    names = keyed(:exact, layers) ++ keyed(:folded, Enum.map(layers, &Name.folded_index/1))
+
+    [{:maximum_length, longest(names)} | names]
   end
 
   @doc """
@@ -68,6 +70,34 @@ defmodule LocalizePad.Almanac.Names do
   end
 
   @doc """
+  The length of the longest name a dataset has in a locale, in characters.
+
+  Words are gathered up to this length and no further, which is what bounds the
+  search for a name written in several of them. Counting words instead cannot
+  work: a name holds commas, parentheses, hyphens and a katakana middle dot,
+  and how many tokens those become is the tokenizer's business.
+
+  ### Arguments
+
+  * `dataset` is a module whose rows come from `rows/1`.
+
+  * `locale` is the locale the name is written in.
+
+  ### Returns
+
+  * An integer, which is 0 when the dataset has no names in that locale.
+
+  """
+  @spec maximum_length(Table.dataset(), Locales.locale()) :: non_neg_integer()
+  def maximum_length(dataset, locale) do
+    locale_id = locale_id(locale)
+    :ok = Table.ensure(dataset, locale_id)
+    {:ok, length} = Table.lookup(dataset, locale_id, :maximum_length)
+
+    length
+  end
+
+  @doc """
   The CLDR locale id whose names a locale reads.
 
   ### Arguments
@@ -86,6 +116,13 @@ defmodule LocalizePad.Almanac.Names do
       {:ok, locale_id} -> locale_id
       {:error, _reason} -> :en
     end
+  end
+
+  # The folded names count too, because folding can lengthen one: `ß` is `ss`.
+  defp longest(names) do
+    names
+    |> Enum.map(fn {{_kind, name}, _value} -> String.length(name) end)
+    |> Enum.max(fn -> 0 end)
   end
 
   defp keyed(kind, layers) do

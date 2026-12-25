@@ -84,8 +84,6 @@ defmodule LocalizePad.Tokenizer do
   # CLDR's business, not this list's — see `written_ordinal?/2`.
   @ordinal_suffixes ~w(st nd rd th)
 
-  @maximum_currency_words 4
-
   # A tax may be more than one token, and for two different reasons. `sales
   # tax` is two words in English, and `消費税` is one word that the segmenter's
   # dictionary hands back as `消費` and `税` — so both are matched over runs of
@@ -760,6 +758,10 @@ defmodule LocalizePad.Tokenizer do
   # So a name is only read as one directly after a conversion keyword, which
   # is the one place a currency can be the answer. Longest run first, because
   # `Australian dollars` must beat `dollars`.
+  #
+  # Every pass before this one has had its say, so part of a name may already
+  # be something else: `pounds` a unit, `New Zealand` a zone, `Indian` a
+  # calendar. The whole name outranks its parts, so it is matched as text.
   defp mark_currency_names([], _locale), do: []
 
   defp mark_currency_names([%Token{kind: :keyword, value: :to} = keyword | rest], locale) do
@@ -779,19 +781,22 @@ defmodule LocalizePad.Tokenizer do
   end
 
   defp longest_currency_name(tokens, locale) do
-    words = tokens |> Enum.take(@maximum_currency_words) |> Enum.take_while(&(&1.kind == :word))
+    tokens
+    |> Token.runs(Currency.maximum_name_length(locale))
+    |> Enum.find_value(:error, &currency_named(&1, tokens, locale))
+  end
 
-    words
-    |> Enum.count()
-    |> countdown()
-    |> Enum.find_value(:error, fn length ->
-      source = words |> Enum.take(length) |> Enum.map_join(" ", & &1.source)
+  # One token that already has a reading keeps it. Only a name longer than the
+  # token says more than the token does.
+  defp currency_named({_source, 1}, [%Token{kind: kind} | _rest], _locale) when kind != :word do
+    nil
+  end
 
-      case Currency.resolve_name(source, locale) do
-        {:ok, code} -> {:ok, code, source, length}
-        :error -> nil
-      end
-    end)
+  defp currency_named({source, count}, _tokens, locale) do
+    case Currency.resolve_name(source, locale) do
+      {:ok, code} -> {:ok, code, source, count}
+      :error -> nil
+    end
   end
 
   # `42 km in local units`. Like a calendar, this only ever names a conversion

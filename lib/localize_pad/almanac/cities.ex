@@ -103,18 +103,13 @@ defmodule LocalizePad.Almanac.Cities do
   @doc """
   The length of the longest name a locale can match, in characters.
 
-  A reader's words are gathered up to this length and no further, which is what
-  bounds the search for a name written in several of them. Counting words
-  instead cannot work: a name holds commas, parentheses, hyphens and a katakana
-  middle dot, and how many tokens those become is the tokenizer's business.
-
   ### Arguments
 
   * `locale` is the locale the name is written in. The default is `:en`.
 
   ### Returns
 
-  * A positive integer.
+  * An integer.
 
   ### Example
 
@@ -122,13 +117,9 @@ defmodule LocalizePad.Almanac.Cities do
       true
 
   """
-  @spec maximum_length(Locales.locale()) :: pos_integer()
+  @spec maximum_length(Locales.locale()) :: non_neg_integer()
   def maximum_length(locale \\ :en) do
-    locale_id = Names.locale_id(locale)
-    :ok = Table.ensure(__MODULE__, locale_id)
-    {:ok, length} = Table.lookup(__MODULE__, locale_id, :maximum_length)
-
-    length
+    Names.maximum_length(__MODULE__, locale)
   end
 
   @doc """
@@ -154,29 +145,14 @@ defmodule LocalizePad.Almanac.Cities do
   def rows(locale_id) do
     # The reader's own language first, then English, because somebody pasting a
     # booking confirmation is not switching locale first.
-    cities = [cities(locale_id), cities(:en)]
-    names = Names.rows(Enum.map(cities, &by_name/1))
-
-    [{:maximum_length, longest(cities, names)} | names]
+    Names.rows([cities(locale_id), cities(:en)])
   end
 
   defp cities(locale_id) do
     for zone <- zones(),
-        {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale_id)] do
-      {city, zone}
+        {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale_id)],
+        into: %{} do
+      {Name.normalize(city), zone}
     end
-  end
-
-  defp by_name(cities) do
-    Map.new(cities, fn {city, zone} -> {Name.normalize(city), zone} end)
-  end
-
-  # A name may be typed as CLDR writes it, which can carry format characters
-  # the key has lost, or folded, which can be longer: `ß` is `ss`.
-  defp longest(cities, names) do
-    written = for {city, _zone} <- List.flatten(cities), do: String.length(city)
-    keys = for {{_kind, name}, _zone} <- names, do: String.length(name)
-
-    Enum.max(written ++ keys)
   end
 end

@@ -328,6 +328,12 @@ defmodule LocalizePad.SkyTest do
     # carries a role and arrives as a keyword; French `le`, German `am` and
     # Spanish `el` carry none and arrive as ordinary words, so each came back
     # with the particle stuck to the name — `Nulleparte le`, `Nirgendwo am`.
+    test "and digits the tokenizer could not place do not take the line down" do
+      # `1234-56-78` scans as three numbers sharing one gap, so none of them
+      # has a position, and gathering the name used to add one to another.
+      assert error("sunrise in Foo 1234-56-78") == {:unknown_place, "Foo"}
+    end
+
     test "without the particle that introduces the date behind it" do
       assert error("lever du soleil à Nulleparte le 15 juin", locale: :fr) ==
                {:unknown_place, "Nulleparte"}

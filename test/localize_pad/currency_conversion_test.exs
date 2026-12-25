@@ -54,6 +54,62 @@ defmodule LocalizePad.CurrencyConversionTest do
     end
   end
 
+  describe "a name whose words mean something else on their own" do
+    # Resolved is all this can say without rates: the refusal names the
+    # currency the line asked for.
+    defp target(line, locale) do
+      [%{error: {:no_exchange_rate, :USD, code}}] = Sheet.new(line, locale: locale).lines
+
+      code
+    end
+
+    test "a unit of weight" do
+      assert target("100 USD in British pounds", :en) == :GBP
+      assert target("100 USD in Egyptian pounds", :en) == :EGP
+      assert target("100 USD in St. Helena pounds", :en) == :SHP
+      assert target("100 USD in Britische Pfund", :de) == :GBP
+      assert target("100 USD en livres sterling", :fr) == :GBP
+      assert target("100 USD en libras esterlinas", :es) == :GBP
+      assert target("100 USD を英国ポンドに", :ja) == :GBP
+    end
+
+    test "a time zone, a calendar, and a preposition" do
+      assert target("100 USD in New Zealand dollars", :en) == :NZD
+      assert target("100 USD in Indian rupees", :en) == :INR
+      assert target("100 USD en dollars de Hong Kong", :fr) == :HKD
+      assert target("100 USD in troy ounces of gold", :en) == :XAU
+    end
+
+    test "a bracket" do
+      assert target("100 USD in CFA-Franc (BEAC)", :de) == :XAF
+    end
+
+    test "in a sheet whose money is on another line" do
+      [_price, line] = Sheet.new("price = 100 USD\nprice in British pounds", locale: :en).lines
+
+      assert line.error == {:no_exchange_rate, :USD, :GBP}
+    end
+
+    test "what follows the name is still read" do
+      {:ok, tokens} =
+        LocalizePad.Tokenizer.tokenize("100 USD in British pounds + 5 GBP", locale: :en)
+
+      assert Enum.map(tokens, & &1.kind) == [:money, :keyword, :currency, :operator, :money]
+    end
+
+    test "the parts keep their own meaning without the whole" do
+      assert answer("5 kg in pounds", "en") == "11.023113 pounds"
+      assert answer("6pm Sydney in New Zealand", "en") == "8:00\u202FPM"
+    end
+
+    test "a price by weight is not answered in weight" do
+      # `100 USD per kg in British pounds` answered `$45.36/pound`.
+      [line] = Sheet.new("100 USD per kg in British pounds", locale: :en).lines
+
+      assert line.formatted == nil
+    end
+  end
+
   describe "the name index is CLDR's, not ours" do
     test "every locale names every currency" do
       assert Currency.resolve_name("australian dollar", :en) == {:ok, :AUD}

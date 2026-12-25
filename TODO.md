@@ -4,7 +4,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **Money cannot be converted to pounds by name** — `100 USD in British pounds` refuses with `{:cannot_convert, :USD, "pound"}`, and so do `Egyptian pounds`, `Britische Pfund`, `livres sterling` and `libras esterlinas`. `pound` is a unit of weight by the time `Tokenizer.mark_currency_names/2` runs, and that pass gathers only plain words. The code and the symbol both work. A unit may stand inside a currency name directly after a conversion word, where the line has money to convert.
+* [ ] **A bare `dollars` or `pounds` is not a currency to convert to** — `100 EUR in dollars` answers `€100.00`, as though nothing had been asked, and `100 EUR in pounds` refuses because a pound is a weight. CLDR names no currency plain `dollar`, so the word needs a rule of its own: the reader's own dollar, as `$` already means, and the pound only where the line has money to convert.
 
 * [ ] **A day inside a period is not read in Japanese** — `6月の最終日` and `今月の最終日` answer five dates apiece and `2026年6月の最終日` answers 28 June, all of them the *last Sunday*: `日` is CLDR's abbreviated Sunday as well as the day unit, and the recurrence matcher reads it as the weekday. Japanese writes the phrase in the reverse order — period, `の`, position — so the pass that reads the other four locales does not reach it, and a clause for the reversed order would read `今月の最終日` alone: the scanner claims a bare `6月` on its own but not when `の` follows, carving `6月の最終日` as one unparsable run. The same span work is what `月末` and `6月末` need, so all of it belongs in one change. Confident wrong dates rather than refusals, which is what makes it the first of these to do.
 
@@ -35,6 +35,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A currency is read by its whole name** — `100 USD in British pounds`, `New Zealand dollars` and `Indian rupees` were refused because part of each name is a unit, a time zone or a calendar. `Token.runs/2` matches the name as typed. 2026-12-26.
+
+* [x] **A sunrise line with digits it cannot place no longer raises** — `sunrise in Foo 1234-56-78` took the sheet down. 2026-12-26.
 
 * [x] **`today` is the reader's day, not UTC's** — a reader in Sydney was told yesterday's date until eleven in the morning, and `now` was always UTC. The sheet now takes the moment once, on the reader's clock, and passes it to every line, trips and recurrences included. 2026-12-26.
 * [x] **The suite answers the same whatever day it runs** — nine assertions in four test files moved with the nearest year, a leap day or a daylight-saving change, the first of them due to fail on 2026-12-30. Found by running the whole suite with its clock moved to dates up to March 2028. 2026-12-22.

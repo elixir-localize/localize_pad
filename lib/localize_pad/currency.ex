@@ -155,6 +155,28 @@ defmodule LocalizePad.Currency do
     Almanac.Currencies.resolve(name, locale)
   end
 
+  @doc """
+  The length of the longest currency name a locale has, in characters.
+
+  ### Arguments
+
+  * `locale` - the locale whose currency names apply.
+
+  ### Returns
+
+  * An integer.
+
+  ### Example
+
+      iex> LocalizePad.Currency.maximum_name_length(:en) >= String.length("New Zealand dollars")
+      true
+
+  """
+  @spec maximum_name_length(Locales.locale()) :: non_neg_integer()
+  def maximum_name_length(locale) do
+    Almanac.Currencies.maximum_length(locale)
+  end
+
   # `$` means the reader's own dollar — but only where the reader's currency is
   # actually written `$`. That holds for the US, Australia, Canada, Singapore
   # and a dozen others, and it does not hold for Britain, Germany or Japan: a
