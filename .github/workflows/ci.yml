@@ -6,7 +6,8 @@ on:
   pull_request:
     branches: [main]
   # Weekly, so a dependency release that breaks the app fails the dependencies
-  # job below between pushes.
+  # job below between pushes, and a new IANA time zone release fails the job
+  # after it.
   schedule:
     - cron: "20 7 * * 1"
 
@@ -226,3 +227,40 @@ jobs:
       # and sets the database up, so no separate steps are needed here.
       - name: Run tests
         run: mix test
+
+  # The time zones are compiled from the IANA files in `priv/tz`, which nothing
+  # updates by itself, and governments change their clocks at a few weeks'
+  # notice. Only on the schedule: a new release says nothing about a push.
+  time-zones:
+    if: github.event_name == 'schedule'
+    name: "IANA time zones: latest"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Compare with the current IANA release
+        run: |
+          release='^20[0-9]{2}[a-z]$'
+          ours=$(sed -nE 's/^ *iana_version: "([^"]+)".*/\1/p' config/config.exs)
+          latest=$(curl --fail --silent --show-error --location \
+            --connect-timeout 30 --max-time 60 --retry 5 --retry-all-errors \
+            https://data.iana.org/time-zones/tzdb/version)
+
+          if ! [[ "$ours" =~ $release ]]; then
+            echo "::error::No :iana_version found in config/config.exs (read '$ours')"
+            exit 1
+          fi
+
+          if ! [[ "$latest" =~ $release ]]; then
+            echo "::error::IANA did not answer with a release (read '$latest')"
+            exit 1
+          fi
+
+          if [[ "$latest" > "$ours" ]]; then
+            echo "::error::IANA has released $latest and config/config.exs names $ours. Run 'mix tz.download $latest', set :iana_version to it, and delete priv/tz/tzdata$ours. Changes: https://data.iana.org/time-zones/tzdb/NEWS"
+            exit 1
+          fi
+
+          echo "config/config.exs names $ours, the current IANA release."

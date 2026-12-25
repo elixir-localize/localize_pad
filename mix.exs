@@ -82,8 +82,9 @@ defmodule LocalizePad.MixProject do
       {:unity, "~> 1.1"},
       {:ex_money, "~> 6.2"},
 
-      # Required by Calendrical.TimeZone to resolve IANA zone names.
-      {:tzdata, "~> 1.1"},
+      # The time zone database behind every zone-bearing answer. Its IANA data
+      # is `priv/tz`; `config/config.exs` says how to bring that up to date.
+      {:tz, "~> 0.28"},
 
       # UAX #29 word segmentation, including dictionary-based breaking for the
       # scripts written without word spaces. Needs

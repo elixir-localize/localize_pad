@@ -54,6 +54,10 @@ RUN mkdir config
 # to ensure any relevant config change will trigger the dependencies
 # to be re-compiled.
 COPY config/config.exs config/${MIX_ENV}.exs config/
+
+# `tz` compiles the time zones out of these files, so they have to be here
+# before it does and not with the rest of priv.
+COPY priv/tz priv/tz
 RUN mix deps.compile
 
 # The ICU word-break dictionaries are downloaded, not vendored, and they land

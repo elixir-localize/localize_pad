@@ -262,7 +262,7 @@ SOFTWARE.
 
 ### IANA Time Zone Database
 
-`priv/almanac/zone.tab` is the time zone description table from the [IANA Time Zone Database](https://www.iana.org/time-zones). The file carries its own notice:
+`priv/almanac/zone.tab` is the time zone description table from the [IANA Time Zone Database](https://www.iana.org/time-zones), and `priv/tz/` holds the database's own source files, which the `:tz` dependency compiles into time zone offsets and transitions. Each file carries its own notice:
 
 ```text
 # This file is in the public domain, so clarified as of
@@ -302,7 +302,3 @@ SOFTWARE.
 ### Unicode data
 
 This application formats dates, numbers, units, currencies and place names from the Unicode Common Locale Data Repository (CLDR), by way of the `:localize` dependency. The compiled locale data is written to `priv/localize/` during the build and is not committed here, so a checkout carries none of it while a release image carries all of it. That data is licensed under the [Unicode License v3](https://www.unicode.org/license.txt); see the `LICENSE.md` of [localize](https://github.com/elixir-localize/localize/blob/main/LICENSE.md) for the full notice and for which files are derived from which Unicode releases.
-
-### Time zone rules
-
-Time zone offsets and transitions come from the IANA Time Zone Database, by way of the `:tzdata` dependency rather than from this repository. The database is in the public domain, as the notice above states.

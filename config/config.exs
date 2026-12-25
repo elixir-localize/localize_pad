@@ -112,7 +112,19 @@ config :ex_money,
 # Calendrical resolves IANA zone names ("Asia/Tokyo") through whichever
 # timezone database the host application installs. Without this, every
 # zone-bearing calculation falls back to UTC.
-config :elixir, :time_zone_database, Tzdata.TimeZoneDatabase
+config :elixir, :time_zone_database, Tz.TimeZoneDatabase
+
+# The IANA release the zones are compiled from. `tz` carries data of its own,
+# but only as new as its last release, and governments change their clocks at
+# shorter notice than that: Manitoba and Cuba both did in autumn 2026.
+#
+# To move to a newer release, run `mix tz.download 2026g`, name it here, and
+# delete the directory it replaces in `priv/tz`. Naming the release is also
+# what makes Mix compile the zones again, in CI and in the Docker build as on
+# a desk: a new file in `priv/tz` alone would go unnoticed.
+config :tz,
+  data_dir: Path.expand("../priv/tz", __DIR__),
+  iana_version: "2026f"
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
