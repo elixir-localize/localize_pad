@@ -146,7 +146,6 @@ defmodule LocalizePadWeb.SheetLive do
   use LocalizePadWeb, :live_view
 
   alias LocalizePad.{
-    Almanac,
     Examples,
     Highlight,
     Line,
@@ -196,11 +195,11 @@ defmodule LocalizePadWeb.SheetLive do
   end
 
   # Sent by the storage hook on mount. Untrusted like anything from a client,
-  # so a name the almanac cannot place is dropped rather than stored: an
-  # unplaceable zone would refuse every sunrise line with a message about a
-  # place the reader never typed.
+  # so a name the time zone database does not hold is dropped rather than
+  # stored. One it holds is kept even where the almanac cannot place it, since
+  # it still says what day it is for the reader.
   def handle_event("zone", %{"zone" => zone}, socket) when is_binary(zone) do
-    {:noreply, socket |> assign(:zone, placeable(zone)) |> recalculate()}
+    {:noreply, socket |> assign(:zone, known_zone(zone)) |> recalculate()}
   end
 
   # Sent by the storage hook on mount when the browser has a sheet saved.
@@ -415,10 +414,10 @@ defmodule LocalizePadWeb.SheetLive do
     |> assign(:detail, detail_for(sheet, socket.assigns[:selected], socket.assigns.locale))
   end
 
-  defp placeable(zone) do
-    case Almanac.coordinates(zone) do
-      {:ok, _point} -> zone
-      :error -> nil
+  defp known_zone(zone) do
+    case DateTime.now(zone) do
+      {:ok, _now} -> zone
+      {:error, _reason} -> nil
     end
   end
 

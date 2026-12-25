@@ -102,10 +102,14 @@ defmodule LocalizePad.Sheet do
     re-reads the sheet, which is the point: `1.234,5` is a different number in
     `:de` than in `:en`.
 
-  * `:zone` - the reader's own IANA time zone, which is where `sunrise` is
-    asked about when the line names no place. Defaults to `nil`, and a line
-    that needs a place then says so rather than being answered for one this
-    application picked. See `LocalizePad.Almanac`.
+  * `:zone` - the reader's own IANA time zone. It is the clock `today` and
+    `now` are read on, and where `sunrise` is asked about when the line names
+    no place. Defaults to `nil`: the clock is then UTC, and a line that needs a
+    place says so rather than being answered for one this application picked.
+    See `LocalizePad.Almanac`.
+
+  * `:reference_datetime` - the moment the sheet is read at. Defaults to
+    `DateTime.utc_now/0`.
 
   ### Returns
 
@@ -135,7 +139,7 @@ defmodule LocalizePad.Sheet do
     |> Enum.with_index()
     |> Enum.map(fn {text, index} -> Line.classify(index, text, locale) end)
     |> then(&%__MODULE__{locale: locale, prefer_local: prefer_local, zone: zone, lines: &1})
-    |> evaluate()
+    |> evaluate(Keyword.take(options, [:reference_datetime]))
   end
 
   @doc """
@@ -145,14 +149,21 @@ defmodule LocalizePad.Sheet do
 
   * `sheet` - the sheet to evaluate.
 
+  * `options` - a keyword list of options.
+
+  ### Options
+
+  * `:reference_datetime` - the moment the sheet is read at. Defaults to
+    `DateTime.utc_now/0`.
+
   ### Returns
 
   * The sheet with every line's value, formatted answer, error and
     dependencies brought up to date.
 
   """
-  @spec evaluate(t()) :: t()
-  def evaluate(%__MODULE__{} = sheet) do
+  @spec evaluate(t(), keyword()) :: t()
+  def evaluate(%__MODULE__{} = sheet, options \\ []) do
     initial = %{
       variables: %{},
       answers: %{},
@@ -160,6 +171,7 @@ defmodule LocalizePad.Sheet do
       locale: sheet.locale,
       prefer_local: sheet.prefer_local,
       zone: sheet.zone,
+      clock: clock(sheet.zone, options),
       # The whole classified document, so the line that opens a trip can read
       # the stops written below it. It reads their *text*, never their answers,
       # which is what keeps the single forward pass honest — see
@@ -172,6 +184,30 @@ defmodule LocalizePad.Sheet do
     state = Enum.reduce(sheet.lines, initial, &evaluate_line/2)
 
     %{sheet | lines: Enum.reverse(state.lines)}
+  end
+
+  # What time it is for the reader, asked once so that every line of the sheet
+  # agrees. `today` is a different day either side of the dateline, and the
+  # server's own is right for nobody in particular: until this existed a reader
+  # in Sydney was told yesterday's date until eleven in the morning.
+  defp clock(zone, options) do
+    options
+    |> Keyword.get_lazy(:reference_datetime, &DateTime.utc_now/0)
+    |> on_clock_of(zone)
+    |> then(&[reference_datetime: &1, reference_date: DateTime.to_date(&1)])
+  end
+
+  # The zone comes from a browser, so one nobody has heard of is possible. The
+  # moment is still the moment, and is read on the clock it arrived with.
+  defp on_clock_of(moment, zone) when is_binary(zone) do
+    case DateTime.shift_zone(moment, zone) do
+      {:ok, shifted} -> shifted
+      {:error, _reason} -> moment
+    end
+  end
+
+  defp on_clock_of(moment, _no_zone) do
+    moment
   end
 
   defp evaluate_line(%Line{kind: :aggregate} = line, state) do
@@ -196,7 +232,7 @@ defmodule LocalizePad.Sheet do
   # below simply read the answer that was worked out for them. Planning each
   # stop where it stands would mean re-walking the itinerary once per line.
   defp evaluate_line(%Line{kind: :trip} = line, state) do
-    case Trip.plan(state.document, line.index, locale: state.locale) do
+    case Trip.plan(state.document, line.index, [locale: state.locale] ++ state.clock) do
       {:ok, summary, answers} ->
         line = %{line | value: summary, formatted: summary, depends_on: covers(answers)}
 

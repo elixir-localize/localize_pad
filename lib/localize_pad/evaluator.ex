@@ -78,6 +78,16 @@ defmodule LocalizePad.Evaluator do
 
   * `environment` - a map of variable name to value. Defaults to `%{}`.
 
+  * `options` - a keyword list of options.
+
+  ### Options
+
+  * `:reference_date` - the day `today` names, and the one a bare time or a
+    date without a year is read against. Defaults to `Date.utc_today/0`.
+
+  * `:reference_datetime` - the moment `now` names, on the reader's own clock.
+    Defaults to `DateTime.utc_now/0`.
+
   ### Returns
 
   * `{:ok, value}` where value is a number or a `t:Localize.Unit.t/0`.
@@ -99,97 +109,97 @@ defmodule LocalizePad.Evaluator do
       "foot"
 
   """
-  @spec eval(Parser.ast(), environment()) :: {:ok, value()} | {:error, term()}
-  def eval(ast, environment \\ %{})
+  @spec eval(Parser.ast(), environment(), keyword()) :: {:ok, value()} | {:error, term()}
+  def eval(ast, environment \\ %{}, options \\ [])
 
-  def eval({:number, value}, _environment) do
+  def eval({:number, value}, _environment, _options) do
     {:ok, value}
   end
 
-  def eval({:unit, name}, _environment) do
+  def eval({:unit, name}, _environment, _options) do
     Unit.new(1, name)
   end
 
-  def eval({:temporal, fields}, _environment) do
-    Temporal.resolve(fields)
+  def eval({:temporal, fields}, _environment, options) do
+    Temporal.resolve(fields, options)
   end
 
-  def eval({:zone, zone}, _environment) do
+  def eval({:zone, zone}, _environment, _options) do
     {:ok, zone}
   end
 
-  def eval({:percentage, value}, _environment) do
+  def eval({:percentage, value}, _environment, _options) do
     {:ok, Percentage.new(value)}
   end
 
-  def eval({:money, money}, _environment) do
+  def eval({:money, money}, _environment, _options) do
     {:ok, money}
   end
 
-  def eval({:currency, code}, _environment) do
+  def eval({:currency, code}, _environment, _options) do
     {:ok, {:currency, code}}
   end
 
-  def eval({:tax, tax}, environment) do
+  def eval({:tax, tax}, environment, _options) do
     declared_rate(tax, environment)
   end
 
-  def eval({:calendar, calendar}, _environment) do
+  def eval({:calendar, calendar}, _environment, _options) do
     {:ok, {:calendar, calendar}}
   end
 
-  def eval({:preference, locale, usage}, _environment) do
+  def eval({:preference, locale, usage}, _environment, _options) do
     {:ok, {:preference, locale, usage}}
   end
 
-  def eval({:finance, kind, slots}, _environment) do
+  def eval({:finance, kind, slots}, _environment, _options) do
     Finance.evaluate(kind, slots)
   end
 
-  def eval({:recurrence, rule, from}, _environment) do
+  def eval({:recurrence, rule, from}, _environment, _options) do
     Recurrence.occurrences(rule, from)
   end
 
-  def eval({:workdays, kind, slots}, _environment) do
-    Workdays.evaluate(kind, slots)
+  def eval({:workdays, kind, slots}, _environment, options) do
+    Workdays.evaluate(kind, slots, options)
   end
 
-  def eval({:almanac, event, slots}, _environment) do
-    Almanac.evaluate(event, slots)
+  def eval({:almanac, event, slots}, _environment, options) do
+    Almanac.evaluate(event, slots, options)
   end
 
-  def eval({:uncertain, iso}, _environment) do
+  def eval({:uncertain, iso}, _environment, _options) do
     Uncertain.resolve(iso)
   end
 
-  def eval({:inversion, kind, slots}, _environment) do
+  def eval({:inversion, kind, slots}, _environment, _options) do
     Inversion.evaluate(kind, slots)
   end
 
-  def eval({:phrase, preposition, left, right}, environment) do
-    with {:ok, left_value} <- eval(left, environment),
-         {:ok, right_value} <- eval(right, environment) do
+  def eval({:phrase, preposition, left, right}, environment, options) do
+    with {:ok, left_value} <- eval(left, environment, options),
+         {:ok, right_value} <- eval(right, environment, options) do
       apply_phrase(preposition, left_value, right_value)
     end
   end
 
-  def eval({:variable, name}, environment) do
+  def eval({:variable, name}, environment, _options) do
     case Map.fetch(environment, name) do
       {:ok, value} -> {:ok, value}
       :error -> {:error, {:unbound_variable, name}}
     end
   end
 
-  def eval({:neg, expression}, environment) do
-    with {:ok, value} <- eval(expression, environment) do
+  def eval({:neg, expression}, environment, options) do
+    with {:ok, value} <- eval(expression, environment, options) do
       negate(value)
     end
   end
 
-  def eval({:binary, operator, left, right}, environment) do
-    with {:ok, left_value} <- eval(left, environment),
-         {:ok, right_value} <- eval(right, environment) do
-      apply_operator(operator, left_value, right_value)
+  def eval({:binary, operator, left, right}, environment, options) do
+    with {:ok, left_value} <- eval(left, environment, options),
+         {:ok, right_value} <- eval(right, environment, options) do
+      combine(operator, left_value, right_value, options)
     end
   end
 
@@ -198,21 +208,21 @@ defmodule LocalizePad.Evaluator do
   # different year for each: asked on 1 November 2026 the April was 2027, as
   # the nearer one, and the June 2026, so the span ran backwards and was
   # refused. The far end now takes its year from the near one.
-  def eval({:convert, expression, {:temporal, fields}}, environment) do
-    with {:ok, value} <- eval(expression, environment),
-         {:ok, target_unit} <- eval_end(fields, value) do
-      convert(value, target_unit)
+  def eval({:convert, expression, {:temporal, fields}}, environment, options) do
+    with {:ok, value} <- eval(expression, environment, options),
+         {:ok, target_unit} <- eval_end(fields, value, options) do
+      convert(value, target_unit, options)
     end
   end
 
-  def eval({:convert, expression, target}, environment) do
-    with {:ok, value} <- eval(expression, environment),
-         {:ok, target_unit} <- eval(target, environment) do
-      convert(value, target_unit)
+  def eval({:convert, expression, target}, environment, options) do
+    with {:ok, value} <- eval(expression, environment, options),
+         {:ok, target_unit} <- eval(target, environment, options) do
+      convert(value, target_unit, options)
     end
   end
 
-  def eval(other, _environment) do
+  def eval(other, _environment, _options) do
     {:error, {:cannot_evaluate, other}}
   end
 
@@ -221,15 +231,15 @@ defmodule LocalizePad.Evaluator do
   # alike. Anything else — a number, a unit, a zone — is no span and the far
   # end is resolved on its own terms, which is also what keeps an ordinary
   # conversion to a date reading as it always did.
-  defp eval_end(fields, %Tempo{} = value) do
+  defp eval_end(fields, %Tempo{} = value, options) do
     case Tempo.to_date(value) do
-      {:ok, start} -> Temporal.resolve_end(fields, start)
-      {:error, _coarser} -> Temporal.resolve(fields)
+      {:ok, start} -> Temporal.resolve_end(fields, start, options)
+      {:error, _coarser} -> Temporal.resolve(fields, options)
     end
   end
 
-  defp eval_end(fields, _value) do
-    Temporal.resolve(fields)
+  defp eval_end(fields, _value, options) do
+    Temporal.resolve(fields, options)
   end
 
   # ── Negation ────────────────────────────────────────────────────────────
@@ -243,6 +253,50 @@ defmodule LocalizePad.Evaluator do
   # date. This module promises never to raise on the render path, and without
   # this clause that line took the page down.
   defp negate(value), do: {:error, {:cannot_negate, describe(value)}}
+
+  # ── Arithmetic on the reader's day ──────────────────────────────────────
+
+  # The operations that need to know what day it is, because a bare time has
+  # none of its own. Every one of them takes the same day, the reader's, so
+  # two times set against each other on one line never land a day apart merely
+  # because their zones do not agree on the date.
+  #
+  # `6pm Sydney` reaches here as juxtaposition — the same implicit
+  # multiplication that builds `3 meters` — because a zone sits beside a time
+  # exactly as a unit sits beside a number.
+  defp combine(:mul, %Tempo{} = left, %Zones{} = zone, options) do
+    Temporal.in_zone(left, zone, options)
+  end
+
+  defp combine(:mul, %Zones{} = zone, %Tempo{} = right, options) do
+    Temporal.in_zone(right, zone, options)
+  end
+
+  # `January 10 - February 5` is the span *between* two dates, not a
+  # subtraction of one instant from another — so the operands run left to
+  # right, earlier to later, and the answer is a duration rather than a date.
+  #
+  # The answer comes back as a `Localize.Duration` rather than Tempo's own,
+  # because the two count differently and only one of them is readable: Tempo
+  # measures the span exactly, in seconds, while `Localize.Duration` breaks it
+  # into calendar components and renders them in the sheet's locale — "26
+  # days", "26 Tage". Seconds are the right internal answer and the wrong thing
+  # to show someone.
+  defp combine(:sub, %Tempo{} = left, %Tempo{} = right, options) do
+    case {Tempo.to_date(left), Tempo.to_date(right)} do
+      {{:ok, from}, {:ok, to}} ->
+        span(Localize.Duration.new(from, to), from, to)
+
+      # Time-only values have no date to span across, so they get the
+      # clock-time reading instead.
+      _not_a_date ->
+        clock_span(left, right, options)
+    end
+  end
+
+  defp combine(operator, left, right, _options) do
+    apply_operator(operator, left, right)
+  end
 
   # ── Arithmetic ──────────────────────────────────────────────────────────
 
@@ -513,17 +567,6 @@ defmodule LocalizePad.Evaluator do
 
   # ── Zones ───────────────────────────────────────────────────────────────
 
-  # `6pm Sydney` reaches here as juxtaposition — the same implicit
-  # multiplication that builds `3 meters` — because a zone sits beside a time
-  # exactly as a unit sits beside a number.
-  defp apply_operator(:mul, %Tempo{} = left, %Zones{} = zone) do
-    Temporal.in_zone(left, zone)
-  end
-
-  defp apply_operator(:mul, %Zones{} = zone, %Tempo{} = right) do
-    Temporal.in_zone(right, zone)
-  end
-
   # A zone with nothing to anchor it is not a value. `flight to Paris` must
   # stay an ordinary note rather than becoming a clock reading, so this
   # declines rather than inventing "the time in Paris".
@@ -551,28 +594,6 @@ defmodule LocalizePad.Evaluator do
   defp apply_operator(:add, %Unit{} = left, %Tempo{} = right) do
     with {:ok, duration} <- Temporal.duration(left) do
       shift(right, duration, :add)
-    end
-  end
-
-  # `January 10 - February 5` is the span *between* two dates, not a
-  # subtraction of one instant from another — so the operands run left to
-  # right, earlier to later, and the answer is a duration rather than a date.
-  #
-  # The answer comes back as a `Localize.Duration` rather than Tempo's own,
-  # because the two count differently and only one of them is readable: Tempo
-  # measures the span exactly, in seconds, while `Localize.Duration` breaks it
-  # into calendar components and renders them in the sheet's locale — "26
-  # days", "26 Tage". Seconds are the right internal answer and the wrong thing
-  # to show someone.
-  defp apply_operator(:sub, %Tempo{} = left, %Tempo{} = right) do
-    case {Tempo.to_date(left), Tempo.to_date(right)} do
-      {{:ok, from}, {:ok, to}} ->
-        span(Localize.Duration.new(from, to), from, to)
-
-      # Time-only values have no date to span across, so they get the
-      # clock-time reading instead.
-      _not_a_date ->
-        clock_span(left, right)
     end
   end
 
@@ -649,11 +670,17 @@ defmodule LocalizePad.Evaluator do
   #
   # When the second time is earlier on the clock it means the following day,
   # so `4pm to 3am` is eleven hours rather than negative thirteen.
-  defp clock_span(left, right, zone \\ "Etc/UTC") do
+  defp clock_span(left, right, options) do
     case {Temporal.to_time(left), Temporal.to_time(right)} do
-      {{:ok, from}, {:ok, to}} -> Window.new(from, to, zone: zone)
+      {{:ok, from}, {:ok, to}} -> window(from, to, "Etc/UTC", options)
       _not_a_time -> Tempo.duration(left, right)
     end
+  end
+
+  defp window(from, to, zone, options) do
+    date = Keyword.get_lazy(options, :reference_date, &Date.utc_today/0)
+
+    Window.new(from, to, zone: zone, date: date)
   end
 
   defp shift(%Tempo{} = tempo, duration, :add) do
@@ -676,6 +703,27 @@ defmodule LocalizePad.Evaluator do
   end
 
   # ── Conversion ──────────────────────────────────────────────────────────
+
+  # `7:30 to 20:45` and `3 March to 30 May` read `to` as a range rather than a
+  # conversion — the answer is how much time lies between the two, which is the
+  # same thing the minus sign produces for a pair of temporal values.
+  defp convert(%Tempo{} = from, %Tempo{} = to, options) do
+    combine(:sub, from, to, options)
+  end
+
+  # `9am to 5pm London`. The zone reaches the right-hand endpoint first, since
+  # juxtaposition binds tighter than `to` — and taking the span's zone from
+  # that endpoint is exactly right, because both endpoints are wall-clock
+  # readings in the same place.
+  defp convert(%Tempo{} = from, %DateTime{} = to, options) do
+    with {:ok, time} <- Temporal.to_time(from) do
+      window(time, DateTime.to_time(to), to.time_zone, options)
+    end
+  end
+
+  defp convert(source, target, _options) do
+    convert(source, target)
+  end
 
   defp convert(%Unit{} = source, %Unit{} = target) do
     Unit.convert(source, target.name)
@@ -709,28 +757,11 @@ defmodule LocalizePad.Evaluator do
     end
   end
 
-  # `7:30 to 20:45` and `3 March to 30 May` read `to` as a range rather than a
-  # conversion — the answer is how much time lies between the two, which is the
-  # same thing the minus sign produces for a pair of temporal values.
-  defp convert(%Tempo{} = from, %Tempo{} = to) do
-    apply_operator(:sub, from, to)
-  end
-
   # `2026-06-15 in Hebrew`. A date is a position in time and a calendar is one
   # way of naming it; this asks for the other name.
   defp convert(%Tempo{} = tempo, {:calendar, calendar}) do
     with {:ok, date} <- Tempo.to_date(tempo) do
       Calendars.convert(date, calendar)
-    end
-  end
-
-  # `9am to 5pm London`. The zone reaches the right-hand endpoint first, since
-  # juxtaposition binds tighter than `to` — and taking the span's zone from
-  # that endpoint is exactly right, because both endpoints are wall-clock
-  # readings in the same place.
-  defp convert(%Tempo{} = from, %DateTime{} = to) do
-    with {:ok, time} <- Temporal.to_time(from) do
-      Window.new(time, DateTime.to_time(to), zone: to.time_zone)
     end
   end
 

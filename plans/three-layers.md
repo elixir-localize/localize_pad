@@ -190,7 +190,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 3. Move the remaining datasets into `LocalizePad.Almanac.*`, one at a time, each onto the same table and each with its tests. The engine calls them through their new names, which proves the boundary holds under the compiler before there is a second package.
 
-4. Give the engine its clock, as described under "What it costs".
+4. Take the last clock read out of the engine, as described under "What it costs".
 
 5. Extract `almanac` to its own repository with the full standard treatment: CI with the matrix and OTP-scoped cache keys, a `dependencies` job, `.githooks/pre-commit`, `STATUS.md`, `TODO.md`, `LICENSE.md` and `formatters: ["html", "markdown"]`. Publish `0.1.0` and depend on it here with `{:almanac, "~> 0.1"}`.
 
@@ -198,7 +198,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 ## What it costs
 
-Three packages mean three release cycles, three changelogs and a version requirement between each pair, so a change that spans layers becomes two releases and a bump. The engine also needs to be told what "now" is, and today it is not. `Temporal` and the sky take `:reference_date` as an option, but the evaluator calls them without one, so every `today` in a sheet is `Date.utc_today/0`, or for the sky the present day in the place asked about. `Temporal.Zones.via_calendrical/1` reads the clock with no option at all. The evaluator should carry one instant and the reader's zone in its environment and pass them down, with the system clock as the default at the public entry point only.
+Three packages mean three release cycles, three changelogs and a version requirement between each pair, so a change that spans layers becomes two releases and a bump. The engine also needs to be told what "now" is. Since 2026-12-26 it is: `Sheet` takes `:reference_datetime`, reads it on the reader's clock once, and passes the moment and its date to every line. One direct read is left, in `Temporal.Zones.via_calendrical/1`, which asks which zone an abbreviation such as `PST` names at this time of year. The tokenizer calls it, so the moment has to reach the tokenizer too.
 
 Against that: the data layer is independently useful to anybody matching user input to a place, a zone, a currency or a unit, which is the finding in [plans/name-matching.md](name-matching.md); the engine becomes embeddable in a CLI, a bot, a Nerves device or an LSP; and the app shrinks to the thing it should be.
 
@@ -224,7 +224,9 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [ ] Move the other six `almanac` tables into `LocalizePad.Almanac.*` and onto the same table, one at a time.
 
-* [ ] Pass one instant and the reader's zone from the evaluator to everything that reads a date, and remove the direct clock reads.
+* [x] Pass one moment, on the reader's clock, from the sheet to everything that reads a date. 2026-12-26.
+
+* [ ] Pass the same moment to the tokenizer, and remove the clock read in `Temporal.Zones.via_calendrical/1`.
 
 * [ ] Write the mix task that fetches `zone.tab`, and add it to the weekly IANA check.
 

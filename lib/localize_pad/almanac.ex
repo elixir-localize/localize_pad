@@ -115,8 +115,12 @@ defmodule LocalizePad.Almanac do
 
   ### Options
 
-  * `:reference_date` - what `today` means. Defaults to the current date in
-    the answering zone.
+  * `:reference_datetime` - the moment the question is asked. `today` is the
+    day it falls on in the place being asked about. Defaults to
+    `DateTime.utc_now/0`.
+
+  * `:reference_date` - what `today` means everywhere, when no
+    `:reference_datetime` is given.
 
   ### Returns
 
@@ -182,17 +186,16 @@ defmodule LocalizePad.Almanac do
   end
 
   # `today` is a different day either side of the dateline, so it is read on
-  # the clock of the place being asked about rather than on this server's.
+  # the clock of the place being asked about rather than on the reader's. It is
+  # so whether or not the line says the word: `sunrise in Tokyo` and `sunrise
+  # today in Tokyo` are one question.
   defp date(%{date: nil, zone: zone}, options) do
-    case Keyword.get(options, :reference_date) do
-      nil -> today(zone)
-      reference -> {:ok, reference}
-    end
+    {:ok, today(zone, options)}
   end
 
-  defp date(%{date: fields}, options) do
+  defp date(%{date: fields, zone: zone}, options) do
     fields
-    |> Temporal.resolve(Keyword.take(options, [:reference_date]))
+    |> Temporal.resolve(reference_date: today(zone, options))
     |> single_day()
   end
 
@@ -207,11 +210,28 @@ defmodule LocalizePad.Almanac do
     {:error, :not_a_day}
   end
 
-  defp today(zone) do
-    case DateTime.now(zone) do
-      {:ok, date_time} -> {:ok, DateTime.to_date(date_time)}
-      {:error, _reason} -> {:ok, Date.utc_today()}
+  defp today(zone, options) do
+    case asked_at(options) do
+      %DateTime{} = moment -> date_in(moment, zone)
+      %Date{} = date -> date
     end
+  end
+
+  defp asked_at(options) do
+    options[:reference_datetime] || options[:reference_date] || DateTime.utc_now()
+  end
+
+  # A phase needs no place, so there may be no zone to read the day in. The
+  # moment is on the reader's clock already, and that is the day they mean.
+  defp date_in(moment, zone) when is_binary(zone) do
+    case DateTime.shift_zone(moment, zone) do
+      {:ok, shifted} -> DateTime.to_date(shifted)
+      {:error, _reason} -> DateTime.to_date(moment)
+    end
+  end
+
+  defp date_in(moment, _no_place) do
+    DateTime.to_date(moment)
   end
 
   # A phase asked about today is asked about now — the moon moves half a degree
@@ -219,9 +239,9 @@ defmodule LocalizePad.Almanac do
   # such instant, so it is read at noon, the middle of the day rather than
   # either edge of it.
   defp instant(%{date: nil}, options) do
-    case Keyword.get(options, :reference_date) do
-      nil -> {:ok, DateTime.utc_now()}
-      reference -> noon(reference)
+    case asked_at(options) do
+      %DateTime{} = moment -> DateTime.shift_zone(moment, "Etc/UTC")
+      %Date{} = date -> noon(date)
     end
   end
 
@@ -378,9 +398,20 @@ defmodule LocalizePad.Almanac do
 
     %{
       date: tokens |> Enum.find(&(&1.kind == :temporal)) |> value(),
-      zone: place(tokens, locale) || Keyword.get(options, :zone),
+      zone: place(tokens, locale) || home(Keyword.get(options, :zone)),
       locale: locale
     }
+  end
+
+  # The reader's zone tells the time everywhere on a sheet, but it only says
+  # where they are if IANA gives it a city. `Etc/UTC` does not, and neither do
+  # the older names browsers still report, `Asia/Calcutta` among them. Those
+  # are no place at all here, so the line asks for one rather than complaining
+  # about a name the reader never typed.
+  defp home(zone) do
+    if Map.has_key?(@coordinates, zone) do
+      zone
+    end
   end
 
   defp value(nil), do: nil

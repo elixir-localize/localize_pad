@@ -235,7 +235,9 @@ defmodule LocalizePad.Line do
   * `line` - a line from `classify/2`.
 
   * `context` - a map with `:variables` (name to value), `:answers` (line
-    index to value) and `:locale`.
+    index to value) and `:locale`, and optionally `:clock`, the
+    `:reference_date` and `:reference_datetime` options of
+    `LocalizePad.Evaluator.eval/3`.
 
   ### Returns
 
@@ -335,11 +337,14 @@ defmodule LocalizePad.Line do
     variables = Map.fetch!(context, :variables)
     answers = Map.fetch!(context, :answers)
 
-    options = [variables: Map.keys(variables), locale: locale, zone: Map.get(context, :zone)]
+    clock = Map.get(context, :clock, [])
+
+    options =
+      [variables: Map.keys(variables), locale: locale, zone: Map.get(context, :zone)] ++ clock
 
     with {:ok, ast} <- Parser.parse(tokens, options),
          {:ok, resolved} <- resolve_line_references(ast, answers),
-         {:ok, value} <- Evaluator.eval(resolved, variables) do
+         {:ok, value} <- Evaluator.eval(resolved, variables, clock) do
       {:ok, value, ast}
     end
   end

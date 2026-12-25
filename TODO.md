@@ -14,6 +14,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **Spanish's two-word ordinal reads as its second word** — `vigésimo primero de junio` answers **1 de junio**, because the date scanner claims `primero de junio` as a run and the `vigésimo` in front of it is dropped. CLDR spells 21 as two words in Spanish and `Lexicon.ordinal("vigésimo primero", :es)` answers `{:ok, 21}`, so the lexicon has it; what reads the line does not try two words. A confident wrong date rather than a refusal, and independent of how far the spelled range runs — it answered the same when the range stopped at five.
 
+* [ ] **An older zone name is no place to a sunrise** — Chrome still reports India as `Asia/Calcutta`, which is not in `zone.tab`, so `sunrise` there asks for a place rather than answering for Kolkata. `priv/tz/tzdata2026f/backward` lists what each old name is called now.
+
 ## Blocked
 
 * [ ] **A bare per-unit reaches the answer untranslated** — `1日あたり100`, `100 per day` and `100 pro Tag` all answer `100 per-day`, the raw CLDR identifier. LocalizePad models it correctly — a `Localize.Unit` with an empty numerator and `day` as the denominator, which is what `LocalizePad.Rate` exists *not* to duplicate — and `Localize.Unit.to_string/2` answers `{:ok, "100 per-day"}` for it in every locale, where the same unit with a numerator gives "100 kilometers per hour" and "100 Kilometer pro Stunde". Blocked on Localize rendering a per-unit whose numerator is empty: the compound pattern and the denominator's own name are both already there (`en` long `[0, " per ", 1]`, `de` `[0, " pro ", 1]`, short `[0, "/", 1]`; `day` renders as "day" and "Tag"), so the fix is to apply the pattern with no first operand.
@@ -28,6 +30,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Done
 
+* [x] **`today` is the reader's day, not UTC's** — a reader in Sydney was told yesterday's date until eleven in the morning, and `now` was always UTC. The sheet now takes the moment once, on the reader's clock, and passes it to every line, trips and recurrences included. 2026-12-26.
 * [x] **The suite answers the same whatever day it runs** — nine assertions in four test files moved with the nearest year, a leap day or a daylight-saving change, the first of them due to fail on 2026-12-30. Found by running the whole suite with its clock moved to dates up to March 2028. 2026-12-22.
 
 * [x] **A day inside a period is a date** — `last day of June`, `last day of the month`, `last of this month`, `letzter Tag des Monats`, `dernier jour du mois` and `último día del mes` all refused or answered the bare period; they now answer the day they name. One pass reads `<position> [day] [of the] <period>` for every locale: the word `day` and the period are CLDR's unit identifiers rather than words written here, and the articles and genitives between them need no reading at all, only stepping over. The period may be a month the reader named, one they pointed at, or the one they are in. A line that says `every` is left for the recurrence matcher, which `every 1st of June` was not. 2026-12-16.

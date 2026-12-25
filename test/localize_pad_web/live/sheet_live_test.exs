@@ -155,6 +155,41 @@ defmodule LocalizePadWeb.SheetLiveTest do
     end
   end
 
+  # Twenty-five hours apart, so it is never the same day in both.
+  describe "the reader's time zone" do
+    test "decides what day today is", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/")
+      render_change(live, :edit, %{"source" => "today"})
+
+      assert today_in(live, "Pacific/Kiritimati") != today_in(live, "Pacific/Pago_Pago")
+    end
+
+    test "may be an older name that browsers still report", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/")
+      render_change(live, :edit, %{"source" => "today"})
+      render_hook(live, "zone", %{"zone" => "Asia/Calcutta"})
+
+      assert :sys.get_state(live.pid).socket.assigns.zone == "Asia/Calcutta"
+    end
+
+    test "is dropped when it is not one", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/")
+
+      for zone <- ["", "Nowhere/Atall", "../../etc/passwd"] do
+        render_hook(live, "zone", %{"zone" => zone})
+
+        assert is_nil(:sys.get_state(live.pid).socket.assigns.zone)
+      end
+    end
+
+    defp today_in(live, zone) do
+      render_hook(live, "zone", %{"zone" => zone})
+
+      [line] = :sys.get_state(live.pid).socket.assigns.sheet.lines
+      line.formatted
+    end
+  end
+
   describe "the detail panel" do
     # A margin one line high cannot hold a set of dates, so it truncates. The
     # panel is where the whole answer lives.

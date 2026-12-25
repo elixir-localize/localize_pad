@@ -60,7 +60,11 @@ defmodule LocalizePad.Temporal do
   ### Options
 
   * `:reference_date` - the date from which "nearest" is measured when the
-    year is missing. Defaults to `Date.utc_today/0`.
+    year is missing, and the day `today` names. Defaults to
+    `Date.utc_today/0`.
+
+  * `:reference_datetime` - the moment `now` names, on the reader's own clock.
+    Defaults to `DateTime.utc_now/0`.
 
   ### Returns
 

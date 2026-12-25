@@ -288,6 +288,9 @@ defmodule LocalizePad.Trip do
 
   * `:locale` - the locale the dates are read and written in.
 
+  * `:reference_date` - the day a date without a year is read against.
+    Defaults to `Date.utc_today/0`.
+
   ### Returns
 
   * `{:ok, summary, answers}` where summary is the opening line's own answer
@@ -304,14 +307,14 @@ defmodule LocalizePad.Trip do
     opening = Enum.at(document, index)
     block = block(document, index)
 
-    case dates(opening, locale) do
+    case dates(opening, locale, options) do
       [] ->
         {:error, :no_start_date}
 
       [start | rest] ->
-        budget = List.first(rest) || closing_date(block, locale)
+        budget = List.first(rest) || closing_date(block, locale, options)
 
-        {answers, finish} = walk(block, start, locale)
+        {answers, finish} = walk(block, start, locale, options)
 
         {:ok, summarise(start, finish, budget, locale), answers}
     end
@@ -329,7 +332,7 @@ defmodule LocalizePad.Trip do
   # Each stop begins where the last one ended, so the walk carries the date
   # forward and every stop's answer is the interval it occupies. A stop with no
   # place or no count is passed over rather than guessed at.
-  defp walk(block, start, locale) do
+  defp walk(block, start, locale, options) do
     Enum.reduce(block, {%{}, start}, fn line, {answers, cursor} ->
       case stop(line, locale) do
         {:ok, nights, _place} ->
@@ -338,26 +341,26 @@ defmodule LocalizePad.Trip do
           {Map.put(answers, line.index, interval(cursor, finish, locale)), finish}
 
         :error ->
-          {closing_answer(answers, line, locale), cursor}
+          {closing_answer(answers, line, locale, options), cursor}
       end
     end)
   end
 
   # The closing line answers with the day it names, so a reader can see that
   # the sheet read the date they meant.
-  defp closing_answer(answers, %Line{kind: :trip_end} = line, locale) do
-    case dates(line, locale) do
+  defp closing_answer(answers, %Line{kind: :trip_end} = line, locale, options) do
+    case dates(line, locale, options) do
       [date | _rest] -> Map.put(answers, line.index, day(date, locale))
       [] -> answers
     end
   end
 
-  defp closing_answer(answers, _line, _locale), do: answers
+  defp closing_answer(answers, _line, _locale, _options), do: answers
 
-  defp closing_date(block, locale) do
+  defp closing_date(block, locale, options) do
     block
     |> Enum.filter(&(&1.kind == :trip_end))
-    |> Enum.flat_map(&dates(&1, locale))
+    |> Enum.flat_map(&dates(&1, locale, options))
     |> List.first()
   end
 
@@ -370,26 +373,26 @@ defmodule LocalizePad.Trip do
   # and `ends` are dates in no language, so there is nothing to strip — and
   # stripping would be a second place that has to agree about what the opening
   # words are.
-  defp dates(%Line{expression: body}, locale) when is_binary(body) do
+  defp dates(%Line{expression: body}, locale, options) when is_binary(body) do
     {:ok, tokens} = Tokenizer.tokenize(body, locale: locale)
 
     tokens
     |> Enum.filter(&(&1.kind == :temporal))
-    |> Enum.map(&resolve(&1.value, locale))
+    |> Enum.map(&resolve(&1.value, options))
     |> Enum.reject(&is_nil/1)
   end
 
-  defp dates(%Line{}, _locale), do: []
+  defp dates(%Line{}, _locale, _options), do: []
 
-  defp resolve(fields, _locale) do
-    case resolved(fields) do
+  defp resolve(fields, options) do
+    case resolved(fields, options) do
       {:ok, date} -> date
       _not_a_day -> nil
     end
   end
 
-  defp resolved(fields) do
-    with {:ok, tempo} <- Temporal.resolve(fields, []) do
+  defp resolved(fields, options) do
+    with {:ok, tempo} <- Temporal.resolve(fields, options) do
       Tempo.to_date(tempo)
     end
   end

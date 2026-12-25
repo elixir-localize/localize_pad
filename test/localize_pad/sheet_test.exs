@@ -626,6 +626,103 @@ defmodule LocalizePad.SheetTest do
     end
   end
 
+  # Twelve minutes past midnight on New Year's Day in Sydney, and still the
+  # last day of the old year in London and Los Angeles. A Thursday there, a
+  # Friday in Sydney.
+  @midnight ~U[2026-12-31 13:12:00Z]
+
+  describe "the reader's own clock" do
+    defp at_midnight(source, zone) do
+      answers(source, zone: zone, reference_datetime: @midnight)
+    end
+
+    test "today is the day it is where the reader is" do
+      assert at_midnight("today", "Australia/Sydney") == ["January 1, 2027"]
+      assert at_midnight("today", "Europe/London") == ["December 31, 2026"]
+      assert at_midnight("today", "America/Los_Angeles") == ["December 31, 2026"]
+    end
+
+    test "now is the time on the reader's clock" do
+      assert at_midnight("now", "Australia/Sydney") == ["Jan 1, 2027, 12:12\u202FAM"]
+      assert at_midnight("now", "America/Los_Angeles") == ["Dec 31, 2026, 5:12\u202FAM"]
+    end
+
+    test "everything counted from today is counted from the reader's" do
+      source = """
+      tomorrow
+      yesterday
+      this month
+      last day of the month
+      in 3 days
+      3 days ago
+      today + 1 week
+      2 workdays after today
+      """
+
+      assert at_midnight(String.trim(source), "Australia/Sydney") == [
+               "January 2, 2027",
+               "December 31, 2026",
+               "January 2027",
+               "January 31, 2027",
+               "January 4, 2027",
+               "December 29, 2026",
+               "January 8, 2027",
+               "January 5, 2027"
+             ]
+    end
+
+    test "a series starts on the reader's day" do
+      assert [sydney] = at_midnight("every day", "Australia/Sydney")
+      assert [london] = at_midnight("every day", "Europe/London")
+
+      assert sydney =~ "Jan 1, 2027, Jan 2, 2027"
+      assert london =~ "Dec 31, 2026, Jan 1, 2027"
+    end
+
+    # New Year's Eve is 182 days from the last 2 July and 183 from the next.
+    # New Year's Day is the other way about, so the two readers get different
+    # years.
+    test "a trip without a year takes the year nearest the reader's day" do
+      trip = "trip from July 2\n3 nights in Tokyo"
+
+      assert [_summary, "Jul 2\u2009–\u20095, 2027"] = at_midnight(trip, "Australia/Sydney")
+      assert [_summary, "Jul 2\u2009–\u20095, 2026"] = at_midnight(trip, "Europe/London")
+    end
+
+    # Two working days are compared on one date. Were each read on its own
+    # zone's date, the overlap would come and go with the hour the sheet was
+    # opened at.
+    test "an overlap does not depend on when the question is asked" do
+      source = "9am to 5pm London and 9am to 5pm New York"
+
+      for hour <- 0..23, zone <- ["Australia/Sydney", "America/Los_Angeles"] do
+        asked = DateTime.add(@midnight, hour, :hour)
+
+        assert answers(source, zone: zone, reference_datetime: asked) == ["3 hours"]
+      end
+    end
+
+    test "with no zone, or one nobody has heard of, the clock is UTC" do
+      assert at_midnight("today", nil) == ["December 31, 2026"]
+      assert at_midnight("today", "Nowhere/Atall") == ["December 31, 2026"]
+      assert at_midnight("today", "") == ["December 31, 2026"]
+    end
+
+    # Browsers still report these, and IANA's table of places does not.
+    test "an older name for a zone tells the time but not the place" do
+      sheet =
+        Sheet.new("now\nsunrise",
+          locale: :en,
+          zone: "Asia/Calcutta",
+          reference_datetime: @midnight
+        )
+
+      assert [now, sunrise] = sheet.lines
+      assert now.formatted == "Dec 31, 2026, 6:42\u202FPM"
+      assert sunrise.error == {:no_location, :sunrise}
+    end
+  end
+
   describe "robustness" do
     test "an empty sheet does not crash" do
       assert Sheet.new("", locale: :en).lines |> Enum.map(& &1.kind) == [:blank]

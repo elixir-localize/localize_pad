@@ -412,6 +412,24 @@ defmodule LocalizePad.AlmanacTest do
     end
   end
 
+  # Midnight has passed in Tokyo and not in Los Angeles.
+  test "today is the day in the place asked about, said or not" do
+    moment = ~U[2026-12-31 15:30:00Z]
+
+    for {zone, date} <- [
+          {"Asia/Tokyo", ~D[2027-01-01]},
+          {"America/Los_Angeles", ~D[2026-12-31]}
+        ],
+        said <- [nil, {:deictic, :today}] do
+      {:ok, sunrise} =
+        Almanac.evaluate(:sunrise, %{date: said, zone: zone, locale: :en},
+          reference_datetime: moment
+        )
+
+      assert DateTime.to_date(sunrise) == date
+    end
+  end
+
   test "the reference date option decides what today means" do
     assert Almanac.evaluate(:sunrise, %{date: nil, zone: "Australia/Sydney", locale: :en},
              reference_date: @date
