@@ -34,6 +34,7 @@ defmodule LocalizePad.Temporal.Scanner do
   """
 
   alias Calendrical.Japanese
+  alias LocalizePad.Lexicon
   alias LocalizePad.Temporal.Scanner.CalendarNames
   alias LocalizePad.Temporal.Scanner.HourMarkers
 
@@ -144,7 +145,7 @@ defmodule LocalizePad.Temporal.Scanner do
   @spec scan(String.t(), keyword()) :: [segment()]
   def scan(text, options \\ []) when is_binary(text) do
     locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
-    words = word_spans(text)
+    words = word_spans(text, locale)
 
     text
     |> claim(words, locale, [])
@@ -345,7 +346,10 @@ defmodule LocalizePad.Temporal.Scanner do
   #
   # This is the piece that was missing. Calendrical parses `2026年7月3日`
   # perfectly well; it was never being handed it.
-  defp word_spans(text) do
+  #
+  # A word with an elided "of" joined to it, `d'août`, starts after the elision,
+  # which is left in the text around the date.
+  defp word_spans(text, locale) do
     dates =
       @date_cjk_span
       |> Regex.scan(text, return: :index)
@@ -354,8 +358,18 @@ defmodule LocalizePad.Temporal.Scanner do
     dates
     |> gaps(byte_size(text))
     |> Enum.flat_map(&whitespace_spans(text, &1))
+    |> Enum.map(&after_elision(text, &1, locale))
     |> Enum.concat(dates)
     |> Enum.sort_by(fn {start, _length} -> start end)
+  end
+
+  defp after_elision(text, {start, length}, locale) do
+    {elided, _rest} =
+      text
+      |> binary_part(start, length)
+      |> Lexicon.split_elision(locale)
+
+    {start + byte_size(elided), length - byte_size(elided)}
   end
 
   # The stretches between the carved-out dates, including before the first and

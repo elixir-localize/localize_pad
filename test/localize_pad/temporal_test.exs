@@ -1033,4 +1033,16 @@ defmodule LocalizePad.TemporalTest do
       assert Temporal.resolve(%{}) == {:error, :no_temporal_fields}
     end
   end
+
+  test "French reads a month with `de` elided onto it as it reads one without" do
+    for {elided, plain} <- [
+          {"dernier jour d'août 2027", "31 août 2027"},
+          {"premier jour d’avril 2027", "1 avril 2027"}
+        ] do
+      [elided_line, plain_line] = Sheet.new(elided <> "\n" <> plain, locale: :fr).lines
+
+      assert is_binary(plain_line.formatted)
+      assert elided_line.formatted == plain_line.formatted
+    end
+  end
 end

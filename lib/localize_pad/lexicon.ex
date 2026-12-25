@@ -137,7 +137,8 @@ defmodule LocalizePad.Lexicon do
       # `20 % de 700`. `de` is one of the commonest words in French, so it
       # claims more lines here than `of` does in English — the cost of a
       # vocabulary-only lexicon.
-      of: ["de"],
+      # Elided before a vowel, as in `d'août`, with either apostrophe.
+      of: ["de", "d'", "d’"],
       intersect: ["et", "∩"]
     },
     es: %{
@@ -190,6 +191,8 @@ defmodule LocalizePad.Lexicon do
   # `generated_intervals/1`.
   @intervals 2..12
 
+  @apostrophes ["'", "’"]
+
   @recurrence %{
     en: %{
       every: ["every", "each"],
@@ -204,6 +207,9 @@ defmodule LocalizePad.Lexicon do
       # below. The working week is every locale's, so each carries its own
       # synonyms — German both Werktag and Arbeitstag, Spanish both laborable
       # and hábil.
+      # The words that may stand between two weekdays: those that add another,
+      # articles among them, and those that run from one to the other.
+      links: %{join: ["and", "or", "on", "the"], span: ["to", "through", "thru", "until", "till"]},
       weekday: ["workday", "workdays", "weekday", "weekdays", "business", "working"],
       # Word sets, each of which must appear in full. `day` and `week` together
       # catch "what day of the week is…" without claiming either word alone.
@@ -219,6 +225,7 @@ defmodule LocalizePad.Lexicon do
       # `jeden Montag`, `alle zwei Wochen`.
       every: ["jeden", "jede", "jedes", "alle"],
       intervals: %{},
+      links: %{join: ["und", "oder", "sowie", "am", "den"], span: ["bis"]},
       weekday: ["werktag", "werktage", "arbeitstag", "arbeitstage"],
       day_of_week: [["wochentag"]],
       what: ["was", "wieviel"],
@@ -240,6 +247,10 @@ defmodule LocalizePad.Lexicon do
       intervals: %{},
       # `jour ouvrable` and `jour ouvré` are two words each and the marker only
       # needs the one that carries the meaning.
+      links: %{
+        join: ["et", "ou", "le", "les"],
+        span: ["à", "au", "aux", "jusqu'à", "jusqu'au", "jusqu'en"]
+      },
       weekday: ["ouvrable", "ouvrables", "ouvré", "ouvrés"],
       day_of_week: [["jour", "semaine"]],
       what: ["quoi", "combien"],
@@ -258,6 +269,7 @@ defmodule LocalizePad.Lexicon do
       # article, exactly as French does above.
       every: ["cada", "todos", "todas", "todos los", "todas las"],
       intervals: %{},
+      links: %{join: ["y", "e", "o", "u", "el", "los"], span: ["a", "al", "hasta"]},
       weekday: ["laborable", "laborables", "hábil", "hábiles"],
       day_of_week: [["día", "semana"]],
       what: ["qué", "cuánto"],
@@ -301,6 +313,7 @@ defmodule LocalizePad.Lexicon do
         "隔月" => {"month", 2},
         "隔年" => {"year", 2}
       },
+      links: %{join: ["と", "や", "か"], span: ["から"]},
       weekday: ["平日", "営業日"],
       # The segmenter splits 何曜日 into 何 and 曜日, so the set is the pair.
       day_of_week: [["何", "曜日"], ["何曜日"]],
@@ -1178,6 +1191,53 @@ defmodule LocalizePad.Lexicon do
   end
 
   @doc """
+  Parts a word from the "of" elided onto the front of it.
+
+  French writes `de` as `d'` before a vowel and joins it to the word after, so
+  `d'août` is two words with no space between them.
+
+  ### Arguments
+
+  * `word` - the word to part, in any case.
+
+  * `locale` - a locale identifier. Only a locale whose lexicon has an elided
+    form parts anything.
+
+  ### Returns
+
+  * `{elided, rest}`, which put together are the word. `elided` is empty when
+    there is nothing to part.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.split_elision("d'août", :fr)
+      {"d'", "août"}
+
+      iex> LocalizePad.Lexicon.split_elision("mars", :fr)
+      {"", "mars"}
+
+  """
+  @spec split_elision(String.t(), Locales.locale()) :: {String.t(), String.t()}
+  def split_elision(word, locale \\ :en) when is_binary(word) do
+    if String.contains?(word, @apostrophes) do
+      part_elision(word, locale)
+    else
+      {"", word}
+    end
+  end
+
+  defp part_elision(word, locale) do
+    {opening, rest} = String.split_at(word, 2)
+
+    if rest != "" and String.ends_with?(opening, @apostrophes) and
+         match?({:ok, :of}, role(opening, locale)) do
+      {opening, rest}
+    else
+      {"", word}
+    end
+  end
+
+  @doc """
   Returns the whole lexicon table for a locale.
 
   ### Arguments
@@ -1243,6 +1303,7 @@ defmodule LocalizePad.Lexicon do
       recurrence.what,
       List.flatten(recurrence.day_of_week),
       Map.keys(recurrence.ordinals),
+      recurrence.links |> Map.values() |> List.flatten(),
       @aggregates |> Map.get(language, @aggregates.en) |> Map.values() |> List.flatten(),
       Map.get(@preferences, language, @preferences.en),
       @usages |> Map.get(language, @usages.en) |> Map.keys(),
@@ -1524,6 +1585,44 @@ defmodule LocalizePad.Lexicon do
   end
 
   @doc """
+  Returns how a word joins two weekdays, if it does.
+
+  ### Arguments
+
+  * `word` - the surface form to look up, already downcased.
+
+  * `locale` - a locale identifier. Locales without an authored table fall
+    back to `:en`.
+
+  ### Returns
+
+  * `{:ok, :join}` for a word that adds another day, `{:ok, :span}` for one
+    that runs from the first to the second, and `:error` otherwise.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.link("and", :en)
+      {:ok, :join}
+
+      iex> LocalizePad.Lexicon.link("bis", :de)
+      {:ok, :span}
+
+      iex> LocalizePad.Lexicon.link("except", :en)
+      :error
+
+  """
+  @spec link(String.t(), Locales.locale()) :: {:ok, :join | :span} | :error
+  def link(word, locale \\ :en) when is_binary(word) do
+    links = recurrence(locale).links
+
+    cond do
+      word in links.join -> {:ok, :join}
+      word in links.span -> {:ok, :span}
+      true -> :error
+    end
+  end
+
+  @doc """
   Returns the position a spelled ordinal names, if any.
 
   Written ordinals — `4th`, `4.`, `4e` — are not here. Those reach the parser
@@ -1654,7 +1753,8 @@ defmodule LocalizePad.Lexicon do
 
   ### Returns
 
-  * A map with `:every`, `:weekday` and `:ordinals` keys.
+  * A map with `:every`, `:weekday`, `:links` and `:ordinals` keys, among
+    others.
 
   ### Examples
 

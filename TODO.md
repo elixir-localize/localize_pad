@@ -4,9 +4,15 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **`chaque lundi d'août` forgets the month** — it answers every Monday from today, and `dernier vendredi d'avril 2027` the last Friday of all twelve months. `de` is elided before a vowel, so August, April and October arrive as one word with it, `d'août`, and match no name. `Temporal.Recurrence` has to split the elision, with either apostrophe.
+* [ ] **`every day except Sunday` answers with the Sundays** — and `every weekday except Friday` with the Fridays, since `except` is a word `Temporal.Recurrence` does not read. It answers the opposite of what was asked, so it should at least be refused.
 
-* [ ] **Only one weekday of several is read** — `every Monday and Wednesday` answers with the Mondays alone, and `every Mon, Wed` with the Wednesdays, because `Mon,` keeps its comma. An RFC 5545 rule takes a list, so the line can be read whole.
+* [ ] **An interval before a weekday is dropped** — `every other Monday` and `every 2 weeks on Monday` answer with every Monday. The interval is read only beside a period; the rule wants `INTERVAL=2` with the weekday.
+
+* [ ] **`every Monday until June` has no end** — it answers from today and does not stop at June, and `every Monday until June 2027` runs from January to December 2027. The rule wants `UNTIL` with the date the month begins.
+
+* [ ] **`last working day of June` is refused** — `Temporal.Workdays` claims the line for its `working day` and answers `:not_a_day`, where `last weekday of June` is read. French, German and Spanish read theirs.
+
+* [ ] **Only one position or month of several is read** — `first and third Monday of the month` answers with the first alone, `毎月第2・第4土曜日` with the second, and `every Monday in June and July` with June. `BYDAY=1MO,3MO` and `BYMONTH=6,7` say each whole, as weekday lists do now.
 
 * [ ] **`2 días en horas` is read as a trip** — it refuses with `:no_trip`, because `días` is a stay and `en` puts it somewhere. A stay followed by a unit is a conversion.
 

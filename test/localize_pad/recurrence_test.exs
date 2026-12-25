@@ -611,4 +611,106 @@ defmodule LocalizePad.RecurrenceTest do
       assert weekdays("jeden Montag", :"de-AT") == [1]
     end
   end
+
+  describe "several weekdays" do
+    test "are read whole, however they are joined" do
+      for source <- [
+            "every Monday, Wednesday and Friday",
+            "every Monday, Wednesday, and Friday",
+            "every Mon, Wed, Fri",
+            "every Mon/Wed/Fri",
+            "every Mon Wed Fri",
+            "every Monday & Wednesday & Friday",
+            "every Friday, Monday or Wednesday",
+            "every Monday and every Wednesday and every Friday"
+          ] do
+        assert rule(source) == "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=5", source
+      end
+    end
+
+    test "in every locale's own words" do
+      for {source, locale} <- [
+            {"every Mon and Wed", :"en-GB"},
+            {"jeden Mo. und Mi.", :de},
+            {"tous les lundis et les mercredis", :fr},
+            {"cada lunes y miércoles", :es},
+            {"毎週月曜日と水曜日", :ja},
+            {"毎週月・水", :ja},
+            {"毎週月水", :ja}
+          ] do
+        assert rule(source, locale) == "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5", source
+      end
+    end
+
+    test "may run from one to another" do
+      for {source, locale} <- [
+            {"every Monday to Friday", :en},
+            {"every Monday through Friday", :en},
+            {"every Mon-Fri", :en},
+            {"every Mon – Fri", :en},
+            {"jeden Montag bis Freitag", :de},
+            {"chaque lundi à vendredi", :fr},
+            {"cada lunes a viernes", :es},
+            {"毎週月曜日から金曜日", :ja},
+            {"毎週月〜金", :ja}
+          ] do
+        assert rule(source, locale) == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5", source
+      end
+
+      assert rule("every Saturday to Monday") == "FREQ=WEEKLY;BYDAY=MO,SA,SU;COUNT=5"
+    end
+
+    test "keep to a month, and take a position each" do
+      assert rule("every Monday and Wednesday in June") ==
+               "FREQ=YEARLY;BYMONTH=6;BYDAY=MO,WE;COUNT=5"
+
+      assert rule("first Monday and Friday of the month") ==
+               "FREQ=MONTHLY;BYDAY=1MO,1FR;COUNT=5"
+
+      assert dates("last Monday and Friday of June 2027") == [~D[2027-06-25], ~D[2027-06-28]]
+    end
+
+    test "end at the first word that does not join them" do
+      for source <- ["every Monday call Sun Microsystems", "every Monday, buy milk by Friday"] do
+        assert rule(source) == "FREQ=WEEKLY;BYDAY=MO;COUNT=5", source
+      end
+    end
+
+    # It may mean every Monday as well as the Fridays, which no one rule says.
+    test "are refused beside a day of the month" do
+      assert matched("every Monday and Friday the 13th") == :error
+      assert rule("every Friday the 13th") == "FREQ=MONTHLY;BYMONTHDAY=13;BYDAY=FR;COUNT=5"
+    end
+  end
+
+  describe "a month with `de` elided onto it" do
+    test "is read, with either apostrophe and with or without the accent" do
+      for source <- ["d'août", "d’août", "D'AOÛT", "d'aout"] do
+        assert rule("chaque lundi " <> source, :fr) == "FREQ=YEARLY;BYMONTH=8;BYDAY=MO;COUNT=5"
+      end
+    end
+
+    test "with a year" do
+      assert dates("dernier vendredi d'avril 2027", locale: :fr) == [~D[2027-04-30]]
+    end
+  end
+
+  describe "a month beside days that are not named" do
+    test "keeps every day and every working day to it" do
+      assert rule("every day in June") == "FREQ=DAILY;BYMONTH=6;COUNT=5"
+      assert rule("tous les jours d'août", :fr) == "FREQ=DAILY;BYMONTH=8;COUNT=5"
+
+      assert rule("every weekday in June") ==
+               "FREQ=YEARLY;BYMONTH=6;BYDAY=MO,TU,WE,TH,FR;COUNT=5"
+
+      assert rule("last weekday of June") ==
+               "FREQ=YEARLY;BYMONTH=6;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=5"
+    end
+
+    test "but a month the line runs up to is not one it keeps to" do
+      assert rule("every Monday until June") == "FREQ=WEEKLY;BYDAY=MO;COUNT=5"
+      assert rule("every workday until June") == "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5"
+      assert rule("jeden Montag bis Juni", :de) == "FREQ=WEEKLY;BYDAY=MO;COUNT=5"
+    end
+  end
 end
