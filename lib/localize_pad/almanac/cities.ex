@@ -16,6 +16,7 @@ defmodule LocalizePad.Almanac.Cities do
 
   The zones and their coordinates are IANA's own table,
   `priv/almanac/zone.tab`, public domain and shipped with every copy of tzdb.
+  `mix almanac.download_cities` fetches it.
   Its precision is the arc-minute or better, and its city is the city the zone
   is named for. The names are CLDR's, read through Localize, which derives one
   from the identifier where CLDR has none.
@@ -24,7 +25,7 @@ defmodule LocalizePad.Almanac.Cities do
 
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Point, Table}
+  alias LocalizePad.Almanac.{Names, Point, Table, ZoneTable}
   alias LocalizePad.{Locales, Name}
 
   @table Path.join([:code.priv_dir(:localize_pad), "almanac", "zone.tab"])
@@ -34,12 +35,9 @@ defmodule LocalizePad.Almanac.Cities do
   # and minutes and optionally seconds, run together with no separator —
   # `+415100-0873900` is Chicago. Read once, at compile time, into a map from
   # zone identifier to `{longitude, latitude}` in the order Astro takes them.
-  @coordinates (for line <- File.stream!(@table),
-                    not String.starts_with?(line, "#"),
-                    [_country, point, zone | _comment] = String.split(line, "\t"),
-                    into: %{} do
-                  {String.trim(zone), Point.parse(point)}
-                end)
+  {:ok, zones} = @table |> File.read!() |> ZoneTable.parse()
+
+  @coordinates Map.new(zones, fn {zone, {_country, point}} -> {zone, Point.parse(point)} end)
 
   @doc """
   Resolves the name of a city to its time zone.

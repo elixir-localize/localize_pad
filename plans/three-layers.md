@@ -219,7 +219,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * 2026-12-26 — **The operator lexicon goes in `reckon`**, by the test above: an app that never evaluates an expression has no use for it.
 
-* 2026-12-26 — **`zone.tab` is checked weekly against IANA**, as `priv/tz` already is, and `almanac` carries a mix task that fetches it. `mix tz.download` does not: it extracts `zone1970.tab`, which is a different table. The check compares the country, coordinates and zone columns and ignores the comments, because the copy here already differs from 2026f in its comments and row order while every zone and coordinate matches.
+* 2026-12-26 — **`zone.tab` is checked weekly against IANA**, as `priv/tz` already is, and `almanac` carries a mix task that fetches it. `mix tz.download` does not: it extracts `zone1970.tab`, which `tz` never reads and which merges zones, so 106 of the 418 cities, Amsterdam and Stockholm among them, are not in it. The check compares the country, coordinates and zone columns and ignores the comments, because IANA rewords those often and nothing here reads them.
 
 * 2026-12-26 — **Time zones move to ETS first, and are measured before anything follows**, because the tokenizer offers them every word of every line.
 
@@ -239,7 +239,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [x] Remove the last clock read, in `Temporal.Zones`. No moment is passed to the tokenizer, since an abbreviation names a zone whatever the date. 2026-12-26.
 
-* [ ] Write the mix task that fetches `zone.tab`, and add it to the weekly IANA check.
+* [x] Write the mix task that fetches `zone.tab`, `mix almanac.download_cities`, and add it to the weekly IANA check. 2026-12-26.
 
 * [ ] Decide how `reckon` keeps the deictic and recurrence tables.
 

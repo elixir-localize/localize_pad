@@ -96,6 +96,11 @@ defmodule LocalizePad.Temporal.Scanner do
   # is what keeps `2026-06-15` and `12/02/1988` intact.
   @operator_between ~r/\s[-+*\/×÷]\s/u
 
+  # The characters of a language written without spaces, for a character class.
+  # The punctuation is named because the regular expression engine of OTP 28
+  # counts it as Han and the one before it does not.
+  @cjk "\\p{Han}\\p{Hiragana}\\p{Katakana}、。，；「」『』〜～・"
+
   # A full CJK date, longest form first. Used to carve candidates out of an
   # unspaced run; the shape filter above decides whether one is worth parsing.
   #
@@ -113,7 +118,7 @@ defmodule LocalizePad.Temporal.Scanner do
   # A time is carved out as well, since `18時に` is otherwise one word that no
   # parser reads, and the line answered 18. `3時間` is three hours, and `18時半`
   # is half past, which would lose its half.
-  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日|(?:午[前後]\s*)?\d+\s*時(?:\s*\d+\s*分)?(?![\d間半])|(?<=[\p{Han}\p{Hiragana}\p{Katakana}])\d+:\d+|\d+:\d+(?=[\p{Han}\p{Hiragana}\p{Katakana}])/u
+  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日|(?:午[前後]\s*)?\d+\s*時(?:\s*\d+\s*分)?(?![\d間半])|(?<=[#{@cjk}])\d+:\d+|\d+:\d+(?=[#{@cjk}])/u
 
   # A bracket, or the comma of `9:00,17:00`. One with a space after it may be
   # part of a date, `June 15, 2026`.

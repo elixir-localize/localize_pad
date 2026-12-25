@@ -120,7 +120,9 @@ config :localize, :time_zone_database, Tz.TimeZoneDatabase
 # shorter notice than that: Manitoba and Cuba both did in autumn 2026.
 #
 # To move to a newer release, run `mix tz.download 2026g`, name it here, and
-# delete the directory it replaces in `priv/tz`. Naming the release is also
+# delete the directory it replaces in `priv/tz`. Then run
+# `mix almanac.download_cities 2026g` for the city and coordinates of each
+# zone, which `tz` leaves out. Naming the release is also
 # what makes Mix compile the zones again, in CI and in the Docker build as on
 # a desk: a new file in `priv/tz` alone would go unnoticed.
 config :tz,
