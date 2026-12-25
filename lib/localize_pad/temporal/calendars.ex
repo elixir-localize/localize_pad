@@ -7,7 +7,7 @@ defmodule LocalizePad.Temporal.Calendars do
   A date is a position in time; a *calendar* is one way of naming it. Most
   software offers exactly one naming, and users of the other eighteen convert
   by hand. Calendrical implements them all, so the only work here is handing
-  the date over. `LocalizePad.Almanac.Calendars` has the names, and
+  the date over. `Almanac.Calendars` has the names, and
   `LocalizePad.Tokenizer` finds one in a line.
 
   The answers are properly localized, not transliterated: `2026-06-15 in

@@ -12,7 +12,7 @@ defmodule LocalizePad.Temporal.Zones do
   ## What is delegated
 
   City names, country names and airport codes are data, and live in
-  `LocalizePad.Almanac.Zones`. Zone abbreviations (`PST`, `MEZ`), IANA
+  `Almanac.Zones`. Zone abbreviations (`PST`, `MEZ`), IANA
   identifiers and the names CLDR gives a zone (`Pacific Time`) are read by
   `Localize.DateTime.Timezone.parse_zone/2`. This module asks the first and
   then the second.
@@ -28,7 +28,7 @@ defmodule LocalizePad.Temporal.Zones do
 
   alias Localize.DateTime.Timezone
   alias Localize.TimeZoneDatabase
-  alias LocalizePad.{Almanac, Locales}
+  alias LocalizePad.Locales
 
   defstruct [:name]
 

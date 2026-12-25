@@ -44,13 +44,14 @@ defmodule LocalizePad.Line do
 
   """
 
+  alias Almanac.Text
+
   alias LocalizePad.{
     Evaluator,
     Lexicon,
     Locales,
     Parser,
     Telemetry,
-    Text,
     Token,
     Tokenizer,
     Trip,

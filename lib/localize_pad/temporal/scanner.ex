@@ -33,8 +33,8 @@ defmodule LocalizePad.Temporal.Scanner do
 
   """
 
+  alias Almanac.{CalendarNames, HourMarkers}
   alias Calendrical.Japanese
-  alias LocalizePad.Almanac.{CalendarNames, HourMarkers}
   alias LocalizePad.Lexicon
   alias LocalizePad.Temporal.{TimeRange, Zones}
 

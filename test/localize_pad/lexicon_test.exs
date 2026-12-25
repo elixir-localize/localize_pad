@@ -159,8 +159,8 @@ defmodule LocalizePad.LexiconTest do
       for language <- @languages, {code, [noun | _forms]} <- Lexicon.currency_nouns(language) do
         names =
           code
-          |> LocalizePad.Almanac.Currencies.names(language)
-          |> Enum.map(&LocalizePad.Name.normalize/1)
+          |> Almanac.Currencies.names(language)
+          |> Enum.map(&Almanac.Name.normalize/1)
 
         assert Enum.any?(names, &String.contains?(&1, noun)),
                "#{noun} is not #{code} in #{language}"

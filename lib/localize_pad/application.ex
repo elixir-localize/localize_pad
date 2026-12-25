@@ -8,7 +8,7 @@ defmodule LocalizePad.Application do
   @impl true
   def start(_type, _args) do
     children =
-      [LocalizePadWeb.Telemetry, LocalizePad.Almanac.Table] ++
+      [LocalizePadWeb.Telemetry] ++
         repo() ++
         exchange_rates() ++
         [

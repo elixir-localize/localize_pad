@@ -46,7 +46,8 @@ defmodule LocalizePad.Tokenizer do
 
   """
 
-  alias LocalizePad.{Almanac, Currency, Lexicon, SalesTax, Text, Token, Units}
+  alias Almanac.Text
+  alias LocalizePad.{Currency, Lexicon, SalesTax, Token, Units}
   alias LocalizePad.Temporal.{Scanner, TimeRange, Zones}
   alias LocalizePad.Tokenizer.{CalendarTarget, Punctuation, TimeOfDay}
 

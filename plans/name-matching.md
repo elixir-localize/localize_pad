@@ -163,12 +163,12 @@ The first draft had a consumer declare each name space with `use`, building the 
 
 * [x] Fold with CLDR `Latin-ASCII` via `unicode_transform` rather than a hand-rolled rule. 2026-12-11.
 
-* [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 trap covered by tests. `LocalizePad.Name` and `LocalizePad.Text` are the working versions to lift; the fold itself comes from `unicode_transform`.
+* [x] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 trap covered by tests. `Almanac.Name` and `Almanac.Text`. 2026-12-26.
 
-* [ ] Build the index builder, keyed by the matched locale, with a collision report.
+* [ ] Report the names that collide when the index is built. The builder itself is `Almanac.Names`.
 
-* [ ] Port the time zones first, as the proof, comparing the built table byte-for-byte against the existing one.
+* [x] Port the time zones first, as the proof. 2026-12-26.
 
-* [ ] Port the other six `almanac` tables, and keep the byte-for-byte comparison as the test.
+* [x] Port the other `almanac` tables. 2026-12-26.
 
 * [ ] Write the guide, leading with the folding tables. They are what a reader cannot derive, the place where the standards actively mislead, and the reason to take the library rather than write `NFD; Mn Remove; NFC` like everybody else.

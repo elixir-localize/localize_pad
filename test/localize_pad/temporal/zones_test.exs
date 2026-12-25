@@ -116,4 +116,12 @@ defmodule LocalizePad.Temporal.ZonesTest do
       assert answer("18 Uhr MEZ in Tokio", :de, @july) == "01:00"
     end
   end
+
+  # The rules are this application's and the names are Almanac's, so either can
+  # be left behind when IANA adds a zone.
+  test "every zone Almanac names is one the time zone database knows" do
+    named = Almanac.Zones.zones() ++ Almanac.Cities.zones()
+
+    assert Enum.reject(named, &match?({:ok, _now}, DateTime.now(&1))) == []
+  end
 end

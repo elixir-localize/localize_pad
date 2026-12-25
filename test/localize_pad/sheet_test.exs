@@ -741,4 +741,19 @@ defmodule LocalizePad.SheetTest do
       assert answers("thinking about the weekend\nmaybe go to the beach") == [nil, nil]
     end
   end
+
+  describe "text that is not valid UTF-8" do
+    # A line is read with Unicode patterns, which raise on such bytes rather
+    # than failing. One pasted from somewhere with another encoding must not
+    # take the page down.
+    @damaged <<"2 + 2 ", 0xFF>>
+
+    test "is computed rather than raising, and stops no line around it" do
+      assert answers(Enum.join(["3 + 4", @damaged, "10 * 2"], "\n")) == ["7", "4", "20"]
+    end
+
+    test "is classified as the line it would be" do
+      assert LocalizePad.Line.classify(0, @damaged, :en).kind == :expression
+    end
+  end
 end

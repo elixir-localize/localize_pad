@@ -72,8 +72,9 @@ defmodule LocalizePad.Sheet do
 
   """
 
+  alias Almanac.Text
   alias Localize.Unit
-  alias LocalizePad.{Evaluator, Line, Locales, Text, Trip, Value}
+  alias LocalizePad.{Evaluator, Line, Locales, Trip, Value}
 
   @exported_answer ~r/[ ]{3}\/\/ .*$/
 
@@ -126,7 +127,7 @@ defmodule LocalizePad.Sheet do
   def new(source, options \\ []) when is_binary(source) do
     # A pasted line may carry bytes that are not valid UTF-8, and everything
     # below reads text with Unicode patterns, which raise on them rather than
-    # failing. See `LocalizePad.Text`.
+    # failing. See `Almanac.Text`.
     source = Text.scrub(source)
 
     locale = options |> Keyword.get_lazy(:locale, &Localize.get_locale/0) |> resolve_locale()

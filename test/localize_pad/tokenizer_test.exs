@@ -610,4 +610,24 @@ defmodule LocalizePad.TokenizerTest do
       assert converted("2 cups", :"en-GB") == "2"
     end
   end
+
+  test "text that is not valid UTF-8 is tokenized and does not raise" do
+    assert {:ok, [_ | _]} = Tokenizer.tokenize(<<"2 + 2 ", 0xFF>>, locale: :en)
+  end
+
+  # Unity's aliases have one gallon, and Almanac says which the reader means.
+  test "only the units two countries share a name for depend on the country" do
+    differ = ~w(cup fluid-ounce gallon mile-per-gallon pint quart)
+
+    for {locale, expected} <- [{:en, []}, {:"en-GB", differ}, {:"en-AU", differ}] do
+      changed =
+        for name <- Unity.Aliases.all_known_names(),
+            {:ok, unit} <- [Unity.Aliases.resolve(name)],
+            Almanac.Units.local(unit, locale) != unit,
+            uniq: true,
+            do: unit
+
+      assert Enum.sort(changed) == expected
+    end
+  end
 end

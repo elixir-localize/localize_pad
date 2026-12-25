@@ -873,4 +873,16 @@ defmodule LocalizePad.RecurrenceTest do
   test "a Japanese joining word is parted from the day the dictionary gives it" do
     assert rule("毎週月曜日と金曜日", :ja) == "FREQ=WEEKLY;BYDAY=MO,FR;COUNT=5"
   end
+
+  test "a day or a month is found without its accent" do
+    for {with_accent, without, locale} <- [
+          {"cada miércoles", "cada miercoles", :es},
+          {"chaque jeudi de août", "chaque jeudi de aout", :fr}
+        ] do
+      [expected, answer] = Sheet.new(with_accent <> "\n" <> without, locale: locale).lines
+
+      assert is_binary(answer.formatted)
+      assert answer.formatted == expected.formatted
+    end
+  end
 end

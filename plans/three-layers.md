@@ -8,7 +8,7 @@ LocalizePad is one Phoenix application that does three separable things: it hold
 
 | Layer | Package | What it is | Depends on |
 |---|---|---|---|
-| Data | `almanac` | CLDR and IANA names, coordinates and the matcher that turns typed text into one of them. Loads at run time under its own supervisor. | `localize`, `astro`, `unicode_transform` |
+| Data | `almanac` | CLDR and IANA names, coordinates and the matcher that turns typed text into one of them. Loads at run time under its own supervisor. | `localize`, `unicode_transform` |
 | Engine | `reckon` | Tokenizer, parser, evaluator, and the matchers that read a line as a question. | `almanac`, `calendrical`, `ex_tempo`, `ex_money`, `unity` |
 | App | `localize_pad` | The LiveView notepad: sheets, sharing, examples, highlighting in the browser. | `reckon`, `phoenix` |
 
@@ -201,7 +201,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 4. Take the last clock read out of the engine, as described under "What it costs".
 
-5. Extract `almanac` to its own repository with the full standard treatment: CI with the matrix and OTP-scoped cache keys, a `dependencies` job, `.githooks/pre-commit`, `STATUS.md`, `TODO.md`, `LICENSE.md` and `formatters: ["html", "markdown"]`. Publish `0.1.0` and depend on it here with `{:almanac, "~> 0.1"}`.
+5. Extract `almanac` to its own repository with the full standard treatment: CI with the matrix and OTP-scoped cache keys, a `dependencies` job, `.githooks/pre-commit`, `STATUS.md`, `TODO.md`, `LICENSE.md` and `formatters: ["html", "markdown"]`. Publish `0.1.0` and depend on it here with `{:almanac, "~> 0.1"}`. Extracted 2026-12-26, and depended on by path until it is published.
 
 6. Extract `reckon` the same way, with the app depending on it.
 
@@ -227,9 +227,15 @@ None at present.
 
 * 2026-12-26 — **Time zones move to ETS first, and are measured before anything follows**, because the tokenizer offers them every word of every line.
 
+* 2026-12-26 — **`almanac` requires Elixir 1.20** (Kip), and not the 1.17 a library here usually does.
+
+* 2026-12-26 — **LocalizePad depends on `almanac` by path** (Kip) until it is published, so that the two can be developed and tested together. CI checks both out side by side.
+
+* 2026-12-26 — **Calendrical is an optional dependency of `almanac`**, which names its modules and calls none of them, so that a consumer after currency names is not given Calendrical and Astro.
+
 ## Tasks
 
-* [ ] Record every data source in `LICENSE.md` with its attribution, and list its SPDX identifier in `mix.exs`, as each dataset is added.
+* [x] Record every data source in `LICENSE.md` with its attribution. `mix.exs` lists Apache-2.0 alone: `zone.tab` is in the public domain, which has no SPDX identifier, and the CLDR data is not in the package. 2026-12-26.
 
 * [x] Rename `LocalizePad.Almanac` to `LocalizePad.Sky`. 2026-12-26.
 
@@ -249,4 +255,8 @@ None at present.
 
 * [x] Give each dataset one module and a uniform lookup, and name its source in the moduledoc. The lookup is the behaviour `Almanac.Names`, and one test holds every dataset to it. 2026-12-26.
 
-* [ ] Extract `almanac`, then `reckon`.
+* [x] Extract `almanac`. 2026-12-26.
+
+* [ ] Publish `almanac` 0.1.0, and depend on it here from hex and no longer by path.
+
+* [ ] Extract `reckon`.

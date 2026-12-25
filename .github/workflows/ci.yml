@@ -99,6 +99,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # `mix.exs` has Almanac as `path: "../almanac"`. The action checks out only
+      # inside this folder, so the checkout is moved to stand beside it.
+      - name: Checkout Almanac
+        uses: actions/checkout@v7
+        with:
+          repository: elixir-localize/almanac
+          path: almanac
+
+      - name: Move Almanac beside the app
+        run: mv almanac ../almanac
+
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
@@ -200,6 +211,17 @@ jobs:
 
       # The lint row's toolchain, so a failure here is a dependency change
       # rather than a toolchain difference.
+      # `mix.exs` has Almanac as `path: "../almanac"`. The action checks out only
+      # inside this folder, so the checkout is moved to stand beside it.
+      - name: Checkout Almanac
+        uses: actions/checkout@v7
+        with:
+          repository: elixir-localize/almanac
+          path: almanac
+
+      - name: Move Almanac beside the app
+        run: mv almanac ../almanac
+
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
@@ -259,36 +281,8 @@ jobs:
           fi
 
           if [[ "$latest" > "$ours" ]]; then
-            echo "::error::IANA has released $latest and config/config.exs names $ours. Run 'mix tz.download $latest', set :iana_version to it, delete priv/tz/tzdata$ours, and run 'mix almanac.download_cities $latest'. Changes: https://data.iana.org/time-zones/tzdb/NEWS"
+            echo "::error::IANA has released $latest and config/config.exs names $ours. Run 'mix tz.download $latest', set :iana_version to it, and delete priv/tz/tzdata$ours. Changes: https://data.iana.org/time-zones/tzdb/NEWS"
             exit 1
           fi
 
           echo "config/config.exs names $ours, the current IANA release."
-
-      # The cities are fetched apart from the rules, so they can be left behind.
-      # The comments in the table are reworded often and nothing reads them, so
-      # only the country, coordinates and zone are compared.
-      - name: Compare the zone cities with IANA's
-        if: ${{ !cancelled() }}
-        run: |
-          set -o pipefail
-          rows() { grep -v '^#' "$1" | cut -f1-3 | LC_ALL=C sort; }
-
-          curl --fail --silent --show-error --location \
-            --connect-timeout 30 --max-time 60 --retry 5 --retry-all-errors \
-            --output latest.tab https://data.iana.org/time-zones/tzdb/zone.tab
-
-          rows priv/almanac/zone.tab > ours.txt
-          rows latest.tab > latest.txt
-
-          if [ "$(wc -l < latest.txt)" -lt 400 ]; then
-            echo "::error::IANA did not answer with a zone table"
-            exit 1
-          fi
-
-          if ! diff ours.txt latest.txt; then
-            echo "::error::IANA has changed zone.tab. Run 'mix almanac.download_cities'."
-            exit 1
-          fi
-
-          echo "priv/almanac/zone.tab has the zones and coordinates IANA has."

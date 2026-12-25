@@ -20,8 +20,8 @@ defmodule LocalizePad.Lexicon.Words do
 
   """
 
+  alias Almanac.Name
   alias Localize.Locale.Provider
-  alias LocalizePad.Name
 
   # A week is absent for the reason given in `LocalizePad.Temporal`: the week
   # a reader means begins on the day their own locale begins it, which is not

@@ -12,7 +12,7 @@ defmodule LocalizePad.GermanTest do
 
   use ExUnit.Case, async: true
 
-  alias LocalizePad.Almanac.Units
+  alias Almanac.Units
   alias LocalizePad.Sheet
 
   defp de(source) do

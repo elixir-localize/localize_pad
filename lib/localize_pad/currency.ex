@@ -36,7 +36,8 @@ defmodule LocalizePad.Currency do
 
   """
 
-  alias LocalizePad.{Almanac, Lexicon, Locales, Name}
+  alias Almanac.Name
+  alias LocalizePad.{Lexicon, Locales}
 
   # Symbols that name a currency outright. `$` is deliberately absent: it
   # depends on the locale and is resolved separately.

@@ -91,9 +91,10 @@ defmodule LocalizePad.MixProject do
       # `mix unicode.string.download.dictionaries` — see `mix setup`.
       {:unicode_string, "~> 2.3"},
 
-      # CLDR's `Latin-ASCII` transform, which is how a name typed without its
-      # accents is matched against the name CLDR wrote. See `LocalizePad.Name`.
-      {:unicode_transform, "~> 1.2"},
+      # The names a reader types for places, currencies, units, months and
+      # calendars. A checkout beside this one until it is published, so that
+      # the two can be worked on together.
+      {:almanac, path: "../almanac"},
 
       # Static analysis. Both are lint-row-only in CI.
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

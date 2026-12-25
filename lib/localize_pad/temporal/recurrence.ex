@@ -56,7 +56,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   `LocalizePad.Lexicon`: the word marking a phrase as recurring, the spelled
   ordinals that position an occurrence, and the word for a working day.
 
-  `LocalizePad.Almanac.Weekdays` and `LocalizePad.Almanac.Months` hold the
+  `Almanac.Weekdays` and `Almanac.Months` hold the
   names, and read each with an `s` as well, since `tous les lundis` is how a
   French speaker says "every Monday" and CLDR holds only `lundi`. That is the
   heuristic that went badly wrong when it was tried on units, and the
@@ -85,7 +85,7 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   """
 
-  alias LocalizePad.Almanac.Months
+  alias Almanac.Months
   alias LocalizePad.{Lexicon, Token}
   alias LocalizePad.Temporal.Recurrence.{Excluded, WeekdayList}
 

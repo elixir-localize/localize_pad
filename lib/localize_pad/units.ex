@@ -2,7 +2,7 @@ defmodule LocalizePad.Units do
   @moduledoc """
   Which unit names are also ordinary words.
 
-  What a unit is called in each language is `LocalizePad.Almanac.Units`, and
+  What a unit is called in each language is `Almanac.Units`, and
   the English abbreviations and aliases are Unity's. This is the part that is
   about reading a line: whether a word that could be a unit was meant as one.
 

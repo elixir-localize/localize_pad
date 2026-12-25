@@ -262,7 +262,7 @@ SOFTWARE.
 
 ### IANA Time Zone Database
 
-`priv/almanac/zone.tab` is the time zone description table from the [IANA Time Zone Database](https://www.iana.org/time-zones), and `priv/tz/` holds the database's own source files, which the `:tz` dependency compiles into time zone offsets and transitions. Each file carries its own notice:
+`priv/tz/` holds the source files of the [IANA Time Zone Database](https://www.iana.org/time-zones), which the `:tz` dependency compiles into time zone offsets and transitions. Each file carries its own notice:
 
 ```text
 # This file is in the public domain, so clarified as of

@@ -22,8 +22,8 @@ defmodule LocalizePad.Temporal.TimeRange do
   # `17h` is an hour of the day to some and a length of time to others, so a
   # range needs more of it: see `joined?/3`.
 
-  alias LocalizePad.Almanac.{HourMarkers, Months}
-  alias LocalizePad.Almanac.Units, as: UnitNames
+  alias Almanac.{HourMarkers, Months}
+  alias Almanac.Units, as: UnitNames
   alias LocalizePad.{Lexicon, Locales, Units}
 
   # An hour, its minutes, and the word after it. `時間` is a length of time and

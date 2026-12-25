@@ -8,7 +8,7 @@ defmodule LocalizePad.Temporal.Recurrence.WeekdayList do
   # nothing but the words and marks that join. Any other word ends it, so `every
   # Monday call Sun Microsystems` is Mondays and no Sunday.
 
-  alias LocalizePad.Almanac.Weekdays
+  alias Almanac.Weekdays
   alias LocalizePad.{Lexicon, Locales}
 
   # The marks that join and the marks that span mean the same in every locale

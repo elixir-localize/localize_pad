@@ -41,9 +41,9 @@ defmodule LocalizePad.Lexicon do
 
   """
 
+  alias Almanac.Name
   alias LocalizePad.Lexicon.{Tables, Words}
   alias LocalizePad.Locales
-  alias LocalizePad.Name
 
   @type role ::
           :to

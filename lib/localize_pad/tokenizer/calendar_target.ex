@@ -16,7 +16,7 @@ defmodule LocalizePad.Tokenizer.CalendarTarget do
   # And only when what stands before it can be a date. `200 EUR in Persian
   # rugs` is money.
 
-  alias LocalizePad.Almanac.Calendars
+  alias Almanac.Calendars
   alias LocalizePad.{Lexicon, Locales, Token}
 
   @quantities [:number, :money, :percentage, :currency, :unit]

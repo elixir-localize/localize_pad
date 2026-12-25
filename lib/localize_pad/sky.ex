@@ -16,8 +16,8 @@ defmodule LocalizePad.Sky do
   is in `6pm Sydney in Chicago`, and IANA's own table gives the coordinates of
   the city each zone is named for.
 
-  That table — `priv/almanac/zone.tab`, public domain, shipped with every copy
-  of tzdb — is read at compile time. Its precision is the arc-minute or better,
+  That table — `zone.tab`, public domain, shipped with every copy of tzdb — is
+  kept by `Almanac.Cities`. Its precision is the arc-minute or better,
   which is a few seconds of sunrise, and its city is the city the zone means.
   No geocoder, no network, no API key, and the place vocabulary is CLDR's, so
   `Sonnenaufgang in Tokio` needs no second list of names.
@@ -58,7 +58,7 @@ defmodule LocalizePad.Sky do
     backend: LocalizePad.Gettext,
     sigils: [domain: "answers"]
 
-  alias LocalizePad.Almanac.Cities
+  alias Almanac.Cities
   alias LocalizePad.{Lexicon, Temporal, Token}
 
   @typedoc "The events this module answers for."
@@ -388,7 +388,7 @@ defmodule LocalizePad.Sky do
   # in Chicago`.
   #
   # Otherwise a place is whatever follows `in`, looked up among every city
-  # IANA names a zone for. `LocalizePad.Almanac.Cities` says why that
+  # IANA names a zone for. `Almanac.Cities` says why that
   # vocabulary is wider than the one the rest of the sheet uses.
   #
   # And a place that cannot be found is `{:unknown, name}` rather than
