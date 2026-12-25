@@ -56,13 +56,12 @@ defmodule LocalizePad.Temporal.Recurrence do
   `LocalizePad.Lexicon`: the word marking a phrase as recurring, the spelled
   ordinals that position an occurrence, and the word for a working day.
 
-  One narrow exception is made to the CLDR names. `tous les lundis` is how a
-  French speaker says "every Monday" and CLDR holds only `lundi`, so each name
-  also answers to itself plus an `s`. That is the trailing-`s` heuristic that
-  went badly wrong when it was tried on units, and the difference is scope:
-  there it retried every unresolved word against thousands of aliases, here it
-  adds seven entries to a table of seven inside a line already known to be a
-  recurrence.
+  `LocalizePad.Almanac.Weekdays` and `LocalizePad.Almanac.Months` hold the
+  names, and read each with an `s` as well, since `tous les lundis` is how a
+  French speaker says "every Monday" and CLDR holds only `lundi`. That is the
+  heuristic that went badly wrong when it was tried on units, and the
+  difference is scope: there it retried every unresolved word against thousands
+  of aliases, and here only a line already known to be a recurrence asks.
 
   ## Japanese needs no spaces
 
@@ -77,8 +76,8 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   """
 
+  alias LocalizePad.Almanac.{Months, Weekdays}
   alias LocalizePad.{Lexicon, Token}
-  alias LocalizePad.Temporal.Recurrence.Names
 
   # Enough occurrences to answer "when is the next one" and see the pattern,
   # few enough to render in a margin. A stated year bounds it instead.
@@ -225,10 +224,10 @@ defmodule LocalizePad.Temporal.Recurrence do
 
     lexicon = lexicon_locale(locale)
     {ordinal, ordinal_position} = find_ordinal(remaining, tokens, lexicon)
-    weekday_position = position_of_weekday(remaining, locale)
+    {weekday, weekday_position} = find_weekday(remaining, locale)
 
     compose(%{
-      weekday: find_weekday(remaining, locale),
+      weekday: weekday,
       month: month,
       ordinal: ordinal,
       # Whether the ordinal names a position or a day of the month comes down
@@ -565,16 +564,6 @@ defmodule LocalizePad.Temporal.Recurrence do
     end)
   end
 
-  defp position_of_weekday(words, locale) do
-    names = names_for(locale, :days)
-
-    words
-    |> Enum.with_index()
-    |> Enum.find_value(fn {word, index} ->
-      if Map.has_key?(names, word), do: index
-    end)
-  end
-
   defp weekday?(words, locale), do: Enum.any?(words, &Lexicon.weekday?(&1, locale))
 
   # The lexicon is keyed by language, so a regional tag reads its parent's
@@ -632,7 +621,7 @@ defmodule LocalizePad.Temporal.Recurrence do
   # trimmed off a word first.
   #
   # Until 2026-12-15 a trailing `st`, `nd`, `rd` or `th` was stripped before
-  # every name lookup here, in `position_of_weekday/2` and in `find_month/3`,
+  # every name lookup here, for a weekday and in `find_month/3`,
   # on the grounds that an ordinal suffix should not defeat one. It cannot: no
   # locale writes a weekday or a month with an ordinal suffix, and the only
   # words that carry one are digits, which are not names either. So the strip
@@ -647,12 +636,15 @@ defmodule LocalizePad.Temporal.Recurrence do
   # is what the other periods have always said — `every week`, `every day` and
   # `every year` have never had a frequency rule, and `last week`, `last year`
   # and `next month` are prose.
+  #
+  # Returns the weekday and where it stands, since that is what decides whether
+  # an ordinal is a position or a day of the month.
   defp find_weekday(words, locale) do
-    names = names_for(locale, :days)
-
-    Enum.find_value(words, fn word ->
-      case Map.fetch(names, word) do
-        {:ok, index} -> Map.fetch!(@weekday_codes, index)
+    words
+    |> Enum.with_index()
+    |> Enum.find_value({nil, nil}, fn {word, index} ->
+      case Weekdays.resolve(word, locale) do
+        {:ok, weekday} -> {Map.fetch!(@weekday_codes, weekday), index}
         :error -> nil
       end
     end)
@@ -663,25 +655,19 @@ defmodule LocalizePad.Temporal.Recurrence do
   # Returns the month and the words it was read from, so the caller can spend
   # them. A month written as two words takes both.
   defp find_month(words, tokens, locale) do
-    names = names_for(locale, :months)
+    find_month_in(Enum.with_index(words), 1, locale) ||
+      find_month_in(joined_words(words), 2, locale) ||
+      Enum.find_value(tokens, &month_of_token/1) ||
+      {nil, []}
+  end
 
-    single =
-      words
-      |> Enum.with_index()
-      |> Enum.find_value(fn {word, index} ->
-        if month = Map.get(names, word) do
-          {month, [index]}
-        end
-      end)
-
-    joined =
-      Enum.find_value(joined_words(words), fn {word, index} ->
-        if month = Map.get(names, word) do
-          {month, [index, index + 1]}
-        end
-      end)
-
-    single || joined || Enum.find_value(tokens, &month_of_token/1) || {nil, []}
+  defp find_month_in(words, count, locale) do
+    Enum.find_value(words, fn {word, index} ->
+      case Months.resolve(word, locale) do
+        {:ok, month} -> {month, Enum.to_list(index..(index + count - 1))}
+        :error -> nil
+      end
+    end)
   end
 
   defp month_of_token(%{kind: :temporal, value: value}) when is_map(value) do
@@ -694,30 +680,6 @@ defmodule LocalizePad.Temporal.Recurrence do
   defp month_of_token(_token) do
     nil
   end
-
-  # Name-to-index maps built from CLDR, so recurrence vocabulary is localized
-  # without a word of it being written here. The table is built when
-  # `Recurrence.Names` compiles; it was read lazily and kept in
-  # `:persistent_term`, which wrote — and so collected the whole node — once
-  # per locale while serving requests.
-  #
-  # A caller may pass an atom, a string, or a tag from `Localize.get_locale/0`,
-  # and `Names.get/2` normalises all three to the id it is keyed by.
-  defp names_for(locale, kind) do
-    Names.get(locale, kind)
-  end
-
-  # `tous les lundis` is how a French speaker says "every Monday", and CLDR
-  # holds only `lundi`. Adding `name <> "s"` covers French and English and is
-  # inert elsewhere — Spanish weekdays already end in `s` and German ones take
-  # the same form adverbially.
-  #
-  # This is the trailing-`s` heuristic that went badly wrong when it was
-  # applied to units, and the difference is the scope. There it retried every
-  # unresolved word against a table of thousands, and turned `nights` into a
-  # quantity. Here it adds seven entries to a table of seven, inside a line
-  # already known to be a recurrence, and `Map.put_new` means a name that is
-  # genuinely another day's plural keeps its own meaning.
 
   @doc """
   Materialises a recurrence into the dates it names.

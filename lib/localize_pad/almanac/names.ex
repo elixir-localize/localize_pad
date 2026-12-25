@@ -41,6 +41,36 @@ defmodule LocalizePad.Almanac.Names do
   end
 
   @doc """
+  The layers for the names of a calendar's days or months.
+
+  ### Arguments
+
+  * `names` is what `Localize.Calendar.days/1` or `Localize.Calendar.months/1`
+    answers.
+
+  ### Returns
+
+  * Two layers, for `rows/1`: the names as CLDR has them, in full and
+    abbreviated, and then each with an `s`. Both are empty when there are none.
+
+  """
+  @spec calendar_layers({:ok, map()} | {:error, term()}) :: [layer()]
+  def calendar_layers({:ok, %{format: format}}) do
+    written =
+      for width <- [:abbreviated, :wide],
+          {number, name} <- Map.get(format, width, %{}),
+          into: %{} do
+        {Name.normalize(name), number}
+      end
+
+    [written, Map.new(written, fn {name, number} -> {name <> "s", number} end)]
+  end
+
+  def calendar_layers(_no_names) do
+    [%{}, %{}]
+  end
+
+  @doc """
   Resolves a name in a dataset.
 
   ### Arguments

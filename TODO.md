@@ -4,6 +4,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
+* [ ] **`chaque lundi d'août` forgets the month** — it answers every Monday from today, and `dernier vendredi d'avril 2027` the last Friday of all twelve months. `de` is elided before a vowel, so August, April and October arrive as one word with it, `d'août`, and match no name. `Temporal.Recurrence` has to split the elision, with either apostrophe.
+
+* [ ] **Only one weekday of several is read** — `every Monday and Wednesday` answers with the Mondays alone, and `every Mon, Wed` with the Wednesdays, because `Mon,` keeps its comma. An RFC 5545 rule takes a list, so the line can be read whole.
+
 * [ ] **`2 días en horas` is read as a trip** — it refuses with `:no_trip`, because `días` is a stay and `en` puts it somewhere. A stay followed by a unit is a conversion.
 
 * [ ] **A variable with a unit inside its name is not found** — `room square feet = 120` and then `room square feet * 2` answers `2 square feet`. The parser gathers a variable's name from plain words, and a unit is not one.
