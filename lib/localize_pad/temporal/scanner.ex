@@ -34,9 +34,8 @@ defmodule LocalizePad.Temporal.Scanner do
   """
 
   alias Calendrical.Japanese
-  alias LocalizePad.Almanac.CalendarNames
+  alias LocalizePad.Almanac.{CalendarNames, HourMarkers}
   alias LocalizePad.Lexicon
-  alias LocalizePad.Temporal.Scanner.HourMarkers
 
   # Longest candidate window, in words. The binding case is Spanish:
   # `3 de julio de 2026` is five, where English `Saturday, May 16, 2026` is
@@ -289,7 +288,7 @@ defmodule LocalizePad.Temporal.Scanner do
   # defect.
   defp names_an_hour?(source, locale) do
     locale
-    |> HourMarkers.get()
+    |> HourMarkers.words()
     |> Enum.any?(&hour_before?(source, &1))
   end
 
