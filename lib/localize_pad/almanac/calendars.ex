@@ -30,10 +30,11 @@ defmodule LocalizePad.Almanac.Calendars do
 
   """
 
+  @behaviour LocalizePad.Almanac.Names
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.{Locales, Name}
+  alias LocalizePad.Almanac.{Locales, Names, Table}
+  alias LocalizePad.Name
 
   # By the key CLDR files the name under. ISO 8601 is left out: it is a way of
   # numbering weeks rather than another name for a date.
@@ -161,8 +162,9 @@ defmodule LocalizePad.Almanac.Calendars do
       :error
 
   """
+  @impl Names
   @spec resolve(String.t(), Locales.locale()) :: {:ok, {module(), form()}} | :error
-  def resolve(name, locale \\ :en) when is_binary(name) do
+  def resolve(name, locale \\ :en) do
     Names.resolve(__MODULE__, name, locale)
   end
 
@@ -183,6 +185,7 @@ defmodule LocalizePad.Almanac.Calendars do
       true
 
   """
+  @impl Names
   @spec maximum_length(Locales.locale()) :: non_neg_integer()
   def maximum_length(locale \\ :en) do
     Names.maximum_length(__MODULE__, locale)

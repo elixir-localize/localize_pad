@@ -227,4 +227,11 @@ defmodule LocalizePad.Almanac.UnitsTest do
       assert Units.resolve(name, :de) == :error
     end
   end
+
+  test "what is not a name opens nothing, and is its own unit" do
+    for junk <- [nil, :"", 7, %{}] do
+      refute LocalizePad.Almanac.Units.opens?(junk)
+      assert LocalizePad.Almanac.Units.local(junk) == junk
+    end
+  end
 end

@@ -11,7 +11,7 @@ defmodule LocalizePad.Almanac.HourMarkers do
 
   ## Where the words come from
 
-  CLDR has no list of them, but writes each in its patterns for an hour with no
+  They are CLDR's, read through Localize. It has no list of them, but writes each in its patterns for an hour with no
   minutes: `h 'Uhr' B` in German and `BK時` in Japanese. What those patterns
   hold besides the hour and the time of day is the word. A pattern with minutes
   in it has a separator there instead, so those are not read.
@@ -20,8 +20,7 @@ defmodule LocalizePad.Almanac.HourMarkers do
 
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.Locales
+  alias LocalizePad.Almanac.{Locales, Table}
 
   @doc """
   The words a language writes after an hour.
@@ -46,9 +45,7 @@ defmodule LocalizePad.Almanac.HourMarkers do
   """
   @spec words(Locales.locale()) :: [String.t()]
   def words(locale \\ :en) do
-    locale_id = Names.locale_id(locale)
-    :ok = Table.ensure(__MODULE__, locale_id)
-    {:ok, words} = Table.lookup(__MODULE__, locale_id, :words)
+    {:ok, words} = Table.fetch(__MODULE__, locale, :words)
 
     words
   end

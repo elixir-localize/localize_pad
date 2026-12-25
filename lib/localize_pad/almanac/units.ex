@@ -9,6 +9,11 @@ defmodule LocalizePad.Almanac.Units do
   The names are kept in `LocalizePad.Almanac.Table`, built for a locale the
   first time it is asked for.
 
+  ## Where the names come from
+
+  They are CLDR's, read through Localize, or made from CLDR's by the rules
+  below. One is given by hand, the Australian `cup`.
+
   ## Both grammatical numbers
 
   CLDR's display name is the plural, `Wochen`, but people write `1 Woche` as
@@ -37,19 +42,20 @@ defmodule LocalizePad.Almanac.Units do
   so a pint is imperial in Australia too, where CLDR says only `pints
   Imperial`. `local/2` asks the same of a unit found some other way.
 
-  ## What is not CLDR's
+  ## Forms CLDR does not write
 
   German's cases, Japanese's other spellings of `か月` and `imperial gallons`
   for `Imp. gallons` are derived here from the names CLDR has, and a derived
-  form never displaces a name that CLDR wrote. One name is given by hand: a
-  `cup` in Australia is the metric one, which CLDR does not say.
+  form never displaces a name that CLDR wrote. A `cup` in Australia is the
+  metric one, which CLDR does not say.
 
   """
 
+  @behaviour LocalizePad.Almanac.Names
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.{Locales, Name}
+  alias LocalizePad.Almanac.{Locales, Names, Table}
+  alias LocalizePad.Name
 
   # Characters that carry a whole word on their own, so that a name written
   # with any of them is a word however short it looks. See `indexable?/1`.
@@ -111,8 +117,9 @@ defmodule LocalizePad.Almanac.Units do
       :error
 
   """
+  @impl Names
   @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
-  def resolve(name, locale \\ :en) when is_binary(name) do
+  def resolve(name, locale \\ :en) do
     Names.resolve(__MODULE__, name, locale)
   end
 
@@ -146,13 +153,19 @@ defmodule LocalizePad.Almanac.Units do
 
   """
   @spec local(String.t(), Locales.locale()) :: String.t()
-  def local(identifier, locale \\ :en) when is_binary(identifier) do
+  def local(identifier, locale \\ :en)
+
+  def local(identifier, locale) when is_binary(identifier) do
     name = String.replace(identifier, "-", " ")
 
     case resolve(name, locale) do
       {:ok, local} -> variety(identifier, local)
       :error -> identifier
     end
+  end
+
+  def local(not_an_identifier, _locale) do
+    not_an_identifier
   end
 
   # `gallon-imperial` is a kind of `gallon`. Anything else that shares its name
@@ -192,11 +205,16 @@ defmodule LocalizePad.Almanac.Units do
 
   """
   @spec opens?(String.t(), Locales.locale()) :: boolean()
-  def opens?(word, locale \\ :en) when is_binary(word) do
-    locale_id = Names.locale_id(locale)
-    :ok = Table.ensure(__MODULE__, locale_id)
+  def opens?(word, locale \\ :en)
 
-    match?({:ok, true}, Table.lookup(__MODULE__, locale_id, {:opening, opening(Name.fold(word))}))
+  def opens?(word, locale) when is_binary(word) do
+    opening = word |> Name.fold() |> opening()
+
+    match?({:ok, true}, Table.fetch(__MODULE__, locale, {:opening, opening}))
+  end
+
+  def opens?(_not_a_word, _locale) do
+    false
   end
 
   @doc """
@@ -216,6 +234,7 @@ defmodule LocalizePad.Almanac.Units do
       true
 
   """
+  @impl Names
   @spec maximum_length(Locales.locale()) :: non_neg_integer()
   def maximum_length(locale \\ :en) do
     Names.maximum_length(__MODULE__, locale)

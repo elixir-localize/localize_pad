@@ -20,10 +20,11 @@ defmodule LocalizePad.Almanac.Currencies do
 
   """
 
+  @behaviour LocalizePad.Almanac.Names
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.{Locales, Name}
+  alias LocalizePad.Almanac.{Locales, Names, Table}
+  alias LocalizePad.Name
 
   @doc """
   Resolves the name of a currency to its code.
@@ -49,8 +50,9 @@ defmodule LocalizePad.Almanac.Currencies do
       :error
 
   """
+  @impl Names
   @spec resolve(String.t(), Locales.locale()) :: {:ok, atom()} | :error
-  def resolve(name, locale \\ :en) when is_binary(name) do
+  def resolve(name, locale \\ :en) do
     Names.resolve(__MODULE__, name, locale)
   end
 
@@ -75,8 +77,8 @@ defmodule LocalizePad.Almanac.Currencies do
 
   """
   @spec names(atom(), Locales.locale()) :: [String.t()]
-  def names(code, locale \\ :en) when is_atom(code) do
-    case Localize.Locale.get(Names.locale_id(locale), [:currencies, code]) do
+  def names(code, locale \\ :en) do
+    case Localize.Locale.get(Locales.id(locale), [:currencies, code]) do
       {:ok, currency} -> written(currency)
       {:error, _reason} -> []
     end
@@ -99,6 +101,7 @@ defmodule LocalizePad.Almanac.Currencies do
       true
 
   """
+  @impl Names
   @spec maximum_length(Locales.locale()) :: non_neg_integer()
   def maximum_length(locale \\ :en) do
     Names.maximum_length(__MODULE__, locale)

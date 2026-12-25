@@ -10,18 +10,19 @@ defmodule LocalizePad.Almanac.Months do
   The names are kept in `LocalizePad.Almanac.Table`, built for a locale the
   first time it is asked for.
 
-  ## What is not CLDR's
+  ## Where the names come from
 
+  All of them are CLDR's, read through Localize, but for one form made here.
   CLDR has only the singular, so each name is also read with an `s`, which is
   how English writes several and German the genitive, `des Januars`. It is
   added only where it is not already another name.
 
   """
 
+  @behaviour LocalizePad.Almanac.Names
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.Locales
+  alias LocalizePad.Almanac.{Locales, Names, Table}
 
   @doc """
   Resolves the name of a month to its number.
@@ -50,9 +51,33 @@ defmodule LocalizePad.Almanac.Months do
       :error
 
   """
+  @impl Names
   @spec resolve(String.t(), Locales.locale()) :: {:ok, 1..12} | :error
-  def resolve(name, locale \\ :en) when is_binary(name) do
+  def resolve(name, locale \\ :en) do
     Names.resolve(__MODULE__, name, locale)
+  end
+
+  @doc """
+  The length of the longest name a locale can match, in characters.
+
+  ### Arguments
+
+  * `locale` is the locale the name is written in. The default is `:en`.
+
+  ### Returns
+
+  * An integer.
+
+  ### Example
+
+      iex> LocalizePad.Almanac.Months.maximum_length(:en) >= String.length("September")
+      true
+
+  """
+  @impl Names
+  @spec maximum_length(Locales.locale()) :: non_neg_integer()
+  def maximum_length(locale \\ :en) do
+    Names.maximum_length(__MODULE__, locale)
   end
 
   @doc false

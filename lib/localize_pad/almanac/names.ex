@@ -2,22 +2,52 @@ defmodule LocalizePad.Almanac.Names do
   @moduledoc """
   The lookup every dataset of names shares.
 
-  A dataset lists its names in layers, the reader's own language first, and
-  `rows/1` turns them into rows for `LocalizePad.Almanac.Table`. `resolve/3`
-  reads them back: the name as it is spelled, and only when no layer has that,
-  the name with its accents folded away.
+  A dataset is a module that implements this behaviour and
+  `LocalizePad.Almanac.Table`. It answers `c:resolve/2` with what a name means
+  and `c:maximum_length/1` with how long a name can be, and its moduledoc says
+  where the names come from.
+
+  It lists its names in layers, the reader's own language first, and `rows/1`
+  turns them into rows for the table. `resolve/3` reads them back: the name as
+  it is spelled, and only when no layer has that, the name with its accents
+  folded away.
 
   So a name that matches exactly can never be answered instead by a near-miss
   on somebody else's accents, and a reader who types `Bogota` for `Bogotá` or
   `Zurich` for `Zürich` is not making a mistake.
 
+  ## Whether English is read too
+
+  `LocalizePad.Almanac.Zones`, `LocalizePad.Almanac.Cities` and
+  `LocalizePad.Almanac.Calendars` read English names in every locale, because
+  those are the names other software prints and people paste. Currencies, units,
+  months and days of the week are read in the reader's own language alone. Their
+  English names are short and common enough to be other words: a French `mon` is
+  `my`, and not Monday.
+
   """
 
-  alias LocalizePad.Almanac.Table
-  alias LocalizePad.{Locales, Name}
+  alias LocalizePad.Almanac.{Locales, Table}
+  alias LocalizePad.Name
 
   @typedoc "Values by name, each name as `LocalizePad.Name.normalize/1` leaves it."
   @type layer :: %{optional(String.t()) => value :: term()}
+
+  @doc """
+  What a name means, or `:error` when the dataset has no such name.
+
+  Anything that is not a name is not in the dataset either, so `nil`, text that
+  is not valid UTF-8 and a locale nobody has heard of are answered and never
+  raise.
+
+  """
+  @callback resolve(name :: String.t(), Locales.locale()) :: {:ok, value :: term()} | :error
+
+  @doc """
+  The length of the longest name the dataset has in a locale, in characters.
+
+  """
+  @callback maximum_length(Locales.locale()) :: non_neg_integer()
 
   @doc """
   The rows for some layers of names.
@@ -85,18 +115,22 @@ defmodule LocalizePad.Almanac.Names do
 
   * `{:ok, value}`, or
 
-  * `:error` when the dataset has no such name.
+  * `:error` when the dataset has no such name, or `name` is not a string.
 
   """
   @spec resolve(Table.dataset(), String.t(), Locales.locale()) :: {:ok, term()} | :error
   def resolve(dataset, name, locale) when is_binary(name) do
-    locale_id = locale_id(locale)
+    locale_id = Locales.id(locale)
     :ok = Table.ensure(dataset, locale_id)
 
     case Table.lookup(dataset, locale_id, {:exact, Name.normalize(name)}) do
       {:ok, value} -> {:ok, value}
       :error -> Table.lookup(dataset, locale_id, {:folded, Name.fold(name)})
     end
+  end
+
+  def resolve(_dataset, _not_a_name, _locale) do
+    :error
   end
 
   @doc """
@@ -120,32 +154,9 @@ defmodule LocalizePad.Almanac.Names do
   """
   @spec maximum_length(Table.dataset(), Locales.locale()) :: non_neg_integer()
   def maximum_length(dataset, locale) do
-    locale_id = locale_id(locale)
-    :ok = Table.ensure(dataset, locale_id)
-    {:ok, length} = Table.lookup(dataset, locale_id, :maximum_length)
+    {:ok, length} = Table.fetch(dataset, locale, :maximum_length)
 
     length
-  end
-
-  @doc """
-  The CLDR locale id whose names a locale reads.
-
-  ### Arguments
-
-  * `locale` is a locale identifier or a `t:Localize.LanguageTag.t/0`.
-
-  ### Returns
-
-  * A CLDR locale id. It is `:en` for a locale Localize cannot match, which has
-    no names of its own, since English is read everywhere.
-
-  """
-  @spec locale_id(Locales.locale()) :: atom()
-  def locale_id(locale) do
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, locale_id} -> locale_id
-      {:error, _reason} -> :en
-    end
   end
 
   # The folded names count too, because folding can lengthen one: `ß` is `ss`.

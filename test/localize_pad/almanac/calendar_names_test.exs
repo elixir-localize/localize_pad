@@ -46,4 +46,10 @@ defmodule LocalizePad.Almanac.CalendarNamesTest do
       refute CalendarNames.in?(text, :fr)
     end
   end
+
+  test "what is not text holds no name" do
+    for junk <- [nil, :"", 7, %{}] do
+      refute CalendarNames.in?(junk)
+    end
+  end
 end

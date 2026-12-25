@@ -12,21 +12,23 @@ defmodule LocalizePad.Almanac.Cities do
   first time it is asked for. The coordinates are the same in every language,
   so they are read when this module compiles.
 
-  ## Where the data comes from
+  ## Where the names come from
+
+  They are CLDR's, read through Localize, which derives one from the zone's
+  identifier where CLDR has none.
 
   The zones and their coordinates are IANA's own table,
   `priv/almanac/zone.tab`, public domain and shipped with every copy of tzdb.
-  `mix almanac.download_cities` fetches it.
-  Its precision is the arc-minute or better, and its city is the city the zone
-  is named for. The names are CLDR's, read through Localize, which derives one
-  from the identifier where CLDR has none.
+  `mix almanac.download_cities` fetches it. Its precision is the arc-minute or
+  better, and its city is the city the zone is named for.
 
   """
 
+  @behaviour LocalizePad.Almanac.Names
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Point, Table, ZoneTable}
-  alias LocalizePad.{Locales, Name}
+  alias LocalizePad.Almanac.{Locales, Names, Point, Table, ZoneTable}
+  alias LocalizePad.Name
 
   @table Path.join([:code.priv_dir(:localize_pad), "almanac", "zone.tab"])
   @external_resource @table
@@ -64,8 +66,9 @@ defmodule LocalizePad.Almanac.Cities do
       :error
 
   """
+  @impl Names
   @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
-  def resolve(name, locale \\ :en) when is_binary(name) do
+  def resolve(name, locale \\ :en) do
     Names.resolve(__MODULE__, name, locale)
   end
 
@@ -94,7 +97,7 @@ defmodule LocalizePad.Almanac.Cities do
 
   """
   @spec coordinates(String.t()) :: {:ok, {float(), float()}} | :error
-  def coordinates(zone) when is_binary(zone) do
+  def coordinates(zone) do
     Map.fetch(@coordinates, zone)
   end
 
@@ -115,6 +118,7 @@ defmodule LocalizePad.Almanac.Cities do
       true
 
   """
+  @impl Names
   @spec maximum_length(Locales.locale()) :: non_neg_integer()
   def maximum_length(locale \\ :en) do
     Names.maximum_length(__MODULE__, locale)

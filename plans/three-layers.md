@@ -82,7 +82,7 @@ A dataset may therefore join several sources rather than choose one, and that is
 
 One consequence is easy to miss and expensive to discover late: **an open data source brings its licence into the package.** GeoNames is CC-BY 4.0 and OpenStreetMap is ODbL, both of which carry attribution and, for ODbL, share-alike obligations on derived databases. So every augmenting source has to be recorded in `LICENSE.md` with its attribution and listed in `mix.exs`'s `:licenses` as an SPDX identifier, exactly as `tempo_holidays` already does for the date-holidays data it redistributes under CC-BY-SA-3.0. That makes licence compatibility a third admission test alongside open and maintained, and it is the one that can rule a dataset out after the work is done.
 
-The practical requirement this puts on the design is that **a dataset is addressable and independent**. A consumer who wants currency names should never cause a city table to be built. One module per dataset, each with the same lookup shape — exact match in the reader's locale, then the other locales, then the folded second pass — and each building only itself, on demand, for the locale asked for.
+The practical requirement this puts on the design is that **a dataset is addressable and independent**. A consumer who wants currency names should never cause a city table to be built. One module per dataset, each with the same lookup shape — exact match in the reader's locale, then in English where the dataset reads it, then the folded second pass — and each building only itself, on demand, for the locale asked for.
 
 That independence is internal rather than a public extension point: it is what lets a dataset be added in a later `almanac` without disturbing the others, and what keeps the run-time loading below cheap. The unit of work is one dataset for one locale, not everything for everyone.
 
@@ -219,6 +219,8 @@ None at present.
 
 * 2026-12-26 — **`reckon` compiles its two locale tables from a committed file**, for the languages its lexicon covers, so it needs no process (Kip). The file is `priv/reckon/words.exs`, written from CLDR by `mix reckon.generate_words`, and a test fails when it is not what CLDR has. It is not read from CLDR as the library compiles, because that depends on the host: in a project with only `:en` in `:supported_locales`, Localize answers for German with English, and the German table would be compiled as `today` and `yesterday` without an error. A language outside the lexicon reads as English, its day names included.
 
+* 2026-12-26 — **English is not read in every dataset.** Zones, cities and calendars read English names in every locale; currencies, units, months and days of the week read the reader's own language alone, because an English name there can be another word: a French `mon` is `my`, and not Monday.
+
 * 2026-12-26 — **The operator lexicon goes in `reckon`**, by the test above: an app that never evaluates an expression has no use for it.
 
 * 2026-12-26 — **`zone.tab` is checked weekly against IANA**, as `priv/tz` already is, and `almanac` carries a mix task that fetches it. `mix tz.download` does not: it extracts `zone1970.tab`, which `tz` never reads and which merges zones, so 106 of the 418 cities, Amsterdam and Stockholm among them, are not in it. The check compares the country, coordinates and zone columns and ignores the comments, because IANA rewords those often and nothing here reads them.
@@ -245,6 +247,6 @@ None at present.
 
 * [x] Decide how `reckon` keeps the deictic and recurrence tables, and move them to `priv/reckon/words.exs`. 2026-12-26.
 
-* [ ] Give each dataset one module and a uniform lookup, and name its source in the moduledoc.
+* [x] Give each dataset one module and a uniform lookup, and name its source in the moduledoc. The lookup is the behaviour `Almanac.Names`, and one test holds every dataset to it. 2026-12-26.
 
 * [ ] Extract `almanac`, then `reckon`.

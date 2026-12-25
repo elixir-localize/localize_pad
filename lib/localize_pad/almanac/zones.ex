@@ -32,10 +32,11 @@ defmodule LocalizePad.Almanac.Zones do
 
   """
 
+  @behaviour LocalizePad.Almanac.Names
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.{Locales, Name}
+  alias LocalizePad.Almanac.{Locales, Names, Table}
+  alias LocalizePad.Name
 
   # The zones this module will name. Which zones are worth naming is a product
   # judgement and stays here.
@@ -225,9 +226,33 @@ defmodule LocalizePad.Almanac.Zones do
       :error
 
   """
+  @impl Names
   @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
-  def resolve(name, locale \\ :en) when is_binary(name) do
+  def resolve(name, locale \\ :en) do
     Names.resolve(__MODULE__, name, locale)
+  end
+
+  @doc """
+  The length of the longest name a locale can match, in characters.
+
+  ### Arguments
+
+  * `locale` is the locale the name is written in. The default is `:en`.
+
+  ### Returns
+
+  * An integer.
+
+  ### Example
+
+      iex> LocalizePad.Almanac.Zones.maximum_length(:en) >= String.length("Buenos Aires")
+      true
+
+  """
+  @impl Names
+  @spec maximum_length(Locales.locale()) :: non_neg_integer()
+  def maximum_length(locale \\ :en) do
+    Names.maximum_length(__MODULE__, locale)
   end
 
   @doc """

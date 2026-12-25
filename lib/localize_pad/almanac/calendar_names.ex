@@ -14,12 +14,15 @@ defmodule LocalizePad.Almanac.CalendarNames do
   The names are kept in `LocalizePad.Almanac.Table`, built for a locale the
   first time it is asked for.
 
+  ## Where the names come from
+
+  All of them are CLDR's, read through Localize.
+
   """
 
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.{Names, Table}
-  alias LocalizePad.Locales
+  alias LocalizePad.Almanac.{Locales, Table}
 
   @minimum_length 3
 
@@ -49,14 +52,18 @@ defmodule LocalizePad.Almanac.CalendarNames do
 
   """
   @spec in?(String.t(), Locales.locale()) :: boolean()
-  def in?(text, locale \\ :en) when is_binary(text) do
-    locale_id = Names.locale_id(locale)
-    :ok = Table.ensure(__MODULE__, locale_id)
-    {:ok, pattern} = Table.lookup(__MODULE__, locale_id, :pattern)
+  def in?(text, locale \\ :en)
+
+  def in?(text, locale) when is_binary(text) do
+    {:ok, pattern} = Table.fetch(__MODULE__, locale, :pattern)
 
     text
     |> String.downcase()
     |> String.contains?(pattern)
+  end
+
+  def in?(_not_text, _locale) do
+    false
   end
 
   # One row holding every name, where the other datasets have a row for each:

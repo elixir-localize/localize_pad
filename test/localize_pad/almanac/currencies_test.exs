@@ -32,4 +32,10 @@ defmodule LocalizePad.Almanac.CurrenciesTest do
       assert Currencies.resolve(name, :de) == :error
     end
   end
+
+  test "what is not a code has no names" do
+    for junk <- [nil, "AUD", :"", 7, %{}] do
+      assert LocalizePad.Almanac.Currencies.names(junk) == []
+    end
+  end
 end

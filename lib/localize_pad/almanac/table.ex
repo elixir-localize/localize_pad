@@ -3,8 +3,9 @@ defmodule LocalizePad.Almanac.Table do
   Owns the ETS table that names a reader can type are looked up in.
 
   A dataset is a module that implements `c:rows/1`, and its rows for one
-  locale are built the first time somebody asks for them. `ensure/2` builds
-  them and `lookup/3` reads one.
+  locale are built the first time somebody asks for them. `fetch/3` reads one,
+  building them first where it has to. `ensure/2` and `lookup/3` are its two
+  halves, for a reader that wants several rows.
 
   ## Why one row per name
 
@@ -28,6 +29,8 @@ defmodule LocalizePad.Almanac.Table do
   """
 
   use GenServer
+
+  alias LocalizePad.Almanac.Locales
 
   @table __MODULE__
 
@@ -66,13 +69,39 @@ defmodule LocalizePad.Almanac.Table do
   end
 
   @doc """
+  Reads one row, building the dataset's rows for the locale if need be.
+
+  ### Arguments
+
+  * `dataset` is a module that implements `LocalizePad.Almanac.Table`.
+
+  * `locale` is a locale identifier or a `t:Localize.LanguageTag.t/0`.
+
+  * `key` is what the dataset filed the value under.
+
+  ### Returns
+
+  * `{:ok, value}`, or
+
+  * `:error` when the dataset has no such row.
+
+  """
+  @spec fetch(dataset(), Locales.locale(), key()) :: {:ok, term()} | :error
+  def fetch(dataset, locale, key) do
+    locale_id = Locales.id(locale)
+    :ok = ensure(dataset, locale_id)
+
+    lookup(dataset, locale_id, key)
+  end
+
+  @doc """
   Builds a dataset's rows for a locale, unless they are there already.
 
   ### Arguments
 
   * `dataset` is a module that implements `LocalizePad.Almanac.Table`.
 
-  * `locale_id` is a CLDR locale id, as `Localize.Locale.cldr_locale_id_from/1`
+  * `locale_id` is a CLDR locale id, as `LocalizePad.Almanac.Locales.id/1`
     answers it. Those are a closed set, which is what bounds the table.
 
   ### Returns
