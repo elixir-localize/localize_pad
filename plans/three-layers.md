@@ -141,7 +141,16 @@ LocalizePad had nine lazy `:persistent_term` caches and they were removed in Dec
 :ets.lookup(:almanac, {:zones, :de, "reykjavik"})
 ```
 
-one row per entry, with `read_concurrency: true` on the table. Measured against what exists: the ten baked tables cost about 1 MiB of module constants for eight locales, and a zone miss on the current compile-time path is 3.8 µs. An ETS lookup should be comparable, but that is a guess until it is measured, and the tokenizer's per-word rate is what makes it visible. So time zones move first and alone, and the measurement decides whether the rest follow.
+one row per entry, with `read_concurrency: true` on the table. The ten baked tables cost about 1 MiB of module constants for eight locales. Time zones moved first and alone, on 2026-12-26, to find out what ETS costs in their place:
+
+| Lookup | Baked | ETS |
+|---|---|---|
+| A word that is no zone, in English or German | 3.7 µs | 2.0 µs |
+| A city in the reader's language | 0.3 to 0.4 µs | 0.4 to 0.5 µs |
+| An airport code | 1.2 µs | 0.5 µs |
+| A Japanese word that is no zone | 11.5 µs | 9.6 µs |
+
+A miss is faster because every layer of names (the reader's cities, English cities, aliases, countries, airports) is merged when the rows are built, so a word costs two reads where it cost fourteen. The first question in a locale takes 1 to 8 ms to build its rows, once its locale data is loaded, and all eight locales take 541 KiB. A whole 30-line sheet takes the same 55 ms either way.
 
 ### Whose tables they are
 
@@ -149,7 +158,7 @@ Eight of the ten tables are `almanac`'s: zone cities, zone countries, the sky's 
 
 ## What is messy
 
-* **`Temporal.Zones` mixes data and resolution.** It carries `@aliases`, `@countries` and `@airports` as hand-written module attributes alongside `resolve/2` and the folded-lookup chain. The tables move to `Almanac.Zones` and the resolution stays in the engine, so this is the one module that is genuinely cut in half.
+* **`Temporal.Zones` mixed data and resolution.** Cut in half on 2026-12-26: the names, aliases, countries and airport codes are `LocalizePad.Almanac.Zones`, and what the engine keeps is the struct and the question it puts to Calendrical about abbreviations.
 
 * **`Almanac` the matcher and `Almanac` the package.** The module that reads a line as a sunrise or moon-phase question had the name the data package wants. It has been `LocalizePad.Sky` since 2026-12-26, and becomes `Reckon.Sky`. It still holds the coordinates and the list of zones, which are data and move to `almanac` in step 3.
 
@@ -186,7 +195,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 1. Rename `LocalizePad.Almanac` — the sunrise and moon matcher — to `LocalizePad.Sky` in place, so the name is free for the data package before either exists. Done, 2026-12-26. `Almanac.Cities` and `Almanac.Point` keep their names, being data already.
 
-2. Build the supervised ETS table and move the time zone names onto it, alone. Measure a hit and a miss against the present compile-time path, where a miss is 3.8 µs. If it is too slow for a lookup per word, stop here and reconsider, with only the time zones moved.
+2. Build the supervised ETS table and move the time zone names onto it, alone. Measure a hit and a miss against the present compile-time path, where a miss is 3.8 µs. If it is too slow for a lookup per word, stop here and reconsider, with only the time zones moved. Done, 2026-12-26: a miss is 2.0 µs, so the rest follow. The table is `LocalizePad.Almanac.Table` and the names are `LocalizePad.Almanac.Zones`.
 
 3. Move the remaining datasets into `LocalizePad.Almanac.*`, one at a time, each onto the same table and each with its tests. The engine calls them through their new names, which proves the boundary holds under the compiler before there is a second package.
 
@@ -220,9 +229,11 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [x] Rename `LocalizePad.Almanac` to `LocalizePad.Sky`. 2026-12-26.
 
-* [ ] Move the time zone names to one ETS table owned by a supervised process, built per locale on first use, and measure a lookup against the present 3.8 µs.
+* [x] Move the time zone names to one ETS table owned by a supervised process, built per locale on first use, and measure a lookup against the baked table. 2026-12-26.
 
 * [ ] Move the other six `almanac` tables into `LocalizePad.Almanac.*` and onto the same table, one at a time.
+
+* [ ] Fetch the locale data in the Docker build with `mix localize.download_locales`, before the last baked table goes. Compiling those tables is what puts the data in the image today; without them each node downloads it, and a download that fails leaves that language in English until the node restarts.
 
 * [x] Pass one moment, on the reader's clock, from the sheet to everything that reads a date. 2026-12-26.
 

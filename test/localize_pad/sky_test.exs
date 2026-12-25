@@ -71,7 +71,7 @@ defmodule LocalizePad.SkyTest do
       # name the sheet accepts but cannot place would refuse with a message
       # about a place the reader typed correctly.
       unplaceable =
-        LocalizePad.Temporal.Zones.zones()
+        LocalizePad.Almanac.Zones.zones()
         |> Enum.reject(&match?({:ok, _point}, Sky.coordinates(&1)))
 
       assert unplaceable == []

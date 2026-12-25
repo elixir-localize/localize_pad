@@ -1,0 +1,332 @@
+defmodule LocalizePad.Almanac.Zones do
+  @moduledoc """
+  The names people type for a time zone, and the IANA identifier each means.
+
+  A city is named in the reader's own language and in English: `Tokio` and
+  `Tokyo` are both `Asia/Tokyo` on a German sheet. A country names a zone only
+  where it has exactly one. Airport codes and a few other names are written
+  here by hand, because CLDR has no answer for them.
+
+  The names are kept in `LocalizePad.Almanac.Table`, built for a locale the
+  first time it is asked for.
+
+  ## Where the names come from
+
+  City and country names are CLDR's, read through Localize. The identifiers
+  are IANA's. The aliases, the countries that span several zones and the
+  airport codes are this module's own.
+
+  ## Why a curated list rather than every IANA city
+
+  IANA ships 597 zones, and taking the last path segment of each would give a
+  city index for free. It would also give `Truk`, `Thule`, `Yap`, and a long
+  tail of names that collide with ordinary words in ordinary notes. In a
+  language whose defining rule is that unrecognised words are noise, a word
+  that silently becomes a *value* is far more damaging than one that stays
+  noise — the same reasoning that governs the date shape filter in
+  `LocalizePad.Temporal.Scanner`.
+
+  So the list below is curated to the large cities people write down, which is
+  also what Soulver documents itself as supporting. Extending it is a data
+  edit.
+
+  """
+
+  @behaviour LocalizePad.Almanac.Table
+
+  alias LocalizePad.Almanac.Table
+  alias LocalizePad.{Locales, Name}
+
+  # The zones this module will name. Which zones are worth naming is a product
+  # judgement and stays here.
+  #
+  # What their *names* are is not. Every name comes from
+  # `Localize.DateTime.Timezone.exemplar_city/3`, which returns the locale's own
+  # exemplar city and falls back to deriving one from the identifier, exactly as
+  # TR35 prescribes. That is what makes `Tokio` work on a German sheet and
+  # `Londres` on a French one without a word of it being written down here.
+  @zones [
+    "Africa/Cairo",
+    "Africa/Johannesburg",
+    "Africa/Lagos",
+    "Africa/Nairobi",
+    "America/Argentina/Buenos_Aires",
+    "America/Bogota",
+    "America/Chicago",
+    "America/Denver",
+    "America/Lima",
+    "America/Los_Angeles",
+    "America/Mexico_City",
+    "America/New_York",
+    "America/Santiago",
+    "America/Sao_Paulo",
+    "America/Toronto",
+    "America/Vancouver",
+    "Asia/Bangkok",
+    "Asia/Dubai",
+    "Asia/Ho_Chi_Minh",
+    "Asia/Hong_Kong",
+    "Asia/Jakarta",
+    "Asia/Jerusalem",
+    "Asia/Karachi",
+    "Asia/Kolkata",
+    "Asia/Manila",
+    "Asia/Riyadh",
+    "Asia/Seoul",
+    "Asia/Shanghai",
+    "Asia/Singapore",
+    "Asia/Taipei",
+    "Asia/Tehran",
+    "Asia/Tokyo",
+    "Atlantic/Reykjavik",
+    "Australia/Brisbane",
+    "Australia/Melbourne",
+    "Australia/Perth",
+    "Australia/Sydney",
+    "Europe/Amsterdam",
+    "Europe/Athens",
+    "Europe/Berlin",
+    "Europe/Brussels",
+    "Europe/Copenhagen",
+    "Europe/Dublin",
+    "Europe/Helsinki",
+    "Europe/Istanbul",
+    "Europe/Kyiv",
+    "Europe/Lisbon",
+    "Europe/London",
+    "Europe/Madrid",
+    "Europe/Moscow",
+    "Europe/Oslo",
+    "Europe/Paris",
+    "Europe/Prague",
+    "Europe/Rome",
+    "Europe/Stockholm",
+    "Europe/Vienna",
+    "Europe/Warsaw",
+    "Europe/Zurich",
+    "Pacific/Auckland",
+    "Pacific/Honolulu"
+  ]
+
+  # Names that are not the zone's own city: another city sharing the zone, or a
+  # form written without its accents. CLDR cannot supply these because they are
+  # not what the zone is called — `Asia/Shanghai` is Shanghai, and somebody
+  # writing `Beijing` still means that clock.
+  @aliases %{
+    "beijing" => "Asia/Shanghai",
+    "bogota" => "America/Bogota",
+    "boston" => "America/New_York",
+    "dallas" => "America/Chicago",
+    "delhi" => "Asia/Kolkata",
+    "frankfurt" => "Europe/Berlin",
+    "hanoi" => "Asia/Ho_Chi_Minh",
+    "houston" => "America/Chicago",
+    "kiev" => "Europe/Kyiv",
+    "miami" => "America/New_York",
+    "milan" => "Europe/Rome",
+    "montreal" => "America/Toronto",
+    "mumbai" => "Asia/Kolkata",
+    "munich" => "Europe/Berlin",
+    "rio de janeiro" => "America/Sao_Paulo",
+    "san francisco" => "America/Los_Angeles",
+    "sao paulo" => "America/Sao_Paulo",
+    "seattle" => "America/Los_Angeles",
+    "tel aviv" => "Asia/Jerusalem",
+    "wellington" => "Pacific/Auckland"
+  }
+
+  # Countries, using the capital's zone where the country spans several — the
+  # convention Soulver documents.
+  @countries %{
+    "argentina" => "America/Argentina/Buenos_Aires",
+    "australia" => "Australia/Sydney",
+    "brazil" => "America/Sao_Paulo",
+    "canada" => "America/Toronto",
+    "china" => "Asia/Shanghai",
+    "france" => "Europe/Paris",
+    "germany" => "Europe/Berlin",
+    "india" => "Asia/Kolkata",
+    "ireland" => "Europe/Dublin",
+    "italy" => "Europe/Rome",
+    "japan" => "Asia/Tokyo",
+    "mexico" => "America/Mexico_City",
+    "netherlands" => "Europe/Amsterdam",
+    "new zealand" => "Pacific/Auckland",
+    "norway" => "Europe/Oslo",
+    "poland" => "Europe/Warsaw",
+    "russia" => "Europe/Moscow",
+    "singapore" => "Asia/Singapore",
+    "spain" => "Europe/Madrid",
+    "sweden" => "Europe/Stockholm",
+    "switzerland" => "Europe/Zurich",
+    "thailand" => "Asia/Bangkok",
+    "turkey" => "Europe/Istanbul",
+    "uk" => "Europe/London",
+    "usa" => "America/New_York"
+  }
+
+  # Airport codes, which people use as shorthand for a city rather than an
+  # airport: `7:30am LAX`.
+  @airports %{
+    "ams" => "Europe/Amsterdam",
+    "atl" => "America/New_York",
+    "bkk" => "Asia/Bangkok",
+    "bos" => "America/New_York",
+    "cdg" => "Europe/Paris",
+    "dfw" => "America/Chicago",
+    "dub" => "Europe/Dublin",
+    "dxb" => "Asia/Dubai",
+    "fco" => "Europe/Rome",
+    "fra" => "Europe/Berlin",
+    "hkg" => "Asia/Hong_Kong",
+    "hnd" => "Asia/Tokyo",
+    "iad" => "America/New_York",
+    "ist" => "Europe/Istanbul",
+    "jfk" => "America/New_York",
+    "lax" => "America/Los_Angeles",
+    "lhr" => "Europe/London",
+    "mel" => "Australia/Melbourne",
+    "mex" => "America/Mexico_City",
+    "mia" => "America/New_York",
+    "muc" => "Europe/Berlin",
+    "nrt" => "Asia/Tokyo",
+    "ord" => "America/Chicago",
+    "sfo" => "America/Los_Angeles",
+    "sin" => "Asia/Singapore",
+    "syd" => "Australia/Sydney",
+    "yyz" => "America/Toronto",
+    "zrh" => "Europe/Zurich"
+  }
+
+  @doc """
+  Resolves a name to a zone identifier.
+
+  ### Arguments
+
+  * `name` is a city, a country or an airport code, in any case, with or
+    without its accents.
+
+  * `locale` is the locale the name is written in. English names are read in
+    every locale. The default is `:en`.
+
+  ### Returns
+
+  * `{:ok, identifier}` where `identifier` is an IANA zone identifier, or
+
+  * `:error` when the name is not a zone — which is the common case, since
+    most words are not.
+
+  ### Examples
+
+      iex> LocalizePad.Almanac.Zones.resolve("Tokio", :de)
+      {:ok, "Asia/Tokyo"}
+
+      iex> LocalizePad.Almanac.Zones.resolve("breakfast")
+      :error
+
+  """
+  @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
+  def resolve(name, locale \\ :en) when is_binary(name) do
+    locale_id = locale_id(locale)
+    :ok = Table.ensure(__MODULE__, locale_id)
+
+    # The exact name is tried before the folded one, so a name that matched
+    # exactly can never be answered instead by a near-miss on somebody else's
+    # accents.
+    case Table.lookup(__MODULE__, locale_id, {:exact, Name.normalize(name)}) do
+      {:ok, zone} -> {:ok, zone}
+      :error -> Table.lookup(__MODULE__, locale_id, {:folded, Name.fold(name)})
+    end
+  end
+
+  @doc """
+  The zone identifiers this module will name.
+
+  ### Returns
+
+  * A list of IANA identifiers.
+
+  ### Example
+
+      iex> "Asia/Tokyo" in LocalizePad.Almanac.Zones.zones()
+      true
+
+  """
+  @spec zones() :: [String.t()]
+  def zones do
+    @zones
+  end
+
+  @doc false
+  @impl Table
+  def rows(locale_id) do
+    # The reader's own names first, then the identifier-derived ones. A German
+    # sheet should understand `Tokio`, and it should not stop understanding
+    # `Tokyo` — the IANA name is what half the world's software prints, and
+    # somebody pasting a booking confirmation is not switching locale first.
+    layers = [
+      cities(locale_id),
+      cities(:en),
+      @aliases,
+      countries(locale_id),
+      countries(:en),
+      @countries,
+      @airports
+    ]
+
+    # The same names with their accents folded away. CLDR writes a city and a
+    # country as its own language spells them, so a reader who types `Bogota`
+    # for `Bogotá` or `Zurich` for `Zürich` is not making a mistake.
+    folded = Enum.map(layers, &Name.folded_index/1)
+
+    keyed(:exact, layers) ++ keyed(:folded, folded)
+  end
+
+  # A name in two layers means what the earlier one says.
+  defp keyed(kind, layers) do
+    names = Enum.reduce(layers, %{}, fn layer, names -> Map.merge(layer, names) end)
+
+    for {name, zone} <- names do
+      {{kind, name}, zone}
+    end
+  end
+
+  # City name to zone, in the reader's language. English is not a special
+  # case: `London` reaches this the same way `Londres` does, because
+  # `exemplar_city/3` derives a name from the identifier wherever CLDR has
+  # none — which is most of them, English included.
+  defp cities(locale_id) do
+    for zone <- @zones,
+        {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale_id)],
+        into: %{} do
+      {Name.normalize(city), zone}
+    end
+  end
+
+  # A country name means a zone only where the country *has* one zone. `Japan`
+  # is unambiguous and `Vereinigtes Königreich` is too; the United States has
+  # twenty-nine and Australia twelve, so naming either says nothing about which
+  # clock. That is the same test CLDR applies when it chooses between a country
+  # name and a city for a zone's display name.
+  defp countries(locale_id) do
+    territories = Localize.DateTime.Timezone.territories_by_timezone()
+
+    for zone <- @zones,
+        territory = Map.get(territories, zone),
+        not is_nil(territory),
+        Localize.DateTime.Timezone.timezone_count_for_territory(territory) == {:ok, 1},
+        {:ok, name} <- [Localize.Territory.display_name(territory, locale: locale_id)],
+        into: %{} do
+      {Name.normalize(name), zone}
+    end
+  end
+
+  # A locale Localize cannot match has no names of its own, and English is
+  # read everywhere.
+  defp locale_id(locale) do
+    case Localize.Locale.cldr_locale_id_from(locale) do
+      {:ok, locale_id} -> locale_id
+      {:error, _reason} -> :en
+    end
+  end
+end
