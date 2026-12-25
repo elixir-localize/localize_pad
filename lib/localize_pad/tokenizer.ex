@@ -1263,14 +1263,27 @@ defmodule LocalizePad.Tokenizer do
   # the rest resolve on their own. The table of hand-listed calendar plurals
   # that used to sit here is gone with them.
   defp resolve_unit(word, locale) do
-    downcased = String.downcase(word)
+    case aliased_unit(word) do
+      {:ok, unit} -> {:ok, local_unit(unit, locale)}
+      {:error, _reason} -> localized_unit(word, locale)
+    end
+  end
 
-    with {:error, _reason} <- Unity.Aliases.resolve(word),
-         # Unity's table is case-sensitive, and German capitalises its nouns —
-         # "Kilometer" is the identifier `kilometer` but for one letter.
-         {:error, _reason} <- Unity.Aliases.resolve(downcased),
-         :error <- localized_unit(word, locale) do
-      {:error, :unknown_unit}
+  defp aliased_unit(word) do
+    # Unity's table is case-sensitive, and German capitalises its nouns —
+    # "Kilometer" is the identifier `kilometer` but for one letter.
+    with {:error, _reason} <- Unity.Aliases.resolve(word) do
+      Unity.Aliases.resolve(String.downcase(word))
+    end
+  end
+
+  # Unity's gallon is American, whoever is writing, and so are its `gal`, `pt`
+  # and `qt`. English is where the word alone does not say which is meant.
+  defp local_unit(unit, locale) do
+    if language(locale) == "en" do
+      Almanac.Units.local(unit, locale)
+    else
+      unit
     end
   end
 

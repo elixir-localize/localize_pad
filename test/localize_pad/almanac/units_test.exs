@@ -171,6 +171,39 @@ defmodule LocalizePad.Almanac.UnitsTest do
       assert Units.resolve("gallons", :en) == {:ok, "gallon"}
       assert Units.resolve("gallons", :"en-GB") == {:ok, "gallon-imperial"}
     end
+
+    test "names either country's from the other" do
+      for locale <- [:en, :"en-GB", :"en-AU"] do
+        assert Units.resolve("US gallons", locale) == {:ok, "gallon"}
+        assert Units.resolve("imperial gallons", locale) == {:ok, "gallon-imperial"}
+        assert Units.resolve("imp gallon", locale) == {:ok, "gallon-imperial"}
+        assert Units.resolve("imperial pints", locale) == {:ok, "pint-imperial"}
+
+        assert Units.resolve("miles per imperial gallon", locale) ==
+                 {:ok, "mile-per-gallon-imperial"}
+      end
+    end
+
+    test "says which of a shared name its country means, and changes no other unit" do
+      differ = ~w(cup fluid-ounce gallon mile-per-gallon pint quart)
+
+      for {locale, expected} <- [{:en, []}, {:"en-GB", differ}, {:"en-AU", differ}] do
+        changed =
+          for name <- Unity.Aliases.all_known_names(),
+              {:ok, unit} <- [Unity.Aliases.resolve(name)],
+              Units.local(unit, locale) != unit,
+              uniq: true,
+              do: unit
+
+        assert Enum.sort(changed) == expected
+      end
+    end
+
+    test "keeps Australia's own cup" do
+      assert Units.local("cup", :"en-AU") == "cup-metric"
+      assert Units.local("cup", :"en-GB") == "cup-imperial"
+      assert Units.local("pint", :"en-AU") == "pint-imperial"
+    end
   end
 
   test "a name written around its number is not kept" do

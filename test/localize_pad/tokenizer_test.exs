@@ -582,4 +582,32 @@ defmodule LocalizePad.TokenizerTest do
       assert Enum.any?(tokens, &(&1.kind == :keyword and &1.value == :of))
     end
   end
+
+  describe "a measure that Britain and America share the name of" do
+    test "is the reader's own, however it is written" do
+      for line <- ["3 gallons in litres", "3 gal in litres", "3 gallon in litres"] do
+        assert converted(line, :"en-GB") == "13.63827 litres"
+        assert converted(line, :"en-AU") == "13.63827 litres"
+        assert converted(line, :en) == "11.356235 liters"
+      end
+
+      assert converted("1 pt in ml", :"en-GB") == "568.26125 millilitres"
+      assert converted("8 pints in gallons", :"en-GB") == "1 gallon"
+      assert converted("1 cup in ml", :"en-AU") == "250 millilitres"
+    end
+
+    test "is the answer's unit too" do
+      assert converted("10 litres in gallons", :"en-GB") == "2.199692 gallons"
+      assert converted("1.80 GBP per litre in gallons", :"en-GB") == "£8.18/gallon"
+    end
+
+    test "can be the other country's when the line says so" do
+      assert converted("3 US gallons in litres", :"en-GB") == "11.356235 litres"
+      assert converted("3 imperial gallons in liters", :en) == "13.63827 liters"
+    end
+
+    test "leaves an everyday word to its line" do
+      assert converted("2 cups", :"en-GB") == "2"
+    end
+  end
 end

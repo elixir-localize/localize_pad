@@ -6,8 +6,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **`2 días en horas` is read as a trip** — it refuses with `:no_trip`, because `días` is a stay and `en` puts it somewhere. A stay followed by a unit is a conversion.
 
-* [ ] **A gallon is American on a British sheet** — `3 gallons in liters` answers 11.356 in `en-GB`, where a gallon is 13.638. Unity's table is asked first and has one gallon; `Almanac.Units` knows the imperial one. Pints, quarts and fluid ounces want checking with it.
-
 * [ ] **A variable with a unit inside its name is not found** — `room square feet = 120` and then `room square feet * 2` answers `2 square feet`. The parser gathers a variable's name from plain words, and a unit is not one.
 
 * [ ] **A bare `francs`, `pesos` or `kroner` is ignored** — `100 EUR in francs` answers `€100.00`, as though nothing had been asked, because several countries have one and nothing says which. A reader whose own currency it is should get that one, as `rupees` does, and anybody else should be asked which they mean.
@@ -41,6 +39,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A gallon is the reader's own** — `3 gallons in liters` answered with American ones in `en-GB`. CLDR says whose gallon, pint, quart, cup and fluid ounce a plain name means, and `gal`, `pt` and `qt` follow; `imperial gallons` and `US gallons` name either. 2026-12-26.
 
 * [x] **A unit named in several words is read whole** — `3 mètres carrés en pieds carrés` converted a length, `25 degrees Celsius` was a product of degrees, English refused `square meters` and Japanese lost `平方フィート`. The tokenizer matches the longest name as text. 2026-12-26.
 

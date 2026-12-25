@@ -28,14 +28,21 @@ defmodule LocalizePad.Almanac.Units do
 
   CLDR spells a unit one way per locale, so `en` has only `square meters` and
   `en-GB` only `square metres`. A reader of either may write both, so every
-  English locale reads its own names first and then the others'. The order
-  matters: `gallons` is the imperial one in `en-GB` and the American in `en`.
+  English locale reads its own names first and then the others'.
+
+  ## Whose gallon
+
+  The order matters, because `gallons` is the imperial one in `en-GB` and the
+  American in `en`. Outside America the British names come before the American,
+  so a pint is imperial in Australia too, where CLDR says only `pints
+  Imperial`. `local/2` asks the same of a unit found some other way.
 
   ## What is not CLDR's
 
-  German's cases and Japanese's other spellings of `か月` are derived here from
-  the names CLDR has. No unit is named by hand, and a derived form never
-  displaces a name that CLDR wrote.
+  German's cases, Japanese's other spellings of `か月` and `imperial gallons`
+  for `Imp. gallons` are derived here from the names CLDR has, and a derived
+  form never displaces a name that CLDR wrote. One name is given by hand: a
+  `cup` in Australia is the metric one, which CLDR does not say.
 
   """
 
@@ -56,8 +63,12 @@ defmodule LocalizePad.Almanac.Units do
   # script that does not put spaces between them. See `opens?/2`.
   @opening ~r/^(?:[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]|[\p{L}\p{M}]+)/u
 
-  # The two spellings of English. See the moduledoc.
-  @english [:en, :"en-GB"]
+  # The two spellings of English, the American last. See the moduledoc.
+  @english [:"en-GB", :en]
+
+  # 250 ml by Australian standard, where the British cup is 284 and the
+  # American 237. CLDR has all three and calls none of them plain `cup` there.
+  @given %{"en-AU": %{"cup" => "cup-metric", "cups" => "cup-metric"}}
 
   # A name German attaches its long genitive `-es` to. See `inflections/2`.
   @consonant_final ~r/[^aeiouäöüy]$/u
@@ -103,6 +114,55 @@ defmodule LocalizePad.Almanac.Units do
   @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
   def resolve(name, locale \\ :en) when is_binary(name) do
     Names.resolve(__MODULE__, name, locale)
+  end
+
+  @doc """
+  The unit a reader's country means by the name of another.
+
+  Britain and America both have a gallon and do not agree what is in it. A
+  table of aliases such as Unity's has one of the two, so this says which the
+  reader meant.
+
+  ### Arguments
+
+  * `identifier` is a CLDR unit name, such as `gallon`.
+
+  * `locale` is the reader's locale. The default is `:en`.
+
+  ### Returns
+
+  * A CLDR unit name, which is `identifier` itself for every unit but those few.
+
+  ### Examples
+
+      iex> LocalizePad.Almanac.Units.local("gallon", :"en-GB")
+      "gallon-imperial"
+
+      iex> LocalizePad.Almanac.Units.local("gallon", :en)
+      "gallon"
+
+      iex> LocalizePad.Almanac.Units.local("meter", :"en-GB")
+      "meter"
+
+  """
+  @spec local(String.t(), Locales.locale()) :: String.t()
+  def local(identifier, locale \\ :en) when is_binary(identifier) do
+    name = String.replace(identifier, "-", " ")
+
+    case resolve(name, locale) do
+      {:ok, local} -> variety(identifier, local)
+      :error -> identifier
+    end
+  end
+
+  # `gallon-imperial` is a kind of `gallon`. Anything else that shares its name
+  # is another unit, and not what was asked.
+  defp variety(identifier, local) do
+    if String.starts_with?(local, identifier <> "-") do
+      local
+    else
+      identifier
+    end
   end
 
   @doc """
@@ -164,10 +224,14 @@ defmodule LocalizePad.Almanac.Units do
   @doc false
   @impl Table
   def rows(locale_id) do
-    layers =
+    given = Map.get(@given, locale_id, %{})
+
+    named =
       locale_id
       |> read_in()
       |> Enum.map(&units/1)
+
+    layers = [given | named]
 
     openings(layers) ++ Names.rows(layers)
   end
@@ -189,6 +253,10 @@ defmodule LocalizePad.Almanac.Units do
       [opening] -> opening
       _none -> ""
     end
+  end
+
+  defp read_in(:en) do
+    Enum.reverse(@english)
   end
 
   defp read_in(locale_id) do
@@ -292,6 +360,22 @@ defmodule LocalizePad.Almanac.Units do
       Enum.map(@month_counters, &String.replace(name, "か月", &1 <> "月"))
     else
       []
+    end
+  end
+
+  # CLDR writes `Imp. gallons` and `pints Imperial`, and people write `imperial
+  # gallons`, `imp gallons` and `imperial pints`.
+  defp inflections(name, :en) do
+    cond do
+      String.contains?(name, "Imp. ") ->
+        [String.replace(name, "Imp. ", "imperial "), String.replace(name, "Imp. ", "imp ")]
+
+      String.ends_with?(name, " Imperial") ->
+        base = String.replace_suffix(name, " Imperial", "")
+        ["imperial " <> base, "imp " <> base]
+
+      true ->
+        []
     end
   end
 
