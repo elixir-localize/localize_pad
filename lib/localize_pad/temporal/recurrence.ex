@@ -68,7 +68,8 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   Weekdays may be left out, `every day except Sunday`, and spaced apart, `every
   other Monday` or `every 2 weeks on Monday`, counted from the first one to
-  come. What no one rule can say is refused: `every other working day`, or
+  come. `every second Monday` is every other one too, unless the line names a
+  month or a longer period for it to be second in. What no one rule can say is refused: `every other working day`, or
   `every Monday except the first`.
 
   ## Japanese needs no spaces
@@ -127,6 +128,10 @@ defmodule LocalizePad.Temporal.Recurrence do
     "decade" => {"YEARLY", 10},
     "century" => {"YEARLY", 100}
   }
+
+  # The periods that hold more than one of each weekday, which are the ones a
+  # weekday can be the second of.
+  @holding_periods ["month", "quarter", "year", "decade", "century"]
 
   @doc """
   Recognises a recurrence phrase.
@@ -228,6 +233,7 @@ defmodule LocalizePad.Temporal.Recurrence do
 
   defp build(tokens, locale, options) do
     lexicon = lexicon_locale(locale)
+    tokens = Enum.flat_map(tokens, &part_ordinal/1)
     {spacing, spent} = find_spacing(tokens, locale, lexicon)
 
     with {:ok, facts} <- facts(spend(tokens, spent), spacing, locale, lexicon),
@@ -238,6 +244,28 @@ defmodule LocalizePad.Temporal.Recurrence do
 
       {:ok, {:recurrence, rule, anchor(from, frequency, interval, parts)}}
     end
+  end
+
+  # The date scanner reads `2nd Monday` as one token in some locales and as two
+  # in others. It is two here, so that the position can be read, and spent,
+  # apart from the day.
+  defp part_ordinal(%Token{kind: :temporal, source: source} = token) do
+    case String.split(source, ~r/\s+/u, parts: 2) do
+      [first, rest] -> part_ordinal(token, written_ordinal(first), first, rest)
+      _one_word -> [token]
+    end
+  end
+
+  defp part_ordinal(token) do
+    [token]
+  end
+
+  defp part_ordinal(token, nil, _first, _rest) do
+    [token]
+  end
+
+  defp part_ordinal(token, position, first, rest) do
+    [Token.new(:ordinal, position, first), %{token | source: rest}]
   end
 
   # The word that says how far apart the occurrences fall is spent on that:
@@ -632,10 +660,12 @@ defmodule LocalizePad.Temporal.Recurrence do
   # goes with it. `every Monday and every other Friday` is two rules, and the
   # frequency given it is one that no rule has.
   defp weekday_spacing(tokens, locale, lexicon) do
+    within_period? = within_period?(tokens, locale, lexicon)
+
     spacings =
       for {token, index} <- Enum.with_index(tokens),
           frequency = weekday_frequency(token, locale, lexicon) do
-        {frequency, weekday_interval(tokens, index, lexicon)}
+        {frequency, weekday_interval(tokens, index, within_period?, lexicon)}
       end
 
     case Enum.split_while(spacings, &(not spaced_apart?(&1))) do
@@ -667,27 +697,55 @@ defmodule LocalizePad.Temporal.Recurrence do
     end
   end
 
-  # A word that is a position is one in front of a weekday: `every second
-  # Monday` is the second of the month, where `every second week` is every
-  # other.
-  defp weekday_interval(tokens, index, lexicon) do
-    if position?(preceding(tokens, index - 1), lexicon) do
-      nil
-    else
-      interval_before(tokens, index, lexicon)
+  # A position in front of a weekday is one in the month, `every first Monday`,
+  # but for the second. `every second Monday` is every other one, which is the
+  # only way German has to say it, unless the line names a period for it to be
+  # second in: `every second Monday of the month`.
+  defp weekday_interval(tokens, index, within_period?, lexicon) do
+    position = position(preceding(tokens, index - 1), lexicon)
+
+    cond do
+      is_nil(position) -> interval_before(tokens, index, lexicon)
+      position != 2 or within_period? -> nil
+      marker_ends_at?(tokens, index - 2, lexicon) -> {2, index - 1}
+      true -> nil
     end
   end
 
-  defp position?(%Token{kind: :ordinal}, _lexicon) do
-    true
+  defp position(%Token{kind: :ordinal, value: value}, _lexicon) do
+    value
   end
 
-  defp position?(%Token{source: source}, lexicon) do
-    match?({:ok, _position}, Lexicon.ordinal(String.downcase(source), lexicon))
+  defp position(%Token{source: source}, lexicon) do
+    case Lexicon.ordinal(String.downcase(source), lexicon) do
+      {:ok, position} -> position
+      :error -> nil
+    end
   end
 
-  defp position?(nil, _lexicon) do
-    false
+  defp position(nil, _lexicon) do
+    nil
+  end
+
+  # Whether the line names a month, or any period of one or longer, which
+  # Japanese does inside the marker: `毎月第二月曜日`.
+  defp within_period?(tokens, locale, lexicon) do
+    words = tokens |> words(lexicon) |> WeekdayList.split(locale)
+    {month, month_words} = find_month(words, tokens, locale)
+
+    not is_nil(kept_to(month, month_words, words, lexicon)) or
+      Enum.any?(tokens, &(named_period(&1, lexicon) in @holding_periods))
+  end
+
+  defp named_period(%Token{kind: :unit, value: unit}, _lexicon) do
+    unit
+  end
+
+  defp named_period(%Token{source: source}, lexicon) do
+    case Lexicon.period(String.downcase(source), lexicon) do
+      {:ok, {unit, _interval}} -> unit
+      :error -> nil
+    end
   end
 
   defp find_period(tokens, locale) do

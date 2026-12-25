@@ -465,6 +465,7 @@ defmodule LocalizePad.RecurrenceTest do
     # one word further back than the single-word locales need.
     test "a count may still follow the pair" do
       assert rule("tous les deux mois", :fr) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
+      assert rule("chaque second mois", :fr) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
       assert rule("toutes les deux semaines", :fr) == "FREQ=WEEKLY;INTERVAL=2;COUNT=5"
       assert rule("tous les 2 mois", :fr) == "FREQ=MONTHLY;INTERVAL=2;COUNT=5"
     end
@@ -815,14 +816,52 @@ defmodule LocalizePad.RecurrenceTest do
       assert rule("first Monday of every year") == "FREQ=YEARLY;BYDAY=1MO;COUNT=5"
     end
 
-    test "but a position in front of a weekday is still one in the month" do
-      assert rule("every second Monday") == "FREQ=MONTHLY;BYDAY=2MO;COUNT=5"
+    test "and `second` is every other one, in every locale's own words" do
+      for {source, locale} <- [
+            {"every second Monday", :en},
+            {"every 2nd Monday", :en},
+            {"every 2nd Monday", :"en-GB"},
+            {"every second Monday until June", :en},
+            {"jeden zweiten Montag", :de},
+            {"jeder zweite Montag", :de},
+            {"chaque deuxième lundi", :fr},
+            {"chaque second lundi", :fr},
+            {"tous les deuxièmes lundis", :fr},
+            {"cada segundo lunes", :es}
+          ] do
+        assert rule(source, locale) == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=5", source
+      end
+    end
+
+    test "unless the line names a month for it to be second in" do
+      for {source, locale} <- [
+            {"every second Monday of the month", :en},
+            {"every 2nd Monday of the month", :en},
+            {"every month on the second Monday", :en},
+            {"second Monday", :en},
+            {"jeden zweiten Montag im Monat", :de},
+            {"tous les deuxièmes lundis du mois", :fr},
+            {"cada segundo lunes del mes", :es},
+            {"毎月第2月曜日", :ja},
+            {"毎月第二月曜日", :ja}
+          ] do
+        assert rule(source, locale) == "FREQ=MONTHLY;BYDAY=2MO;COUNT=5", source
+      end
+
+      assert rule("every second Monday in June") == "FREQ=YEARLY;BYMONTH=6;BYDAY=2MO;COUNT=5"
+    end
+
+    test "and any other position is one in the month" do
+      assert rule("every first Monday") == "FREQ=MONTHLY;BYDAY=1MO;COUNT=5"
+      assert rule("every third Monday") == "FREQ=MONTHLY;BYDAY=3MO;COUNT=5"
+      assert rule("every last Monday") == "FREQ=MONTHLY;BYDAY=-1MO;COUNT=5"
     end
 
     test "and what no one rule says is refused" do
       for source <- [
             "every other workday",
             "every 2 working days",
+            "every second workday",
             "every other Friday the 13th",
             "every Monday and every other Friday"
           ] do

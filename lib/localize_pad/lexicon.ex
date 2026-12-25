@@ -188,7 +188,7 @@ defmodule LocalizePad.Lexicon do
   # `every first week` is not a phrase, and one is what a period already
   # means, so a position of 1 is no interval. `last` is -1 and is a position
   # rather than a count, which the same floor keeps out. See
-  # `generated_intervals/1`.
+  # `intervals/1`.
   @intervals 2..12
 
   @apostrophes ["'", "’"]
@@ -238,7 +238,7 @@ defmodule LocalizePad.Lexicon do
     },
     de: %{
       # `jeden Montag`, `alle zwei Wochen`.
-      every: ["jeden", "jede", "jedes", "alle"],
+      every: ["jeden", "jede", "jedes", "jeder", "jedem", "alle"],
       intervals: %{},
       exceptions: %{
         before: ["außer", "ausser", "ausgenommen", "bis auf", "mit ausnahme von", "aber nicht"],
@@ -862,7 +862,7 @@ defmodule LocalizePad.Lexicon do
   # Each consumer bounds this for itself and none wants the same range, so the
   # lexicon holds the widest: the tokenizer takes 1 to 31 for a day of the
   # month, `Recurrence` refuses a weekday position outside -5..5, and
-  # `generated_intervals/1` filters to `@intervals`. Spelling fewer than 31
+  # `intervals/1` filters to `@intervals`. Spelling fewer than 31
   # left `twenty-first of June` reading as June with the day dropped, while
   # `21st of June` worked.
   @spelled_ordinals 1..31
@@ -1873,11 +1873,16 @@ defmodule LocalizePad.Lexicon do
   @doc false
   def build_recurrence(locale) do
     authored = Map.get(@recurrence, language(locale), @recurrence.en)
+    ordinals = Map.merge(generated_ordinals(locale), authored.ordinals)
 
     %{
       authored
-      | ordinals: Map.merge(generated_ordinals(locale), authored.ordinals),
-        intervals: Map.merge(generated_intervals(locale), authored.intervals),
+      | ordinals: ordinals,
+        intervals:
+          locale
+          |> generated_cardinals()
+          |> Map.merge(intervals(ordinals))
+          |> Map.merge(authored.intervals),
         day_of_week: Enum.uniq(authored.day_of_week ++ derived_day_of_week(locale))
     }
   end
@@ -1892,21 +1897,19 @@ defmodule LocalizePad.Lexicon do
   # of them it uses. Only an idiom with no number in it has to be authored,
   # which in these five locales is English's `other` alone.
   #
-  defp generated_intervals(locale) do
-    cardinals =
-      for count <- @intervals,
-          {:ok, spelled} <-
-            [Localize.Number.to_string(count, locale: locale, format: :spellout_cardinal)],
-          into: %{} do
-        {String.downcase(spelled), count}
-      end
+  # The ordinals include the ones written here, so that `chaque second mois` is
+  # read as `chaque deuxième mois` is.
+  defp generated_cardinals(locale) do
+    for count <- @intervals,
+        {:ok, spelled} <-
+          [Localize.Number.to_string(count, locale: locale, format: :spellout_cardinal)],
+        into: %{} do
+      {String.downcase(spelled), count}
+    end
+  end
 
-    ordinals =
-      locale
-      |> generated_ordinals()
-      |> Map.filter(fn {_spelled, position} -> position in @intervals end)
-
-    Map.merge(cardinals, ordinals)
+  defp intervals(ordinals) do
+    Map.filter(ordinals, fn {_spelled, position} -> position in @intervals end)
   end
 
   # `Name.normalize/1` rather than `String.downcase/1`, because CLDR spells a
