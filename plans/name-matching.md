@@ -1,6 +1,6 @@
 # Matching what somebody typed to the thing CLDR names
 
-**Status:** draft, 2026-12-11
+**Status:** planning, 2026-12-26
 
 The matcher described here is the core of the `almanac` package proposed in [three-layers.md](three-layers.md); this document is the survey and the folding rules, that one is the packaging.
 
@@ -24,7 +24,7 @@ Two lessons carry over. The mechanism is what is missing, so the contribution is
 
 * **Localize holds the data and exposes only the forward direction.** `Localize.Unit.display_name/2` gives the name for an identifier, per locale and per style. `Localize.Unit` offers `known_categories/0`, `known_units_by_category/0` and `known_usages/0`; nothing maps a name back to a unit. The same is true of territories, currencies and zones.
 
-* **So every consumer builds the reverse index itself**, and gets a different subset of it right. LocalizePad's nine tables are locale-aware, strip CLDR's format characters, fold accents as a second pass and match names that span several words. An app that writes its own will get some of that and not the rest, and will not know which.
+* **So every consumer builds the reverse index itself**, and gets a different subset of it right. LocalizePad's ten tables are locale-aware, strip CLDR's format characters, fold accents as a second pass and match names that span several words. An app that writes its own will get some of that and not the rest, and will not know which.
 
 * **The hard parts are not obvious, and two of the three standard answers are wrong.** See the folding section below: the canonical ICU recipe and collation at primary strength both silently destroy meaning in five scripts, while CLDR's `Latin-ASCII` transform is correct and almost nobody reaches for it.
 
@@ -53,7 +53,7 @@ Points of interest are the weak case and should be said out loud rather than dis
 
 The same seven things every time, pulled out of what LocalizePad now does.
 
-* **A reverse index per locale**, built at compile time from the forward names. Not lazily at run time: a lazy cache keyed by the locale CLDR *matched* while holding a value built from the locale *given* poisons itself, which is the defect that started this work.
+* **A reverse index per locale**, built from the forward names. It is keyed by the locale CLDR *matched* and must be built from that same locale: a lazy cache keyed by the matched locale while holding a value built from the locale *given* poisons itself, which is the defect that started this work.
 
 * **Normalization** — case folding, trimming, and dropping the format characters CLDR writes into names. The German exemplar city for `Atlantic/Reykjavik` is `Reykja<U+00AD>vík`, with a soft hyphen nobody types.
 
@@ -134,26 +134,16 @@ Three consequences for the facility. The fold is CLDR's `Latin-ASCII` rather tha
 
 ## The shape of it
 
-A name space is declared once, and the index, the normalization, the folding and the fallback come with it.
+One module per name space, each a plain function that takes the locale as an argument. The index, the normalization, the folding and the fallback are shared.
 
 ```elixir
-defmodule MyApp.Places do
-  use Localize.Name.Index,
-    locales: Localize.supported_locales(),
-    names: {Localize.DateTime.Timezone, :exemplar_city},
-    identifiers: {Localize.DateTime.Timezone, :known_timezones},
-    fold: :latin
-end
-
-iex> MyApp.Places.resolve("Reikiavik", :es)
+iex> Almanac.Zones.resolve("Reikiavik", :es)
 {:ok, "Atlantic/Reykjavik"}
-iex> MyApp.Places.resolve("Reykjavík", :de)
+iex> Almanac.Zones.resolve("Reykjavík", :de)
 {:ok, "Atlantic/Reykjavik"}
-iex> MyApp.Places.maximum_length()
-27
 ```
 
-`use` builds the tables at compile time into module constants, so there is no process, no cache and no run-time write. The things a consumer supplies are the name source, the identifier list, the scripts to fold and the optional morphology; everything else is the same for every name space in the data table above.
+The first draft had a consumer declare each name space with `use`, building the tables into its own modules at compile time. That was rejected (Kip, 2026-12-11), and the tables live in one ETS table owned by a supervised process instead. The reasons and the design are in [three-layers.md](three-layers.md).
 
 ## What stays out
 
@@ -165,28 +155,20 @@ iex> MyApp.Places.maximum_length()
 
 ## Open questions
 
-* **Where it lives** — a `Localize.Name` in Localize itself, or a sibling library that depends on it. Localize already carries the data and the locale machinery, which argues for inside; a matcher is a different concern from formatting, which argues for beside.
-
-* **What it is called.** It should be named for the mechanism rather than a domain. The prior art is unanimous here: `pycountry`, `countriex` and `i18n_timezones` each re-implemented the mechanism for one domain and none of them is reusable by the others, so a domain name would hide the one property that makes this worth sharing.
-
-* **What it costs a consumer to bake.** LocalizePad's nine tables are about 1 MiB of module constants for eight locales. Forty locales would be five times that, so the locale list has to be the consumer's choice and the default has to be their configured locales rather than all of CLDR.
-
-* **Whether folding ever collides** in a name space nobody has measured. Zero collisions across LocalizePad's four name-keyed tables in all eight locales, but the builder should check at compile time and report rather than silently keeping whichever key sorted first.
-
-* **Whether the index is a module or a term.** `use` gives compile-time constants and no run-time cost; a built struct a consumer holds is more flexible and puts the data on the heap.
+* **Whether folding ever collides** in a name space nobody has measured. Zero collisions across LocalizePad's four name-keyed tables in all eight locales, but the builder should check as it builds and report rather than silently keeping whichever key sorted first.
 
 ## Tasks
 
-* [ ] Decide where it lives and what it is called, and settle the declaration shape.
+* [x] Decide where it lives and what it is called: the `almanac` package, one module per name space. 2026-12-11.
 
 * [x] Fold with CLDR `Latin-ASCII` via `unicode_transform` rather than a hand-rolled rule. 2026-12-11.
 
 * [ ] Build the normalizer — normalize, fold, folded index — with the invalid-UTF-8 trap covered by tests. `LocalizePad.Name` and `LocalizePad.Text` are the working versions to lift; the fold itself comes from `unicode_transform`.
 
-* [ ] Build the index builder, keyed by the matched locale, with a compile-time collision report.
+* [ ] Build the index builder, keyed by the matched locale, with a collision report.
 
-* [ ] Port one LocalizePad name space as a proof, comparing the built table byte-for-byte against the existing one.
+* [ ] Port the time zones first, as the proof, comparing the built table byte-for-byte against the existing one.
 
-* [ ] Port the remaining eight, and keep the byte-for-byte comparison as the test.
+* [ ] Port the other six `almanac` tables, and keep the byte-for-byte comparison as the test.
 
 * [ ] Write the guide, leading with the folding tables. They are what a reader cannot derive, the place where the standards actively mislead, and the reason to take the library rather than write `NFD; Mn Remove; NFC` like everybody else.
