@@ -18,6 +18,14 @@ defmodule LocalizePad.Currency do
   `Localize.Currency.currency_from_locale/1` supplies it from CLDR, so it
   costs nothing and works for every locale rather than a handful.
 
+  ## `dollars` follows the reader too
+
+  CLDR names no currency plain `dollar`, so a bare noun means what its symbol
+  does: `pounds` is `£` and `yen` is `¥`. The reader's own currency comes first
+  where CLDR's name for it holds the word, which is what makes `dollars`
+  Australian in `en-AU`, `rupees` Pakistani in `en-PK` and `pounds` Egyptian in
+  `en-EG`.
+
   ## Codes must be written in capitals
 
   Several ISO codes are also ordinary English words — `ALL` (Albanian lek),
@@ -28,7 +36,7 @@ defmodule LocalizePad.Currency do
 
   """
 
-  alias LocalizePad.{Almanac, Locales}
+  alias LocalizePad.{Almanac, Lexicon, Locales, Name}
 
   # Symbols that name a currency outright. `$` is deliberately absent: it
   # depends on the locale and is resolved separately.
@@ -127,6 +135,8 @@ defmodule LocalizePad.Currency do
   @doc """
   Resolves a currency written by name in the reader's language.
 
+  The full name is tried first, and then the bare noun.
+
   ### Arguments
 
   * `name` - the name as written, such as `Australian dollar` or
@@ -146,13 +156,18 @@ defmodule LocalizePad.Currency do
       iex> LocalizePad.Currency.resolve_name("australischer dollar", :de)
       {:ok, :AUD}
 
+      iex> LocalizePad.Currency.resolve_name("dollars", :"en-AU")
+      {:ok, :AUD}
+
       iex> LocalizePad.Currency.resolve_name("breakfast", :en)
       :error
 
   """
   @spec resolve_name(String.t(), Locales.locale()) :: {:ok, atom()} | :error
   def resolve_name(name, locale) when is_binary(name) do
-    Almanac.Currencies.resolve(name, locale)
+    with :error <- Almanac.Currencies.resolve(name, locale) do
+      by_noun(name, locale)
+    end
   end
 
   @doc """
@@ -175,6 +190,37 @@ defmodule LocalizePad.Currency do
   @spec maximum_name_length(Locales.locale()) :: non_neg_integer()
   def maximum_name_length(locale) do
     Almanac.Currencies.maximum_length(locale)
+  end
+
+  defp by_noun(noun, locale) do
+    with {:ok, code} <- Lexicon.currency_noun(noun, locale) do
+      {:ok, own_or(code, noun, locale)}
+    end
+  end
+
+  # The reader's own currency when CLDR's name for it holds the noun, and the
+  # customary one otherwise. Whole words, because `Kenyan shilling` holds `yen`.
+  defp own_or(customary, noun, locale) do
+    own = own_currency(locale)
+
+    if not is_nil(own) and Name.fold(noun) in words_naming(own, locale) do
+      own
+    else
+      customary
+    end
+  end
+
+  defp own_currency(locale) do
+    case Localize.Currency.currency_from_locale(locale) do
+      {:ok, currency} -> currency
+      _no_currency -> nil
+    end
+  end
+
+  defp words_naming(currency, locale) do
+    currency
+    |> Almanac.Currencies.names(locale)
+    |> Enum.flat_map(&String.split(Name.fold(&1), ~r/[^\p{L}\p{M}]+/u, trim: true))
   end
 
   # `$` means the reader's own dollar — but only where the reader's currency is

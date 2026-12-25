@@ -22,6 +22,8 @@ defmodule LocalizePad.Parser do
   * `{:number, value}`
 
   * `{:unit, cldr_name}` — one of that unit.
+  * `{:unit_or_currency, cldr_name, code}` — a conversion target such as
+    `pounds`, which is money or a weight by what is converted to it.
 
   * `{:variable, name}`
 
@@ -125,6 +127,7 @@ defmodule LocalizePad.Parser do
   @type ast ::
           {:number, number() | Decimal.t()}
           | {:unit, String.t()}
+          | {:unit_or_currency, String.t(), atom()}
           | {:variable, String.t()}
           | {:line_ref, pos_integer()}
           | {:temporal, map()}
@@ -258,6 +261,10 @@ defmodule LocalizePad.Parser do
     {:error, :no_expression}
   end
 
+  defp quantified({:ok, {:unit_or_currency, _name, _code}}) do
+    {:error, :no_expression}
+  end
+
   defp quantified(parsed) do
     parsed
   end
@@ -317,14 +324,14 @@ defmodule LocalizePad.Parser do
   # Only in operand position. A unit *reading* is still what `3 semaines`
   # wants, and that is settled by the token to its left rather than here.
   defp parse_prefix(
-         [%Token{kind: :unit, value: unit, source: source} | rest],
+         [%Token{kind: :unit, source: source} = token | rest],
          variables,
          _binding_power
        ) do
     if MapSet.member?(variables, source) do
       {:ok, {:variable, source}, rest}
     else
-      {:ok, {:unit, unit}, rest}
+      {:ok, unit(token), rest}
     end
   end
 
@@ -699,4 +706,11 @@ defmodule LocalizePad.Parser do
 
   defp countdown(0), do: []
   defp countdown(count), do: Enum.to_list(count..1//-1)
+
+  defp unit(%Token{value: unit} = token) do
+    case Token.as(token, :currency) do
+      {:ok, code} -> {:unit_or_currency, unit, code}
+      :error -> {:unit, unit}
+    end
+  end
 end

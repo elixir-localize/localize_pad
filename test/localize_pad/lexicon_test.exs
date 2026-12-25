@@ -139,4 +139,35 @@ defmodule LocalizePad.LexiconTest do
       assert unwritable == []
     end
   end
+
+  describe "the bare currency nouns" do
+    @languages [:en, :de, :fr, :es, :ja]
+
+    test "are each a word of CLDR's own name for that currency" do
+      # The list is written by hand, so this is what says a noun is spelled as
+      # CLDR spells it and filed under the right code.
+      for language <- @languages, {code, [noun | _forms]} <- Lexicon.currency_nouns(language) do
+        names =
+          code
+          |> LocalizePad.Almanac.Currencies.names(language)
+          |> Enum.map(&LocalizePad.Name.normalize/1)
+
+        assert Enum.any?(names, &String.contains?(&1, noun)),
+               "#{noun} is not #{code} in #{language}"
+      end
+    end
+
+    test "name one currency each, in every form" do
+      for language <- @languages do
+        nouns = Lexicon.currency_nouns(language)
+        forms = nouns |> Map.values() |> List.flatten()
+
+        assert forms == Enum.uniq(forms)
+
+        for {code, forms} <- nouns, form <- forms do
+          assert Lexicon.currency_noun(form, language) == {:ok, code}
+        end
+      end
+    end
+  end
 end

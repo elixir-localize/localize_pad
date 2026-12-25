@@ -772,12 +772,28 @@ defmodule LocalizePad.Tokenizer do
         [keyword, token | rest |> Enum.drop(consumed) |> mark_currency_names(locale)]
 
       :error ->
+        rest = or_currency(rest, locale)
+
         [keyword | mark_currency_names(rest, locale)]
     end
   end
 
   defp mark_currency_names([token | rest], locale) do
     [token | mark_currency_names(rest, locale)]
+  end
+
+  # `pounds` is a weight and a currency, and nothing here says which is meant,
+  # so the unit keeps the currency beside it for the evaluator to choose. It is
+  # decided by the word written: `lb` is the same unit and never money.
+  defp or_currency([%Token{kind: :unit, source: source} = token | rest], locale) do
+    case Currency.resolve_name(source, locale) do
+      {:ok, code} -> [%{token | alternatives: [currency: code]} | rest]
+      :error -> [token | rest]
+    end
+  end
+
+  defp or_currency(tokens, _locale) do
+    tokens
   end
 
   defp longest_currency_name(tokens, locale) do

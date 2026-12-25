@@ -624,6 +624,115 @@ defmodule LocalizePad.Lexicon do
     ja: ["優先", "現地", "ローカル"]
   }
 
+  # What a currency is called without its country, which CLDR never says: it
+  # has `US dollar` and `British pound`, and no plain `dollar` or `pound`.
+  #
+  # Each is the currency its bare symbol already means in `LocalizePad.Currency`
+  # — `dollars` is `$` and `pounds` is `£` — with a few more that belong to one
+  # country alone. A name that could be several, such as `franc`, `peso` or
+  # `krone`, is left out, and so is one that is an ordinary word: `real`,
+  # `rand` and `mark` would turn prose into money.
+  #
+  # The first form is the noun itself, as CLDR writes it inside the full name.
+  @currency_nouns %{
+    en: %{
+      USD: ["dollar", "dollars"],
+      GBP: ["pound", "pounds", "pound sterling", "pounds sterling", "sterling"],
+      JPY: ["yen"],
+      INR: ["rupee", "rupees"],
+      RUB: ["ruble", "rubles", "rouble", "roubles"],
+      KRW: ["won"],
+      ILS: ["shekel", "shekels"],
+      TRY: ["lira", "liras"],
+      VND: ["dong"],
+      UAH: ["hryvnia", "hryvnias"],
+      NGN: ["naira", "nairas"],
+      THB: ["baht"],
+      CNY: ["yuan", "renminbi"],
+      HUF: ["forint", "forints"],
+      MYR: ["ringgit", "ringgits"],
+      PLN: ["zloty", "zlotys"]
+    },
+    de: %{
+      USD: ["dollar", "us dollar"],
+      GBP: ["pfund", "pfund sterling"],
+      JPY: ["yen"],
+      INR: ["rupie", "rupien"],
+      RUB: ["rubel"],
+      KRW: ["won"],
+      ILS: ["schekel"],
+      TRY: ["lira"],
+      VND: ["dong"],
+      UAH: ["hrywnja", "hrywen"],
+      NGN: ["naira"],
+      THB: ["baht"],
+      CNY: ["yuan", "renminbi"],
+      HUF: ["forint"],
+      MYR: ["ringgit"],
+      PLN: ["złoty"]
+    },
+    fr: %{
+      USD: ["dollar", "dollars"],
+      GBP: ["livre", "livres"],
+      JPY: ["yen", "yens"],
+      INR: ["roupie", "roupies"],
+      RUB: ["rouble", "roubles"],
+      KRW: ["won", "wons"],
+      ILS: ["shekel", "shekels"],
+      VND: ["dông", "dôngs"],
+      UAH: ["hryvnia", "hryvnias"],
+      NGN: ["naira", "nairas"],
+      THB: ["baht", "bahts"],
+      CNY: ["yuan", "yuans", "renminbi"],
+      HUF: ["forint", "forints"],
+      MYR: ["ringgit", "ringgits"],
+      PLN: ["zloty", "zlotys"]
+    },
+    es: %{
+      USD: ["dólar", "dólares"],
+      GBP: ["libra", "libras"],
+      JPY: ["yen", "yenes"],
+      INR: ["rupia", "rupias"],
+      RUB: ["rublo", "rublos"],
+      KRW: ["won", "wons"],
+      ILS: ["séquel", "séqueles"],
+      TRY: ["lira", "liras"],
+      VND: ["dong", "dongs"],
+      UAH: ["grivna", "grivnas"],
+      NGN: ["naira", "nairas"],
+      THB: ["bat", "bats"],
+      CNY: ["yuan", "yuanes", "renminbi"],
+      HUF: ["forinto", "forintos"],
+      MYR: ["ringit", "ringits"],
+      PLN: ["esloti", "eslotis"]
+    },
+    ja: %{
+      USD: ["ドル"],
+      GBP: ["ポンド"],
+      JPY: ["円"],
+      INR: ["ルピー"],
+      RUB: ["ルーブル"],
+      KRW: ["ウォン"],
+      ILS: ["シェケル"],
+      TRY: ["リラ"],
+      VND: ["ドン"],
+      UAH: ["フリヴニャ"],
+      NGN: ["ナイラ"],
+      THB: ["バーツ"],
+      CNY: ["人民元"],
+      HUF: ["フォリント"],
+      MYR: ["リンギット"],
+      PLN: ["ズウォティ"]
+    }
+  }
+
+  # Looked up with accents folded away, as every other name a reader types is.
+  @currency_codes (for {language, nouns} <- @currency_nouns, into: %{} do
+                     codes = for {code, forms} <- nouns, form <- forms, do: {form, code}
+
+                     {language, Name.folded_index(Map.new(codes))}
+                   end)
+
   # What the quantity is *for*, which is the other half of what CLDR needs to
   # pick a unit. The territory alone says an American measures length in feet;
   # the usage is what makes 1.8 m come back as `5 foot 10.87 inch` rather than
@@ -805,6 +914,63 @@ defmodule LocalizePad.Lexicon do
   end
 
   defp latin_script?(form), do: String.match?(form, ~r/[a-z]/u)
+
+  @doc """
+  The currency a bare noun such as `dollars` names by custom.
+
+  ### Arguments
+
+  * `noun` - the noun as written, in any case, with or without its accents.
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * `{:ok, code}` where `code` is an ISO 4217 code as an atom. Whether a reader
+    means their own country's instead is for `LocalizePad.Currency` to say.
+
+  * `:error` when the noun names no currency, or could name several.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.currency_noun("pounds", :en)
+      {:ok, :GBP}
+
+      iex> LocalizePad.Lexicon.currency_noun("Dolares", :es)
+      {:ok, :USD}
+
+      iex> LocalizePad.Lexicon.currency_noun("francs", :en)
+      :error
+
+  """
+  @spec currency_noun(String.t(), Locales.locale()) :: {:ok, atom()} | :error
+  def currency_noun(noun, locale \\ :en) when is_binary(noun) do
+    @currency_codes
+    |> Map.get(language(locale), @currency_codes.en)
+    |> Map.fetch(Name.fold(noun))
+  end
+
+  @doc """
+  The bare nouns for each currency that has one.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A map from an ISO 4217 code to its forms, the noun itself first.
+
+  ### Example
+
+      iex> LocalizePad.Lexicon.currency_nouns(:de)[:GBP]
+      ["pfund", "pfund sterling"]
+
+  """
+  @spec currency_nouns(Locales.locale()) :: %{atom() => [String.t()]}
+  def currency_nouns(locale \\ :en) do
+    Map.get(@currency_nouns, language(locale), @currency_nouns.en)
+  end
 
   @doc """
   The trip vocabulary for a locale.
@@ -1089,6 +1255,11 @@ defmodule LocalizePad.Lexicon do
       |> Enum.flat_map(&String.split/1),
       @trip |> Map.get(language, @trip.en) |> Map.values() |> List.flatten(),
       Map.get(@taxes, language, @taxes.en),
+      @currency_nouns
+      |> Map.get(language, @currency_nouns.en)
+      |> Map.values()
+      |> List.flatten()
+      |> Enum.flat_map(&String.split/1),
       @finance
       |> Map.get(language, @finance.en)
       |> Map.drop([:frequencies])

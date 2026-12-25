@@ -120,6 +120,11 @@ defmodule LocalizePad.Evaluator do
     Unit.new(1, name)
   end
 
+  # Anywhere but as the whole target of a conversion, it is the unit it was.
+  def eval({:unit_or_currency, unit, _code}, environment, options) do
+    eval({:unit, unit}, environment, options)
+  end
+
   def eval({:temporal, fields}, _environment, options) do
     Temporal.resolve(fields, options)
   end
@@ -215,6 +220,16 @@ defmodule LocalizePad.Evaluator do
     end
   end
 
+  # `100 USD in pounds` and `5 kg in pounds`. The word is money or a weight, and
+  # only what is being converted says which: the line may hold no more than
+  # `price in pounds`.
+  def eval({:convert, expression, {:unit_or_currency, unit, code}}, environment, options) do
+    with {:ok, value} <- eval(expression, environment, options),
+         {:ok, target} <- eval(target_for(value, unit, code), environment, options) do
+      convert(value, target, options)
+    end
+  end
+
   def eval({:convert, expression, target}, environment, options) do
     with {:ok, value} <- eval(expression, environment, options),
          {:ok, target_unit} <- eval(target, environment, options) do
@@ -240,6 +255,14 @@ defmodule LocalizePad.Evaluator do
 
   defp eval_end(fields, _value, options) do
     Temporal.resolve(fields, options)
+  end
+
+  defp target_for(%Money{}, _unit, code) do
+    {:currency, code}
+  end
+
+  defp target_for(_value, unit, _code) do
+    {:unit, unit}
   end
 
   # ── Negation ────────────────────────────────────────────────────────────
@@ -772,6 +795,11 @@ defmodule LocalizePad.Evaluator do
       {:ok, shifted} -> {:ok, shifted}
       {:error, reason} -> {:error, {:unknown_zone, name, reason}}
     end
+  end
+
+  # `100 USD in dollars` asks for what it already has, which needs no rate.
+  defp convert(%Money{currency: code} = money, {:currency, code}) do
+    {:ok, money}
   end
 
   # `10 USD in EUR`. Exchange rates are fetched by `Money.ExchangeRates`, which

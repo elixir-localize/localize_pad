@@ -110,6 +110,71 @@ defmodule LocalizePad.CurrencyConversionTest do
     end
   end
 
+  describe "a currency named without its country" do
+    defp bare(line, locale) do
+      line = line |> Sheet.new(locale: locale) |> Map.fetch!(:lines) |> List.last()
+      {:no_exchange_rate, :EUR, code} = line.error
+
+      code
+    end
+
+    test "is the one its symbol means" do
+      assert bare("100 EUR in dollars", :en) == :USD
+      assert bare("100 EUR in pounds", :en) == :GBP
+      assert bare("100 EUR in pounds sterling", :en) == :GBP
+      assert bare("100 EUR in yen", :en) == :JPY
+    end
+
+    test "unless the reader has one of their own by that name" do
+      assert bare("100 EUR in dollars", :"en-AU") == :AUD
+      assert bare("100 EUR in dollars", :"en-GB") == :USD
+      assert bare("100 EUR in rupees", "en-PK") == :PKR
+      assert bare("100 EUR in pounds", "en-EG") == :EGP
+      # `Kenyan shilling` holds the letters of `yen`, but not the word.
+      assert bare("100 EUR in yen", "en-KE") == :JPY
+    end
+
+    test "is read in each language, accents or not" do
+      assert bare("100 EUR in Pfund", :de) == :GBP
+      assert bare("100 EUR en livres", :fr) == :GBP
+      assert bare("100 EUR en dólares", :es) == :USD
+      assert bare("100 EUR en dolares", :es) == :USD
+      assert bare("100 EUR をドルに", :ja) == :USD
+      assert bare("100 EUR をポンドに", :ja) == :GBP
+    end
+
+    test "is read when the money is on another line" do
+      assert bare("price = 100 EUR\nprice in pounds", :en) == :GBP
+      assert bare("price = 100 EUR\nprice in dollars", :en) == :USD
+    end
+
+    test "leaves a pound a weight when there is no money" do
+      assert answer("5 kg in pounds", "en") == "11.023113 pounds"
+      assert answer("5 kg in Pfund", "de") == "11,023113 Pfund"
+
+      box = Sheet.new("box = 5 kg\nbox in pounds", locale: :en).lines |> List.last()
+      assert box.formatted == "11.023113 pounds"
+    end
+
+    test "never makes money of a weight's abbreviation" do
+      for line <- ["100 USD in lb", "100 USD in lbs"] do
+        [line] = Sheet.new(line, locale: :en).lines
+        assert line.error == {:cannot_convert, :USD, "pound"}
+      end
+    end
+
+    test "needs no rate for the currency the money is already in" do
+      assert answer("100 USD in dollars", "en") == "$100.00"
+      assert answer("100 GBP in pounds", "en-GB") == "£100.00"
+    end
+
+    test "is not an ordinary word that a currency happens to share" do
+      assert answer("100 EUR in real terms", "en") == "€100.00"
+      assert Currency.resolve_name("mark", :en) == :error
+      assert Currency.resolve_name("francs", :en) == :error
+    end
+  end
+
   describe "the name index is CLDR's, not ours" do
     test "every locale names every currency" do
       assert Currency.resolve_name("australian dollar", :en) == {:ok, :AUD}

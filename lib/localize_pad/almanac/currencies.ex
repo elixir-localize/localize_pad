@@ -55,6 +55,34 @@ defmodule LocalizePad.Almanac.Currencies do
   end
 
   @doc """
+  Every name CLDR has for a currency, its plural forms included.
+
+  ### Arguments
+
+  * `code` is an ISO 4217 code as an atom.
+
+  * `locale` is the locale to name it in. The default is `:en`.
+
+  ### Returns
+
+  * A list of names as CLDR writes them, which is empty for a code it has no
+    name for.
+
+  ### Example
+
+      iex> :AUD |> LocalizePad.Almanac.Currencies.names() |> Enum.sort()
+      ["Australian Dollar", "Australian dollar", "Australian dollars"]
+
+  """
+  @spec names(atom(), Locales.locale()) :: [String.t()]
+  def names(code, locale \\ :en) when is_atom(code) do
+    case Localize.Locale.get(Names.locale_id(locale), [:currencies, code]) do
+      {:ok, currency} -> written(currency)
+      {:error, _reason} -> []
+    end
+  end
+
+  @doc """
   The length of the longest name a locale can match, in characters.
 
   ### Arguments
@@ -92,10 +120,15 @@ defmodule LocalizePad.Almanac.Currencies do
   defp by_name(currencies) do
     for {code, currency} <- currencies,
         currency.tender,
-        name <- [currency.name | Map.values(currency.count || %{})],
-        is_binary(name),
+        name <- written(currency),
         into: %{} do
       {Name.normalize(name), code}
     end
+  end
+
+  defp written(currency) do
+    [currency.name | Map.values(currency.count || %{})]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.uniq()
   end
 end

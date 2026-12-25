@@ -4,7 +4,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
-* [ ] **A bare `dollars` or `pounds` is not a currency to convert to** — `100 EUR in dollars` answers `€100.00`, as though nothing had been asked, and `100 EUR in pounds` refuses because a pound is a weight. CLDR names no currency plain `dollar`, so the word needs a rule of its own: the reader's own dollar, as `$` already means, and the pound only where the line has money to convert.
+* [ ] **A bare `francs`, `pesos` or `kroner` is ignored** — `100 EUR in francs` answers `€100.00`, as though nothing had been asked, because several countries have one and nothing says which. A reader whose own currency it is should get that one, as `rupees` does, and anybody else should be asked which they mean.
 
 * [ ] **A day inside a period is not read in Japanese** — `6月の最終日` and `今月の最終日` answer five dates apiece and `2026年6月の最終日` answers 28 June, all of them the *last Sunday*: `日` is CLDR's abbreviated Sunday as well as the day unit, and the recurrence matcher reads it as the weekday. Japanese writes the phrase in the reverse order — period, `の`, position — so the pass that reads the other four locales does not reach it, and a clause for the reversed order would read `今月の最終日` alone: the scanner claims a bare `6月` on its own but not when `の` follows, carving `6月の最終日` as one unparsable run. The same span work is what `月末` and `6月末` need, so all of it belongs in one change. Confident wrong dates rather than refusals, which is what makes it the first of these to do.
 
@@ -35,6 +35,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **A currency can be named without its country** — `100 EUR in dollars`, `pounds`, `yen` and thirteen more, in five languages, and the reader's own first: `dollars` is Australian in `en-AU`. 2026-12-26.
 
 * [x] **A currency is read by its whole name** — `100 USD in British pounds`, `New Zealand dollars` and `Indian rupees` were refused because part of each name is a unit, a time zone or a calendar. `Token.runs/2` matches the name as typed. 2026-12-26.
 
