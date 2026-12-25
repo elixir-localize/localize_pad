@@ -42,7 +42,11 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **`18 uhr` in lower case answers 18** — `Calendrical.parse/2` reads `18 Uhr` and refuses `uhr` and `UHR`, so the hour is read as a number. The match on a pattern's literal text belongs in Calendrical.
 
-* [ ] **`um 18 Uhr` is refused** — `um` is read as a micrometre, the unit's symbol typed without its `µ`, so the commonest way to write an hour in German gives no answer.
+* [ ] **A time before its day is refused** — `6 PM tomorrow` and `6 PM on June 15, 2026` give no answer, where `tomorrow at 6 PM` does.
+
+* [ ] **A date and time in a named zone is refused** — `June 15 at 6 PM Sydney` answers `:not_a_clock_time`, where `6 PM Sydney` is read.
+
+* [ ] **Minutes after a spelled hour are not read** — Calendrical refuses `18 Uhr 30` and `18時30分`, and `18時半` answers 18.
 
 * [ ] **French `18h00` is not a time to Calendrical** — `Calendrical.parse("18h00", locale: :fr)` fails, as do `18 h`, `18h` and `18 h 00`, so the gate that now reads `18 Uhr` and `18時` has nothing to offer for French. CLDR's French hour-only patterns carry no literal marker either, which is why `Almanac.HourMarkers` finds none. Blocked on Calendrical or Localize parsing the form France actually writes.
 

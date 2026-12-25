@@ -48,7 +48,7 @@ defmodule LocalizePad.Tokenizer do
 
   alias LocalizePad.{Almanac, Currency, Lexicon, SalesTax, Text, Token, Units}
   alias LocalizePad.Temporal.{Scanner, Zones}
-  alias LocalizePad.Tokenizer.CalendarTarget
+  alias LocalizePad.Tokenizer.{CalendarTarget, TimeOfDay}
 
   # Multi-character operators must be tried before their single-character
   # prefixes, hence "->" and "**" first. The `u` modifier is required: without
@@ -181,6 +181,7 @@ defmodule LocalizePad.Tokenizer do
       |> join_units(locale)
       |> join_ordinals()
       |> join_day_of_month(locale)
+      |> TimeOfDay.join(lexicon_locale(locale))
       |> join_percentages()
       |> join_money(locale)
       |> mark_currencies(locale)

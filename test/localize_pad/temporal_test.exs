@@ -80,6 +80,14 @@ defmodule LocalizePad.TemporalTest do
       assert Scanner.scan("Uhr", locale: :de) == [{:text, "Uhr"}]
     end
 
+    # `18時に` was one word to the scanner and answered 18.
+    test "whatever is written after it in Japanese" do
+      assert answer("18時に", locale: :ja) == "18:00"
+      assert answer("午後6時に会議", locale: :ja) == "18:00"
+      assert answer("18:00に夕食", locale: :ja) == "18:00"
+      assert answer("3時間", locale: :ja) == "3 時間"
+    end
+
     # Which makes the spelled hour work everywhere a written one does.
     test "and the hour it yields behaves like any other" do
       assert answer("18 Uhr + 3 Stunden", locale: :de) == "21:00"
@@ -119,6 +127,42 @@ defmodule LocalizePad.TemporalTest do
 
       assert [{:temporal, fields, "10 juin 2026"}] = Scanner.scan("10 juin 2026", locale: :fr)
       assert {fields.day, fields.month} == {10, 6}
+    end
+  end
+
+  # Five words of `June 15, 2026 at 6 PM` are a date and time as well, and the
+  # line answered six in the morning.
+  describe "a date and time longer than the window" do
+    test "keeps the end of its time" do
+      assert answer("June 15, 2026 at 6 PM") == "Jun 15, 2026, 6:00\u202FPM"
+      assert answer("June 15, 2026 at 6:30 p.m.") == "Jun 15, 2026, 6:30\u202FPM"
+      assert answer("15. Juni 2026 6 Uhr abends", locale: :de) == "15.06.2026, 18:00"
+    end
+
+    test "and takes nothing else" do
+      assert answer("June 15, 2026 at 18:00 dinner") == "Jun 15, 2026, 6:00\u202FPM"
+
+      assert [{:temporal, _fields, "June 15, 2026 at 18:00"}, {:text, " dinner"}] =
+               Scanner.scan("June 15, 2026 at 18:00 dinner", locale: :en)
+    end
+  end
+
+  describe "a span between two times on given days" do
+    # The times were dropped, so this answered `1 day` and the next `0 seconds`.
+    test "is measured to the time" do
+      assert answer("June 15 at 18:00 to June 16 at 9:00") == "15 hours"
+      assert answer("June 15 at 9:00 to June 15 at 17:00") == "8 hours"
+      assert answer("today at 6 PM to tomorrow at 9 AM") == "15 hours"
+    end
+
+    test "ends on the same day when only a time ends it, or on the next" do
+      assert answer("tomorrow at 9:00 to 17:00") == "8 hours"
+      assert answer("tomorrow at 22:00 to 6:00") == "8 hours"
+      assert answer("heute um 9 Uhr bis 17 Uhr", locale: :de) == "8 Stunden"
+    end
+
+    test "counts days when one end has no time" do
+      assert answer("June 15 at 18:00 to June 17") == "2 days"
     end
   end
 

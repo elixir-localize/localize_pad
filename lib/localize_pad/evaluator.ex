@@ -246,6 +246,18 @@ defmodule LocalizePad.Evaluator do
   # alike. Anything else — a number, a unit, a zone — is no span and the far
   # end is resolved on its own terms, which is also what keeps an ordinary
   # conversion to a date reading as it always did.
+  #
+  # `tomorrow at 9:00 to 17:00` ends on the day it starts, or on the next where
+  # the clock has gone round, as `22:00 to 6:00` does.
+  defp eval_end(%{hour: _hour} = time, %Tempo{} = value, options)
+       when not is_map_key(time, :day) do
+    if is_nil(Tempo.hour(value)) or is_nil(Tempo.day(value)) do
+      Temporal.resolve(time, options)
+    else
+      time_after(time, value, options)
+    end
+  end
+
   defp eval_end(fields, %Tempo{} = value, options) do
     case Tempo.to_date(value) do
       {:ok, start} -> Temporal.resolve_end(fields, start, options)
@@ -255,6 +267,22 @@ defmodule LocalizePad.Evaluator do
 
   defp eval_end(fields, _value, options) do
     Temporal.resolve(fields, options)
+  end
+
+  defp time_after(time, value, options) do
+    with {:ok, start} <- Tempo.to_naive_datetime(value),
+         {:ok, finish} <- Temporal.resolve(on(time, start), options),
+         {:ok, at} <- Tempo.to_naive_datetime(finish) do
+      if NaiveDateTime.before?(at, start) do
+        Temporal.resolve(on(time, NaiveDateTime.add(start, 1, :day)), options)
+      else
+        {:ok, finish}
+      end
+    end
+  end
+
+  defp on(time, day) do
+    Map.merge(time, %{year: day.year, month: day.month, day: day.day})
   end
 
   defp target_for(%Money{}, _unit, code) do
@@ -305,8 +333,11 @@ defmodule LocalizePad.Evaluator do
   # into calendar components and renders them in the sheet's locale — "26
   # days", "26 Tage". Seconds are the right internal answer and the wrong thing
   # to show someone.
+  #
+  # Two ends that both give a time are measured to it. Where only one does, the
+  # days are counted and the time is no part of them.
   defp combine(:sub, %Tempo{} = left, %Tempo{} = right, options) do
-    case {Tempo.to_date(left), Tempo.to_date(right)} do
+    case span_ends(left, right) do
       {{:ok, from}, {:ok, to}} ->
         span(Localize.Duration.new(from, to), from, to)
 
@@ -635,6 +666,14 @@ defmodule LocalizePad.Evaluator do
 
   defp span(result, _from, _to) do
     result
+  end
+
+  defp span_ends(left, right) do
+    if is_nil(Tempo.hour(left)) or is_nil(Tempo.hour(right)) do
+      {Tempo.to_date(left), Tempo.to_date(right)}
+    else
+      {Tempo.to_naive_datetime(left), Tempo.to_naive_datetime(right)}
+    end
   end
 
   defp span_reason(%{calendar: calendar}, %{calendar: other}) when calendar != other do

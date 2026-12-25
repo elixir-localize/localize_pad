@@ -46,6 +46,9 @@ defmodule LocalizePad.Temporal.Scanner do
   # another parse attempt at every starting position in every line.
   @maximum_window 5
 
+  # The most words that finish a time: `Uhr abends`.
+  @time_words 2
+
   @clock_time ~r/\d\s*:\s*\d/u
   @day_period ~r/\d\s*(am|pm|a\.m\.|p\.m\.)\b/iu
   @quarter ~r/\bq[1-4]\b/iu
@@ -105,7 +108,11 @@ defmodule LocalizePad.Temporal.Scanner do
   # An era date loses nothing by it. The candidate is `8年7月3日`, `令和` is
   # left as the word before it, and `claim/4` widens the window back across
   # the two — which is how the era reaches `parse_era/3` at all.
-  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日/u
+  #
+  # A time is carved out as well, since `18時に` is otherwise one word that no
+  # parser reads, and the line answered 18. `3時間` is three hours, and `18時半`
+  # is half past, which would lose its half.
+  @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日|(?:午[前後]\s*)?\d+\s*時(?:\s*\d+\s*分)?(?![\d間半])|(?<=[\p{Han}\p{Hiragana}\p{Katakana}])\d+:\d+|\d+:\d+(?=[\p{Han}\p{Hiragana}\p{Katakana}])/u
 
   @type segment :: {:text, String.t()} | {:temporal, map(), String.t()}
 
@@ -172,10 +179,46 @@ defmodule LocalizePad.Temporal.Scanner do
     available = min(@maximum_window, length(words))
 
     if starts_temporal?(window_source(text, words, 1), locale) do
-      widest_match(text, words, locale, available)
+      text
+      |> widest_match(words, locale, available)
+      |> whole_time(text, words, locale)
     else
       :error
     end
+  end
+
+  # `June 15, 2026 at 6 PM` is six words, and the first five are a date and
+  # time too: six in the morning. So a match that fills the window and ends in
+  # a time is tried again with the words after it, as few of them as could
+  # finish the time. A word taken for a time zone is not the end of a time.
+  defp whole_time(
+         {:ok, %{hour: _hour} = fields, _source, @maximum_window} = match,
+         text,
+         words,
+         locale
+       ) do
+    available = min(@maximum_window + @time_words, length(words))
+
+    available..(@maximum_window + 1)//-1
+    |> Enum.find_value(match, fn window ->
+      text
+      |> window_match(words, locale, window)
+      |> same_zone(fields)
+    end)
+  end
+
+  defp whole_time(match, _text, _words, _locale) do
+    match
+  end
+
+  defp same_zone({:ok, %{hour: _hour} = longer, _source, _window} = match, fields) do
+    if longer[:time_zone] == fields[:time_zone] do
+      match
+    end
+  end
+
+  defp same_zone(_no_match, _fields) do
+    nil
   end
 
   # A date may *contain* a month name without beginning with one, and the shape

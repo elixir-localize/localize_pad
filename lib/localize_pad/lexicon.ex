@@ -682,6 +682,16 @@ defmodule LocalizePad.Lexicon do
     ja: ["優先", "現地", "ローカル"]
   }
 
+  # What stands between a day and the time on it: `tomorrow at 6 PM`, `morgen um
+  # 18 Uhr`, `mañana a las 18:00`.
+  @at %{
+    en: ["at"],
+    de: ["um"],
+    fr: ["à"],
+    es: ["a las", "a la"],
+    ja: ["の"]
+  }
+
   # What may stand between a date and the calendar it is asked for in, where a
   # conversion word does not: `im jüdischen Kalender`, `au calendrier hébreu`.
   # An article after a conversion word is here too. A calendar's name has to
@@ -2040,6 +2050,33 @@ defmodule LocalizePad.Lexicon do
   @spec preference?(String.t(), Locales.locale()) :: boolean()
   def preference?(word, locale \\ :en) when is_binary(word) do
     String.downcase(word) in Map.get(@preferences, language(locale), @preferences.en)
+  end
+
+  @doc """
+  The words that stand between a day and the time on it.
+
+  ### Arguments
+
+  * `locale` - the locale whose vocabulary to read.
+
+  ### Returns
+
+  * A list of phrases, each a list of words.
+
+  ### Examples
+
+      iex> LocalizePad.Lexicon.at(:de)
+      [["um"]]
+
+      iex> LocalizePad.Lexicon.at(:es)
+      [["a", "las"], ["a", "la"]]
+
+  """
+  @spec at(Locales.locale()) :: [[String.t()]]
+  def at(locale \\ :en) do
+    @at
+    |> Map.get(language(locale), @at.en)
+    |> Enum.map(&String.split/1)
   end
 
   @doc """

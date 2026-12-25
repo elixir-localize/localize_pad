@@ -52,6 +52,7 @@ defmodule LocalizePad.Temporal do
 
   * `fields` - the map from `Calendrical.parse/2` with `as: :map`, a
     `{:deictic, moment}` tuple naming a day or a period relative to today, or
+    a `{:at, day, time}` tuple giving one of those a time of day, or
     a `{:period_day, {period, offset}, day}` tuple naming a day at a position
     inside such a period.
 
@@ -98,10 +99,22 @@ defmodule LocalizePad.Temporal do
   @spec resolve(
           fields()
           | {:deictic, LocalizePad.Lexicon.deictic()}
-          | {:period_day, {LocalizePad.Lexicon.period(), integer()}, integer()},
+          | {:period_day, {LocalizePad.Lexicon.period(), integer()}, integer()}
+          | {:at, day :: tuple(), time :: fields()},
           keyword()
         ) :: {:ok, Tempo.t()} | {:error, term()}
   def resolve(fields, options \\ [])
+
+  # `tomorrow at 6 PM`: the day has to be found before the time can be put on
+  # it, and what is left then is a date and time like any other.
+  def resolve({:at, day, time}, options) when is_map(time) do
+    with {:ok, tempo} <- resolve(day, options),
+         {:ok, date} <- Tempo.to_date(tempo) do
+      time
+      |> Map.merge(%{year: date.year, month: date.month, day: date.day})
+      |> resolve(options)
+    end
+  end
 
   # `last day of the month`, `first of this year`, `letzter Tag des Quartals`:
   # a day at a position inside a period rather than a period on its own. The
