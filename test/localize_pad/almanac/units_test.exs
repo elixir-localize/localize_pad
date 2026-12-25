@@ -160,6 +160,35 @@ defmodule LocalizePad.Almanac.UnitsTest do
     assert Units.resolve("semaines", "fr-CA") == {:ok, "week"}
   end
 
+  describe "English" do
+    test "is read in both its spellings" do
+      for locale <- [:en, :"en-GB"], name <- ["square meters", "square metres"] do
+        assert Units.resolve(name, locale) == {:ok, "square-meter"}
+      end
+    end
+
+    test "keeps a word that means two things to its own country" do
+      assert Units.resolve("gallons", :en) == {:ok, "gallon"}
+      assert Units.resolve("gallons", :"en-GB") == {:ok, "gallon-imperial"}
+    end
+  end
+
+  test "a name written around its number is not kept" do
+    assert Units.resolve("beaufort 1", :en) == :error
+    assert Units.resolve("大さじ 1", :ja) == :error
+    # Here the number is the unit's own.
+    assert Units.resolve("liters per 100 kilometers", :en) == {:ok, "liter-per-100-kilometer"}
+  end
+
+  test "whatever is in it, a word can be asked whether it opens a longer name" do
+    assert Units.opens?("平方", :ja)
+    refute Units.opens?("Frühstück", :de)
+
+    for word <- ["", " ", "3", "-", <<255, 254>>] do
+      refute Units.opens?(word, :de)
+    end
+  end
+
   test "text that names no unit is refused, whatever is in it" do
     for name <- ["", " ", "Abendessen", <<255, 254>>, String.duplicate("a", 5000)] do
       assert Units.resolve(name, :de) == :error

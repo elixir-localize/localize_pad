@@ -24,6 +24,13 @@ defmodule LocalizePad.Almanac.Units do
   names nobody writes, so only the prefixes people use are asked for, against
   the units people prefix.
 
+  ## Two spellings of English
+
+  CLDR spells a unit one way per locale, so `en` has only `square meters` and
+  `en-GB` only `square metres`. A reader of either may write both, so every
+  English locale reads its own names first and then the others'. The order
+  matters: `gallons` is the imperial one in `en-GB` and the American in `en`.
+
   ## What is not CLDR's
 
   German's cases and Japanese's other spellings of `か月` are derived here from
@@ -44,6 +51,13 @@ defmodule LocalizePad.Almanac.Units do
   # The counter `ka`, as Japanese writes it in front of 月 for a month. See
   # `inflections/2`.
   @month_counters ~w(ヶ ヵ カ ケ 箇)
+
+  # What a longer name opens with: its first word, or its first character in a
+  # script that does not put spaces between them. See `opens?/2`.
+  @opening ~r/^(?:[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]|[\p{L}\p{M}]+)/u
+
+  # The two spellings of English. See the moduledoc.
+  @english [:en, :"en-GB"]
 
   # A name German attaches its long genitive `-es` to. See `inflections/2`.
   @consonant_final ~r/[^aeiouäöüy]$/u
@@ -91,10 +105,98 @@ defmodule LocalizePad.Almanac.Units do
     Names.resolve(__MODULE__, name, locale)
   end
 
+  @doc """
+  Whether a word can open a name that goes on past it.
+
+  Few words can, so asking this first spares the search for a longer name at
+  every word of a line. `square` opens `square meters`, and `breakfast`
+  nothing.
+
+  ### Arguments
+
+  * `word` is the word as written, in any case, with or without its accents.
+
+  * `locale` is the locale it is written in. The default is `:en`.
+
+  ### Returns
+
+  * `true` or `false`.
+
+  ### Examples
+
+      iex> LocalizePad.Almanac.Units.opens?("square")
+      true
+
+      iex> LocalizePad.Almanac.Units.opens?("breakfast")
+      false
+
+  """
+  @spec opens?(String.t(), Locales.locale()) :: boolean()
+  def opens?(word, locale \\ :en) when is_binary(word) do
+    locale_id = Names.locale_id(locale)
+    :ok = Table.ensure(__MODULE__, locale_id)
+
+    match?({:ok, true}, Table.lookup(__MODULE__, locale_id, {:opening, opening(Name.fold(word))}))
+  end
+
+  @doc """
+  The length of the longest name a locale can match, in characters.
+
+  ### Arguments
+
+  * `locale` is the locale the name is written in. The default is `:en`.
+
+  ### Returns
+
+  * An integer.
+
+  ### Example
+
+      iex> LocalizePad.Almanac.Units.maximum_length(:en) >= String.length("square kilometers")
+      true
+
+  """
+  @spec maximum_length(Locales.locale()) :: non_neg_integer()
+  def maximum_length(locale \\ :en) do
+    Names.maximum_length(__MODULE__, locale)
+  end
+
   @doc false
   @impl Table
   def rows(locale_id) do
-    Names.rows([units(locale_id)])
+    layers =
+      locale_id
+      |> read_in()
+      |> Enum.map(&units/1)
+
+    openings(layers) ++ Names.rows(layers)
+  end
+
+  defp openings(layers) do
+    for layer <- layers,
+        name <- Map.keys(layer),
+        folded = Name.fold(name),
+        opening = opening(folded),
+        opening not in ["", folded],
+        uniq: true do
+      {{:opening, opening}, true}
+    end
+  end
+
+  # Text that starts with neither a letter nor a character opens nothing.
+  defp opening(folded) do
+    case String.valid?(folded) and Regex.run(@opening, folded) do
+      [opening] -> opening
+      _none -> ""
+    end
+  end
+
+  defp read_in(locale_id) do
+    if language(locale_id) == :en do
+      Enum.uniq([locale_id | @english])
+    else
+      [locale_id]
+    end
   end
 
   # Names collide: `week` and `week-person` are both `Wochen` in German. The
@@ -247,7 +349,22 @@ defmodule LocalizePad.Almanac.Units do
     with {:ok, quantity} <- Localize.Unit.new(1, unit),
          {:ok, formatted} <- Localize.Unit.to_string(quantity, locale: locale),
          {:ok, one} <- Localize.Number.to_string(1, locale: locale) do
-      {:ok, formatted |> String.replace_prefix(one, "") |> String.trim()}
+      without_number(formatted, one)
+    end
+  end
+
+  # Some names are written around their number — Japanese's `時速 1 キロメートル`,
+  # and `Beaufort 1` — and what is left of those is not a name.
+  defp without_number(formatted, one) do
+    cond do
+      String.starts_with?(formatted, one) ->
+        {:ok, formatted |> String.replace_prefix(one, "") |> String.trim()}
+
+      one in String.split(formatted) ->
+        :error
+
+      true ->
+        {:ok, formatted}
     end
   end
 end

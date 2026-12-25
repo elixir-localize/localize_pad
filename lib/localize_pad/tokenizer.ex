@@ -177,6 +177,7 @@ defmodule LocalizePad.Tokenizer do
       |> Scanner.scan(locale: locale)
       |> place_chunks(locale)
       |> join_line_references()
+      |> join_units(locale)
       |> join_ordinals()
       |> join_day_of_month(locale)
       |> join_percentages()
@@ -360,6 +361,66 @@ defmodule LocalizePad.Tokenizer do
 
   defp join_line_references([token | rest]), do: [token | join_line_references(rest)]
   defp join_line_references([]), do: []
+
+  # `3 mètres carrés` is square metres, and `mètres` alone is a unit too, so a
+  # name read one word at a time converted an area as though it were a length.
+  # The whole name outranks its parts, so the longest run of the line's own
+  # text that is a unit is one token. Matching text also finds the names that
+  # Japanese writes without spaces and its dictionary splits, `平方フィート`
+  # among them.
+  #
+  # It runs before anything can claim a part: `100` in `litres aux 100 km` is
+  # a number, and `par` in `mètres par seconde` an operator.
+  defp join_units([], _locale), do: []
+
+  defp join_units([token | rest] = tokens, locale) do
+    case longest_unit(tokens, locale) do
+      {:ok, unit, source, consumed} ->
+        joined = Token.covering(Token.new(:unit, unit, source), Enum.take(tokens, consumed))
+
+        [joined | tokens |> Enum.drop(consumed) |> join_units(locale)]
+
+      :error ->
+        [token | join_units(rest, locale)]
+    end
+  end
+
+  # A name begins with a word. CLDR's list has parts of names in it, such as
+  # `of glucose`, and one of those would take the `of` out of `10% of glucose`.
+  #
+  # The reader's own language is asked first, and then English, which reads on
+  # every sheet as its abbreviations do.
+  defp longest_unit([%Token{kind: kind, source: source} | _rest] = tokens, locale)
+       when kind in [:word, :unit] do
+    Enum.find_value([locale, :en], :error, fn language ->
+      if Almanac.Units.opens?(source, language) do
+        longest_unit_in(tokens, language)
+      end
+    end)
+  end
+
+  defp longest_unit(_tokens, _locale) do
+    :error
+  end
+
+  defp longest_unit_in(tokens, language) do
+    tokens
+    |> Token.runs(Almanac.Units.maximum_length(language))
+    |> Enum.find_value(&unit_named(&1, language))
+  end
+
+  # One token has been classified already, by rules a whole name does not need:
+  # `nights` is prose until its line converts something.
+  defp unit_named({_source, 1}, _language) do
+    nil
+  end
+
+  defp unit_named({source, count}, language) do
+    case Almanac.Units.resolve(source, language) do
+      {:ok, unit} -> {:ok, unit, source, count}
+      :error -> nil
+    end
+  end
 
   # `4th` reaches here as the number 4 and a stray `th`, because the number
   # scanner takes the digits and leaves the suffix behind. Ordinals matter for

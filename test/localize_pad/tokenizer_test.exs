@@ -531,4 +531,55 @@ defmodule LocalizePad.TokenizerTest do
       assert kinds("every 2 weeks") == [word: "every", number: 2, unit: "week"]
     end
   end
+
+  describe "a unit named in several words" do
+    defp converted(line, locale) do
+      line = line |> LocalizePad.Sheet.new(locale: locale) |> Map.fetch!(:lines) |> List.last()
+
+      line.formatted
+    end
+
+    test "is one token that covers all of it" do
+      {:ok, [_three, unit]} = Tokenizer.tokenize("3 square meters", locale: :en)
+
+      assert {unit.kind, unit.value, unit.source} == {:unit, "square-meter", "square meters"}
+      assert {unit.start, unit.length} == {2, 13}
+    end
+
+    test "is not the unit its first word names" do
+      assert converted("3 mètres carrés en pieds carrés", :fr) == "32,291731\u00A0pieds carrés"
+      assert converted("3 millas náuticas en kilómetros", :es) == "5,556 kilómetros"
+      assert converted("2 cups imperial in milliliters", :en) == "568.26125 milliliters"
+      assert converted("35 degrees Celsius in Fahrenheit", :en) == "95 degrees Fahrenheit"
+    end
+
+    test "is read when Japanese writes it without a space" do
+      assert converted("3 平方フィートを平方メートルで", :ja) == "0.278709 平方メートル"
+      assert converted("100キロメートル毎時をマイル毎時で", :ja) == "時速 62.137119 マイル"
+    end
+
+    test "is read in either spelling of English, and in English on any sheet" do
+      for locale <- [:en, :"en-GB", :"en-AU"], line <- ["3 square meters", "3 square metres"] do
+        assert converted(line <> " in square feet", locale) == "32.291731 square feet"
+      end
+
+      assert converted("3 square meters in square feet", :de) == "32,291731 Quadratfuß"
+    end
+
+    test "may hold a number or an operator word" do
+      assert converted("7 litres aux 100 km", :fr) == "7 litres aux 100 km"
+      assert converted("60 miles per hour * 2 hours", :en) == "120 miles"
+      assert converted("100 EUR per square metre * 20 square metres", :en) == "€2,000.00"
+    end
+
+    test "gives way to a variable of the same name" do
+      assert converted("square feet = 120\nsquare feet * 2", :en) == "240"
+    end
+
+    test "does not begin with an operator word" do
+      {:ok, tokens} = Tokenizer.tokenize("10% of glucose", locale: :en)
+
+      assert Enum.any?(tokens, &(&1.kind == :keyword and &1.value == :of))
+    end
+  end
 end
