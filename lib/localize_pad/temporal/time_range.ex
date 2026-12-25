@@ -27,11 +27,12 @@ defmodule LocalizePad.Temporal.TimeRange do
   alias LocalizePad.{Lexicon, Locales, Units}
 
   # An hour, its minutes, and the word after it. `時間` is a length of time and
-  # `時半` is half past, so neither is the word for an hour.
-  @time "(午[前後])?\\s?([0-9]{1,2})((?::[0-9]{2}){0,2})(?![\\p{N}:]|[.,]\\d)(?:\\s?([ap]\\.?\\s?m\\b\\.?|時(?![\\d間半])|\\p{L}+))?"
+  # `時半` is half past, so neither is the word for an hour. A comma belongs to a
+  # number, `9,5`, unless it is between two times, `12:00,13:00`.
+  @time "(午[前後])?\\s?([0-9]{1,2})((?::[0-9]{2}){0,2})(?![\\p{N}:]|[.,]\\d(?!\\d?:\\d))(?:\\s?([ap]\\.?\\s?m\\b\\.?|時(?![\\d間半])|\\p{L}+))?"
 
   @range Regex.compile!(
-           "(?<![\\p{N}:.,])#{@time}(\\s*[-–—−~〜～]\\s*|\\s+\\p{L}+\\s+)(?=#{@time})",
+           "(?<![\\p{N}:.])(?<!(?<!:\\d\\d),)#{@time}(\\s*[-–—−~〜～]\\s*|\\s+\\p{L}+\\s+)(?=#{@time})",
            "iu"
          )
 

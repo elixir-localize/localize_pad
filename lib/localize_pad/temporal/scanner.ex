@@ -115,6 +115,15 @@ defmodule LocalizePad.Temporal.Scanner do
   # is half past, which would lose its half.
   @date_cjk_span ~r/\d+\s*年\s*\d+\s*月\s*\d+\s*日|\d+\s*月\s*\d+\s*日|(?:午[前後]\s*)?\d+\s*時(?:\s*\d+\s*分)?(?![\d間半])|(?<=[\p{Han}\p{Hiragana}\p{Katakana}])\d+:\d+|\d+:\d+(?=[\p{Han}\p{Hiragana}\p{Katakana}])/u
 
+  # A bracket, or the comma of `9:00,17:00`. One with a space after it may be
+  # part of a date, `June 15, 2026`.
+  @breaks ~r/[()（）]|(?<=:\d\d),(?=\d{1,2}:\d)/u
+
+  # What a word may open or close with and still begin or end a date: a quote,
+  # a square bracket, or the punctuation of the sentence it is in.
+  @opening ~r/^["'“”‘’«„\[{¿¡]+/u
+  @closing ~r/["'“”‘’»\]},;:!?…]+$/u
+
   # An abbreviation at the end of a time, `18 Uhr EST`.
   @closing_abbreviation ~r/[A-Z]{2,5}$/
 
@@ -167,17 +176,22 @@ defmodule LocalizePad.Temporal.Scanner do
     |> merge_text(text)
   end
 
-  # No date or time reaches across what joins a range, nor across an hour the
-  # range has read already, so the text on either side of each is read on its
-  # own.
+  # No date or time reaches across what joins a range, an hour the range has
+  # read already, or a bracket, so the text on either side of each is read on
+  # its own.
   defp stretches(text, ranges) do
     hours =
       Enum.map(ranges.hours, fn {:temporal, _fields, _source, start, finish} ->
         {start, finish - start}
       end)
 
-    ranges.between
-    |> Enum.concat(hours)
+    breaks =
+      @breaks
+      |> Regex.scan(text, return: :index)
+      |> Enum.map(fn [span] -> span end)
+
+    [ranges.between, hours, breaks]
+    |> Enum.concat()
     |> Enum.sort()
     |> gaps(byte_size(text))
   end
@@ -288,8 +302,34 @@ defmodule LocalizePad.Temporal.Scanner do
   end
 
   defp window_match(text, words, locale, window) do
-    source = window_source(text, words, window)
+    text
+    |> window_source(words, window)
+    |> without_punctuation()
+    |> Enum.find_value(&source_match(&1, locale, window))
+  end
 
+  # `at 5pm. Call Bob` ends a sentence where `5 p.m.` ends an abbreviation, so
+  # a full stop is first read as part of the time and then left off it.
+  defp without_punctuation(source) do
+    source = close(source)
+
+    if String.ends_with?(source, ".") do
+      [source, source |> String.trim_trailing(".") |> close()]
+    else
+      [source]
+    end
+  end
+
+  # `2026-06-15T18:00[Europe/Paris]` closes a bracket of its own.
+  defp close(source) do
+    if String.contains?(source, "[") do
+      source
+    else
+      Regex.replace(@closing, source, "")
+    end
+  end
+
+  defp source_match(source, locale, window) do
     if not spans_an_operator?(source) and temporal_shape?(source, locale) do
       source
       |> parse(locale)
@@ -477,8 +517,15 @@ defmodule LocalizePad.Temporal.Scanner do
   defp whitespace_spans(text, {start, length}) when length > 0 do
     ~r/\S+/u
     |> Regex.scan(binary_part(text, start, length), return: :index)
-    |> Enum.map(fn [{offset, size}] -> {start + offset, size} end)
+    |> Enum.map(fn [{offset, size}] -> after_opening(text, {start + offset, size}) end)
   end
 
   defp whitespace_spans(_text, _empty), do: []
+
+  defp after_opening(text, {start, length} = span) do
+    case Regex.run(@opening, binary_part(text, start, length), return: :index) do
+      [{0, opening}] when opening < length -> {start + opening, length - opening}
+      _no_opening -> span
+    end
+  end
 end

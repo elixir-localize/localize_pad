@@ -42,7 +42,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A time before its day is refused** — `6 PM tomorrow` and `6 PM on June 15, 2026` give no answer, where `tomorrow at 6 PM` does.
 
-* [ ] **A bracket or comma beside a time hides it** — `(5pm)` answers 5, `(9:00-17:00)` has no answer, and nor has `9:00-17:00, 18:00-20:00`.
+* [ ] **An operator with no space beside a time hides it** — `5pm*2` answers 10 and `5pm+1 hour` has no answer, where `5pm + 1 hour` has.
+
+* [ ] **Hours cannot be multiplied by a rate of pay** — `8 hours * $20/hour` has no answer, and nor has `(9am-5pm) * $20/hour`.
 
 * [ ] **A day before `from` is not joined to the range** — `tomorrow from 9:00 to 17:00` and `morgen von 9 bis 17 Uhr` have no answer, where `tomorrow 9:00-17:00` has.
 
@@ -59,6 +61,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **Punctuation beside a time or date is not part of it** — `(5pm)` and `5pm.` answered 5 and `(2026-06-15)` 2,005. `9:00-12:00, 13:00-17:00` adds the two, `6pm (Sydney)` is `6pm Sydney`, and `(9am-5pm) * 5` is 40 hours. 2026-12-26.
 
 * [x] **A bare hour is read in a range** — `9-5pm` answered 4 and `9-17 Uhr` -8. A number is an hour where the other end is a time, and `2:30-5pm` starts in the afternoon. `5 p.m.` answered 5 and is now a time. 2026-12-26.
 

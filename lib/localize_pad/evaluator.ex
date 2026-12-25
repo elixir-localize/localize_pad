@@ -41,6 +41,10 @@ defmodule LocalizePad.Evaluator do
   # A time in a place, on the day the sheet is read or on one it names.
   defguardp is_zoned(value) when is_struct(value, DateTime) or is_struct(value, Moment)
 
+  # What a length of time can be multiplied by.
+  defguardp is_factor(value)
+            when is_number(value) or is_struct(value, Rate) or is_struct(value, Percentage)
+
   # Two times, at least one of them in a place.
   defguardp is_between_zones(from, to)
             when (is_zoned(from) and (is_zoned(to) or is_struct(to, Tempo))) or
@@ -662,6 +666,43 @@ defmodule LocalizePad.Evaluator do
 
   defp apply_operator(:mul, %Zones{name: zone}, %Window{} = window) do
     Window.in_zone(window, zone)
+  end
+
+  # In a sum a window is the time it lasts: `(9am-5pm) * 5`, and the lunch hour
+  # taken from a day.
+  defp apply_operator(operator, %Window{} = left, %Window{} = right)
+       when operator in [:add, :sub] do
+    with {:ok, left} <- Window.length(left),
+         {:ok, right} <- Window.length(right) do
+      apply_operator(operator, left, right)
+    end
+  end
+
+  defp apply_operator(operator, %Window{} = window, %Unit{} = unit)
+       when operator in [:add, :sub] do
+    with {:ok, length} <- Window.length(window) do
+      apply_operator(operator, length, unit)
+    end
+  end
+
+  defp apply_operator(operator, %Unit{} = unit, %Window{} = window)
+       when operator in [:add, :sub] do
+    with {:ok, length} <- Window.length(window) do
+      apply_operator(operator, unit, length)
+    end
+  end
+
+  defp apply_operator(operator, %Window{} = window, factor)
+       when operator in [:mul, :div] and is_factor(factor) do
+    with {:ok, length} <- Window.length(window) do
+      apply_operator(operator, length, factor)
+    end
+  end
+
+  defp apply_operator(:mul, factor, %Window{} = window) when is_factor(factor) do
+    with {:ok, length} <- Window.length(window) do
+      apply_operator(:mul, factor, length)
+    end
   end
 
   # ── Zones ───────────────────────────────────────────────────────────────

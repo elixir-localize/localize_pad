@@ -61,6 +61,8 @@ defmodule LocalizePad.Parser do
     # Loosest of all, so both operands are complete spans:
     # `9am to 5pm London and 9am to 5pm New York`.
     intersect: {1, 2},
+    # `9:00-12:00, 13:00-17:00`, where the comma lists the spans.
+    list: {1, 2},
     to: {3, 4},
     plus: {5, 6},
     minus: {5, 6},
@@ -90,6 +92,7 @@ defmodule LocalizePad.Parser do
   @prefix_binding_power 11
 
   @operator_nodes %{
+    list: :add,
     plus: :add,
     minus: :sub,
     times: :mul,

@@ -197,6 +197,42 @@ defmodule LocalizePad.Temporal.Window do
   end
 
   @doc """
+  The window's length as a quantity of hours, to add and multiply.
+
+  ### Arguments
+
+  * `window` - the window to measure.
+
+  ### Returns
+
+  * `{:ok, unit}`, or `{:error, reason}`.
+
+  ### Examples
+
+      iex> {:ok, window} =
+      ...>   LocalizePad.Temporal.Window.new(~T[09:00:00], ~T[17:30:00], date: ~D[2026-06-15])
+      iex> {:ok, length} = LocalizePad.Temporal.Window.length(window)
+      iex> {length.value, length.name}
+      {8.5, "hour"}
+
+  """
+  @spec length(t()) :: {:ok, Localize.Unit.t()} | {:error, term()}
+  def length(%__MODULE__{} = window) do
+    window
+    |> hours()
+    |> whole()
+    |> Localize.Unit.new("hour")
+  end
+
+  defp whole(hours) do
+    if hours == trunc(hours) do
+      trunc(hours)
+    else
+      hours
+    end
+  end
+
+  @doc """
   Formats a window as its length, in the given locale.
 
   ### Arguments

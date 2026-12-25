@@ -6,7 +6,7 @@ defmodule LocalizePad.Tokenizer.TimeOfDay do
   # The scanner reads `June 15 at 6 PM` as one date, but only where the parser
   # knows the whole phrase. It does not know `morgen`, which is the lexicon's,
   # nor `um 18 Uhr` after a date. So a date and the time that follows it, with
-  # that word or nothing between them, are joined here.
+  # that word, a comma or nothing between them, are joined here.
   #
   # German's word is also what people type for `µm`, so `um` is a unit only
   # after a number or where one is asked for: `5 um`, `10 mm in um`.
@@ -79,7 +79,7 @@ defmodule LocalizePad.Tokenizer.TimeOfDay do
   # How many tokens it takes to reach the end of the time a day is given.
   defp time_after(token, rest, phrases) do
     if day?(token) do
-      Enum.find_value([[] | phrases], :error, &time_after_phrase(rest, &1))
+      Enum.find_value([[], [","] | phrases], :error, &time_after_phrase(rest, &1))
     else
       :error
     end

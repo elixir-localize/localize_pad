@@ -48,7 +48,7 @@ defmodule LocalizePad.Tokenizer do
 
   alias LocalizePad.{Almanac, Currency, Lexicon, SalesTax, Text, Token, Units}
   alias LocalizePad.Temporal.{Scanner, TimeRange, Zones}
-  alias LocalizePad.Tokenizer.{CalendarTarget, TimeOfDay}
+  alias LocalizePad.Tokenizer.{CalendarTarget, Punctuation, TimeOfDay}
 
   # Multi-character operators must be tried before their single-character
   # prefixes, hence "->" and "**" first. The `u` modifier is required: without
@@ -193,6 +193,7 @@ defmodule LocalizePad.Tokenizer do
       # Taxes first: British English also reads `GST` as Gulf Standard Time.
       |> join_taxes(locale)
       |> join_zones(locale)
+      |> Punctuation.join()
       |> CalendarTarget.mark(locale, lexicon_locale(locale))
       |> mark_currency_names(locale)
       |> mark_preferences(locale)
