@@ -4,6 +4,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
+* [ ] **A unit named in several words is read as its first word** — `3 mètres carrés en pieds carrés` answers `9,84252 pieds`, an area converted as a length, and `3 millas náuticas` are land miles; English refuses `3 square meters`. `Almanac.Units` has the names, and only the tokenizer, which asks one word at a time, cannot reach them. `Token.runs/2` is how the currency names do it.
+
+* [ ] **`2 días en horas` is read as a trip** — it refuses with `:no_trip`, because `días` is a stay and `en` puts it somewhere. A stay followed by a unit is a conversion.
+
 * [ ] **A bare `francs`, `pesos` or `kroner` is ignored** — `100 EUR in francs` answers `€100.00`, as though nothing had been asked, because several countries have one and nothing says which. A reader whose own currency it is should get that one, as `rupees` does, and anybody else should be asked which they mean.
 
 * [ ] **A day inside a period is not read in Japanese** — `6月の最終日` and `今月の最終日` answer five dates apiece and `2026年6月の最終日` answers 28 June, all of them the *last Sunday*: `日` is CLDR's abbreviated Sunday as well as the day unit, and the recurrence matcher reads it as the weekday. Japanese writes the phrase in the reverse order — period, `の`, position — so the pass that reads the other four locales does not reach it, and a clause for the reversed order would read `今月の最終日` alone: the scanner claims a bare `6月` on its own but not when `の` follows, carving `6月の最終日` as one unparsable run. The same span work is what `月末` and `6月末` need, so all of it belongs in one change. Confident wrong dates rather than refusals, which is what makes it the first of these to do.

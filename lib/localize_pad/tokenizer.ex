@@ -46,7 +46,7 @@ defmodule LocalizePad.Tokenizer do
 
   """
 
-  alias LocalizePad.{Currency, Lexicon, SalesTax, Text, Token, Units}
+  alias LocalizePad.{Almanac, Currency, Lexicon, SalesTax, Text, Token, Units}
   alias LocalizePad.Temporal.{Calendars, Scanner, Zones}
 
   # Multi-character operators must be tried before their single-character
@@ -1219,7 +1219,11 @@ defmodule LocalizePad.Tokenizer do
   # `nights` so that `3 nights` stays prose, and re-adding it here would undo
   # that on every English sheet.
   defp localized_unit(word, locale) do
-    if language(locale) == "en", do: :error, else: Units.resolve(word, locale)
+    if language(locale) == "en" do
+      :error
+    else
+      Almanac.Units.resolve(word, locale)
+    end
   end
 
   # A sheet arrives holding a resolved tag, so the common case is a field read.

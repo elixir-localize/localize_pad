@@ -1,7 +1,9 @@
-defmodule LocalizePad.UnitsTest do
+defmodule LocalizePad.Almanac.UnitsTest do
   use ExUnit.Case, async: true
 
-  alias LocalizePad.Units
+  alias LocalizePad.Almanac.Units
+
+  doctest LocalizePad.Almanac.Units
 
   describe "a unit name shorter than three characters" do
     # The index drops a name of one or two letters, because in an alphabetic
@@ -130,6 +132,37 @@ defmodule LocalizePad.UnitsTest do
     test "and still refuses what was never a unit" do
       assert Units.resolve("Frühstück", :de) == :error
       assert Units.resolve("petit-déjeuner", :fr) == :error
+    end
+  end
+
+  describe "a name typed without its accents" do
+    test "is the unit it was meant for" do
+      assert Units.resolve("kilometres", :fr) == {:ok, "kilometer"}
+      assert Units.resolve("KILOMETROS", :es) == {:ok, "kilometer"}
+      # How Switzerland spells it.
+      assert Units.resolve("Fuss", :de) == {:ok, "foot"}
+    end
+
+    test "never stands in for a name that is spelled exactly" do
+      # The simplest identifier wins a shared name, folded or not.
+      assert Units.resolve("Wochen", :de) == {:ok, "week"}
+      assert Units.resolve("días", :es) == Units.resolve("dias", :es)
+    end
+  end
+
+  test "a name is read in the reader's language and no other" do
+    assert Units.resolve("semaine", :de) == :error
+    assert Units.resolve("Woche", :fr) == :error
+  end
+
+  test "a regional locale reads its language's names" do
+    assert Units.resolve("Jahren", "de-AT") == {:ok, "year"}
+    assert Units.resolve("semaines", "fr-CA") == {:ok, "week"}
+  end
+
+  test "text that names no unit is refused, whatever is in it" do
+    for name <- ["", " ", "Abendessen", <<255, 254>>, String.duplicate("a", 5000)] do
+      assert Units.resolve(name, :de) == :error
     end
   end
 end

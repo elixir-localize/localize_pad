@@ -12,9 +12,8 @@ defmodule LocalizePad.GermanTest do
 
   use ExUnit.Case, async: true
 
-  alias LocalizePad.{Sheet, Units}
-
-  doctest LocalizePad.Units
+  alias LocalizePad.Almanac.Units
+  alias LocalizePad.Sheet
 
   defp de(source) do
     [line] = Sheet.new(source, locale: :de).lines

@@ -3,7 +3,7 @@ defmodule LocalizePad.EverydayWordsTest do
 
   alias LocalizePad.Sheet
 
-  doctest LocalizePad.Units, only: [everyday?: 1]
+  doctest LocalizePad.Units
 
   defp answer(source, locale \\ :en) do
     source
