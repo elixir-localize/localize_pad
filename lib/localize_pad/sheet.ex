@@ -106,7 +106,7 @@ defmodule LocalizePad.Sheet do
     `now` are read on, and where `sunrise` is asked about when the line names
     no place. Defaults to `nil`: the clock is then UTC, and a line that needs a
     place says so rather than being answered for one this application picked.
-    See `LocalizePad.Almanac`.
+    See `LocalizePad.Sky`.
 
   * `:reference_datetime` - the moment the sheet is read at. Defaults to
     `DateTime.utc_now/0`.

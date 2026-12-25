@@ -16,6 +16,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **An older zone name is no place to a sunrise** — Chrome still reports India as `Asia/Calcutta`, which is not in `zone.tab`, so `sunrise` there asks for a place rather than answering for Kolkata. `priv/tz/tzdata2026f/backward` lists what each old name is called now.
 
+## In progress
+
+* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `LocalizePad.Sky` has given up the `Almanac` name; the time zone names move to ETS next.
+
 ## Blocked
 
 * [ ] **A bare per-unit reaches the answer untranslated** — `1日あたり100`, `100 per day` and `100 pro Tag` all answer `100 per-day`, the raw CLDR identifier. LocalizePad models it correctly — a `Localize.Unit` with an empty numerator and `day` as the denominator, which is what `LocalizePad.Rate` exists *not* to duplicate — and `Localize.Unit.to_string/2` answers `{:ok, "100 per-day"}` for it in every locale, where the same unit with a numerator gives "100 kilometers per hour" and "100 Kilometer pro Stunde". Blocked on Localize rendering a per-unit whose numerator is empty: the compound pattern and the denominator's own name are both already there (`en` long `[0, " per ", 1]`, `de` `[0, " pro ", 1]`, short `[0, "/", 1]`; `day` renders as "day" and "Tag"), so the fix is to apply the pattern with no first operand.
@@ -23,8 +27,6 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **French `18h00` is not a time to Calendrical** — `Calendrical.parse("18h00", locale: :fr)` fails, as do `18 h`, `18h` and `18 h 00`, so the gate that now reads `18 Uhr` and `18時` has nothing to offer for French. CLDR's French hour-only patterns carry no literal marker either, which is why `Scanner.HourMarkers` finds none. Blocked on Calendrical or Localize parsing the form France actually writes.
 
 ## Deferred
-
-* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md).
 
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 

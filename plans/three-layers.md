@@ -1,6 +1,6 @@
 # Splitting LocalizePad into data, engine and app
 
-**Status:** planning, 2026-12-26
+**Status:** in progress, 2026-12-26
 
 LocalizePad is one Phoenix application that does three separable things: it holds matchable CLDR data, it evaluates a localized expression language over that data, and it presents the result as a LiveView notepad. This plan proposes making that structure explicit as three packages — `almanac` for the data, an expression engine over it, and `localize_pad` as the web app over both. Nothing about what the app does changes; only where the code lives and who else can use it.
 
@@ -60,7 +60,7 @@ Two modules serve all of them rather than belonging to any one:
 
 ## Where the data comes from
 
-`almanac` should not be a CLDR wrapper, because it already is not one. The present `LocalizePad.Almanac` reads `priv/almanac/zone.tab` — the IANA tzdb table — for the coordinates and country of each of 418 zones, and takes the *names* for those same zones from CLDR. So the package blends two sources today, and the design should admit that rather than hide it.
+`almanac` should not be a CLDR wrapper, because it already is not one. The present `LocalizePad.Sky` reads `priv/almanac/zone.tab` — the IANA tzdb table — for the coordinates and country of each of 418 zones, and takes the *names* for those same zones from CLDR. So the package blends two sources today, and the design should admit that rather than hide it.
 
 The shape that follows: a dataset is defined by what it answers, not by where it came from, and each one names its source. A zone's identifier and coordinates come from IANA, its exemplar city name from CLDR, and its boundary polygon — if ever wanted — would come from `tz_world`. A consumer asking `Almanac.Zones.resolve("Reykjavík", :de)` should not have to know which of those answered.
 
@@ -92,7 +92,7 @@ That independence is internal rather than a public extension point: it is what l
 
 * **Reading a line** — `Tokenizer`, `Token`, `Parser`, `Evaluator`, `Value`, `Line`, `Sheet`, `Refusal`, `Highlight`.
 
-* **The matchers** — `Temporal` and its eight modules (`Calendars`, `Recurrence`, `Relative`, `Scanner`, `Uncertain`, `Window`, `Workdays`, `Zones`), plus `Almanac` (the sky), `Currency`, `Units`, `Trip`, `Timeline`, `Inversion`, `SalesTax`, `Finance`, `Percentage`, `Rate`.
+* **The matchers** — `Temporal` and its eight modules (`Calendars`, `Recurrence`, `Relative`, `Scanner`, `Uncertain`, `Window`, `Workdays`, `Zones`), plus `Sky`, `Currency`, `Units`, `Trip`, `Timeline`, `Inversion`, `SalesTax`, `Finance`, `Percentage`, `Rate`.
 
 ### `localize_pad` — the app
 
@@ -151,7 +151,7 @@ Eight of the ten tables are `almanac`'s: zone cities, zone countries, the sky's 
 
 * **`Temporal.Zones` mixes data and resolution.** It carries `@aliases`, `@countries` and `@airports` as hand-written module attributes alongside `resolve/2` and the folded-lookup chain. The tables move to `Almanac.Zones` and the resolution stays in the engine, so this is the one module that is genuinely cut in half.
 
-* **`Almanac` the matcher and `Almanac` the package.** The present `LocalizePad.Almanac` reads a line as a sunrise or moon-phase question. Under this split it would become `Reckon.Almanac` while depending on `Almanac.Cities`, which reads oddly. It is renamed to `Sky`, here first and as `Reckon.Sky` later, and the data package keeps the better claim on the name.
+* **`Almanac` the matcher and `Almanac` the package.** The module that reads a line as a sunrise or moon-phase question had the name the data package wants. It has been `LocalizePad.Sky` since 2026-12-26, and becomes `Reckon.Sky`. It still holds the coordinates and the list of zones, which are data and move to `almanac` in step 3.
 
 * **`Gettext`** exists in both the core and the web layer today. The core's copy is a placeholder with a moduledoc explaining that the web one is the real backend; it should not be carried into either library.
 
@@ -184,7 +184,7 @@ They earn their keep. An almanac *is* tables of data, so the name describes the 
 
 Each step leaves a working application and a green suite, so none of them is a point of no return. Steps 1 to 4 happen inside this repository.
 
-1. Rename `LocalizePad.Almanac` — the sunrise and moon matcher — to `LocalizePad.Sky` in place, so the name is free for the data package before either exists.
+1. Rename `LocalizePad.Almanac` — the sunrise and moon matcher — to `LocalizePad.Sky` in place, so the name is free for the data package before either exists. Done, 2026-12-26. `Almanac.Cities` and `Almanac.Point` keep their names, being data already.
 
 2. Build the supervised ETS table and move the time zone names onto it, alone. Measure a hit and a miss against the present compile-time path, where a miss is 3.8 µs. If it is too slow for a lookup per word, stop here and reconsider, with only the time zones moved.
 
@@ -218,7 +218,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [ ] Record every data source in `LICENSE.md` with its attribution, and list its SPDX identifier in `mix.exs`, as each dataset is added.
 
-* [ ] Rename `LocalizePad.Almanac` to `LocalizePad.Sky`.
+* [x] Rename `LocalizePad.Almanac` to `LocalizePad.Sky`. 2026-12-26.
 
 * [ ] Move the time zone names to one ETS table owned by a supervised process, built per locale on first use, and measure a lookup against the present 3.8 µs.
 

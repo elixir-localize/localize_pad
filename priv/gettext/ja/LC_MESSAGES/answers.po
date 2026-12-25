@@ -42,22 +42,22 @@ msgstr "どこの場所ですか — {$example} のように書いてくださ�
 msgid "where is {$name}?"
 msgstr "{$name} はどこですか"
 
-#: lib/localize_pad/trip.ex:423
+#: lib/localize_pad/trip.ex:426
 #, elixir-autogen, icu-format
 msgid "{$nights} nights"
 msgstr ".input {$nights :number}\n{{{$nights} 泊}}\n"
 
-#: lib/localize_pad/trip.ex:443
+#: lib/localize_pad/trip.ex:446
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, exactly"
 msgstr ".input {$nights :number}\n{{{$nights} 泊、ちょうど}}\n"
 
-#: lib/localize_pad/trip.ex:438
+#: lib/localize_pad/trip.ex:441
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$over} over"
 msgstr ".input {$nights :number}\n.input {$over :number}\n{{{$nights} 泊、{$over} 泊超過}}\n"
 
-#: lib/localize_pad/trip.ex:430
+#: lib/localize_pad/trip.ex:433
 #, elixir-autogen, icu-format
 msgid "{$nights} nights, {$spare} to spare"
 msgstr ".input {$nights :number}\n.input {$spare :number}\n{{{$nights} 泊、{$spare} 泊の余裕}}\n"
@@ -92,47 +92,47 @@ msgstr "その日、そこでは月の出がありません"
 msgid "the moon does not set there that day"
 msgstr "その日、そこでは月の入りがありません"
 
-#: lib/localize_pad/almanac.ex:266
+#: lib/localize_pad/sky.ex:286
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "上弦の月"
 
-#: lib/localize_pad/almanac.ex:268
+#: lib/localize_pad/sky.ex:288
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "満月"
 
-#: lib/localize_pad/almanac.ex:270
+#: lib/localize_pad/sky.ex:290
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "下弦の月"
 
-#: lib/localize_pad/almanac.ex:264
+#: lib/localize_pad/sky.ex:284
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "新月"
 
-#: lib/localize_pad/almanac.ex:271
+#: lib/localize_pad/sky.ex:291
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "有明月"
 
-#: lib/localize_pad/almanac.ex:269
+#: lib/localize_pad/sky.ex:289
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "十六夜月"
 
-#: lib/localize_pad/almanac.ex:265
+#: lib/localize_pad/sky.ex:285
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "三日月"
 
-#: lib/localize_pad/almanac.ex:267
+#: lib/localize_pad/sky.ex:287
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "十三夜月"
 
-#: lib/localize_pad/almanac.ex:251
+#: lib/localize_pad/sky.ex:271
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · 輝面比 {$lit}"

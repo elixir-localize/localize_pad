@@ -1,4 +1,4 @@
-defmodule LocalizePad.Almanac do
+defmodule LocalizePad.Sky do
   @moduledoc """
   Sunrise, sunset, moonrise, moonset and the phase of the moon.
 
@@ -70,7 +70,7 @@ defmodule LocalizePad.Almanac do
           locale: Localize.LanguageTag.t() | atom() | binary()
         }
 
-  @type node_type :: {:almanac, event(), slots()}
+  @type node_type :: {:sky, event(), slots()}
 
   @table Path.join([:code.priv_dir(:localize_pad), "almanac", "zone.tab"])
   @external_resource @table
@@ -330,11 +330,11 @@ defmodule LocalizePad.Almanac do
 
   ### Examples
 
-      iex> {:ok, {longitude, latitude}} = LocalizePad.Almanac.coordinates("America/Chicago")
+      iex> {:ok, {longitude, latitude}} = LocalizePad.Sky.coordinates("America/Chicago")
       iex> {Float.round(longitude, 2), Float.round(latitude, 2)}
       {-87.65, 41.85}
 
-      iex> LocalizePad.Almanac.coordinates("Middle/Earth")
+      iex> LocalizePad.Sky.coordinates("Middle/Earth")
       :error
 
   """
@@ -360,7 +360,7 @@ defmodule LocalizePad.Almanac do
 
   ### Returns
 
-  * `{:ok, {:almanac, event, slots}}` when the line names an event.
+  * `{:ok, {:sky, event, slots}}` when the line names an event.
 
   * `:error` otherwise, which is the common case — the line is then parsed as
     an ordinary expression.
@@ -368,12 +368,12 @@ defmodule LocalizePad.Almanac do
   ### Examples
 
       iex> {:ok, tokens} = LocalizePad.Tokenizer.tokenize("sunrise tomorrow in Chicago", locale: :en)
-      iex> {:ok, {:almanac, event, slots}} = LocalizePad.Almanac.match(tokens)
+      iex> {:ok, {:sky, event, slots}} = LocalizePad.Sky.match(tokens)
       iex> {event, slots.zone}
       {:sunrise, "America/Chicago"}
 
       iex> {:ok, tokens} = LocalizePad.Tokenizer.tokenize("19 + 22", locale: :en)
-      iex> LocalizePad.Almanac.match(tokens)
+      iex> LocalizePad.Sky.match(tokens)
       :error
 
   """
@@ -382,14 +382,14 @@ defmodule LocalizePad.Almanac do
     words = Enum.map(tokens, &(&1.source |> String.trim() |> String.downcase()))
 
     case event(words, Keyword.get_lazy(options, :locale, &Localize.get_locale/0)) do
-      {:ok, event} -> {:ok, {:almanac, event, slots(tokens, options)}}
+      {:ok, event} -> {:ok, {:sky, event, slots(tokens, options)}}
       :error -> :error
     end
   end
 
   # `Sonnenaufgang`, `lever du soleil`, `月の出` — the vocabulary is the
   # reader's, and lives with the rest of it in `LocalizePad.Lexicon`.
-  defp event(words, locale), do: Lexicon.almanac_event(words, locale)
+  defp event(words, locale), do: Lexicon.sky_event(words, locale)
 
   # The place named on the line wins over the reader's own, which is the whole
   # point of naming one.
@@ -575,7 +575,7 @@ defmodule LocalizePad.Almanac do
 
   ### Examples
 
-      iex> "Europe/Paris" in LocalizePad.Almanac.zones()
+      iex> "Europe/Paris" in LocalizePad.Sky.zones()
       true
 
   """

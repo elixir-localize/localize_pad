@@ -8,15 +8,15 @@ defmodule LocalizePad.Almanac.Cities do
   # write there is a system-wide garbage collection, and a lazy cache does one
   # per locale while the node is serving requests. Nothing about this table
   # changes at run time: the zones come from `priv/almanac/zone.tab`, which
-  # `LocalizePad.Almanac` already reads at compile time, and the names come
+  # `LocalizePad.Sky` already reads at compile time, and the names come
   # from CLDR. So it belongs in the module.
   #
   # `Localize.DateTime.Timezone.exemplar_city/3` derives a name from the
   # identifier where CLDR has none, so this covers the whole table rather than
   # the part CLDR has translated.
 
-  alias LocalizePad.Almanac
   alias LocalizePad.Name
+  alias LocalizePad.Sky
 
   @locales LocalizePad.Locales.Baked.locales()
 
@@ -25,9 +25,9 @@ defmodule LocalizePad.Almanac.Cities do
   # nothing has started it.
   {:ok, _started} = Application.ensure_all_started(:localize)
 
-  # `Almanac.zones/0` rather than a second reader for `zone.tab`: one parse,
+  # `Sky.zones/0` rather than a second reader for `zone.tab`: one parse,
   # one `@external_resource`, and the zone order is the one the lazy build saw.
-  # This module therefore compiles after `Almanac`, which depends on it only
+  # This module therefore compiles after `Sky`, which depends on it only
   # at run time, so there is no cycle.
   @cities (for locale <- @locales, into: %{} do
              # Keyed by the same matched id `get/1` looks up, so a caller's
@@ -35,7 +35,7 @@ defmodule LocalizePad.Almanac.Cities do
              {:ok, id} = Localize.Locale.cldr_locale_id_from(locale)
 
              cities =
-               for zone <- Almanac.zones(),
+               for zone <- Sky.zones(),
                    {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
                    into: %{} do
                  {Name.normalize(city), zone}

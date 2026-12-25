@@ -29,7 +29,7 @@ defmodule LocalizePad.Evaluator do
 
   alias Localize.Unit
   alias Localize.Unit.Math
-  alias LocalizePad.{Almanac, Finance, Inversion, Parser, Percentage, Rate, SalesTax, Temporal}
+  alias LocalizePad.{Finance, Inversion, Parser, Percentage, Rate, SalesTax, Sky, Temporal}
   alias LocalizePad.Temporal.{Calendars, Recurrence, Uncertain, Window, Workdays, Zones}
 
   # `Decimal` is in the lattice even though nothing in M1 produces one: the
@@ -164,8 +164,8 @@ defmodule LocalizePad.Evaluator do
     Workdays.evaluate(kind, slots, options)
   end
 
-  def eval({:almanac, event, slots}, _environment, options) do
-    Almanac.evaluate(event, slots, options)
+  def eval({:sky, event, slots}, _environment, options) do
+    Sky.evaluate(event, slots, options)
   end
 
   def eval({:uncertain, iso}, _environment, _options) do

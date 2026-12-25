@@ -1,9 +1,9 @@
-defmodule LocalizePad.AlmanacTest do
+defmodule LocalizePad.SkyTest do
   use ExUnit.Case, async: true
 
-  alias LocalizePad.{Almanac, Sheet, Tokenizer}
+  alias LocalizePad.{Sheet, Sky, Tokenizer}
 
-  doctest LocalizePad.Almanac
+  doctest LocalizePad.Sky
   doctest LocalizePad.Almanac.Point
 
   # A fixed date, so an answer can be checked against a published one rather
@@ -36,8 +36,8 @@ defmodule LocalizePad.AlmanacTest do
   defp place(line, options) do
     {:ok, tokens} = Tokenizer.tokenize(line, options)
 
-    case Almanac.match(tokens, options) do
-      {:ok, {:almanac, _event, slots}} -> slots.zone
+    case Sky.match(tokens, options) do
+      {:ok, {:sky, _event, slots}} -> slots.zone
       :error -> :error
     end
   end
@@ -45,7 +45,7 @@ defmodule LocalizePad.AlmanacTest do
   describe "the coordinates" do
     test "come from IANA's own table, to the arc-minute or better" do
       # Chicago's principal city is at 41°51'N 87°39'W in `zone.tab`.
-      {:ok, {longitude, latitude}} = Almanac.coordinates("America/Chicago")
+      {:ok, {longitude, latitude}} = Sky.coordinates("America/Chicago")
 
       assert_in_delta latitude, 41.85, 0.001
       assert_in_delta longitude, -87.65, 0.001
@@ -53,14 +53,14 @@ defmodule LocalizePad.AlmanacTest do
 
     test "read the seconds where the table gives them" do
       # Tokyo is written `+353916+1394441` — degrees, minutes *and* seconds.
-      {:ok, {longitude, latitude}} = Almanac.coordinates("Asia/Tokyo")
+      {:ok, {longitude, latitude}} = Sky.coordinates("Asia/Tokyo")
 
       assert_in_delta latitude, 35.6544, 0.001
       assert_in_delta longitude, 139.7447, 0.001
     end
 
     test "carry the sign of both hemispheres" do
-      {:ok, {longitude, latitude}} = Almanac.coordinates("Pacific/Auckland")
+      {:ok, {longitude, latitude}} = Sky.coordinates("Pacific/Auckland")
 
       assert latitude < 0
       assert longitude > 0
@@ -72,7 +72,7 @@ defmodule LocalizePad.AlmanacTest do
       # about a place the reader typed correctly.
       unplaceable =
         LocalizePad.Temporal.Zones.zones()
-        |> Enum.reject(&match?({:ok, _point}, Almanac.coordinates(&1)))
+        |> Enum.reject(&match?({:ok, _point}, Sky.coordinates(&1)))
 
       assert unplaceable == []
     end
@@ -196,7 +196,7 @@ defmodule LocalizePad.AlmanacTest do
     end
 
     test "a Japanese date binds, spaced or not" do
-      # The date used to be dropped, so every Japanese almanac line answered
+      # The date used to be dropped, so every Japanese line about the sky answered
       # for today whatever date it named. Both spellings have to work: a
       # Japanese line writes no space before the date as readily as it writes
       # one.
@@ -299,13 +299,13 @@ defmodule LocalizePad.AlmanacTest do
     end
   end
 
-  describe "what the almanac does not claim" do
+  describe "what the sky does not claim" do
     test "an ordinary sum is still a sum" do
       assert answer("19 + 22") == "41"
     end
 
     test "a line that names an event and a recurrence keeps its recurrence" do
-      # `Almanac.match/2` runs last for exactly this: claiming the line would
+      # `Sky.match/2` runs last for exactly this: claiming the line would
       # drop the `every` on the floor and answer for one day.
       assert answer("sunrise every Monday in June 2026") =~ "dates"
     end
@@ -315,7 +315,7 @@ defmodule LocalizePad.AlmanacTest do
     end
   end
 
-  describe "the almanac in a sheet" do
+  describe "the sky in a sheet" do
     test "several lines answer independently" do
       source = """
       # Midsummer, north and south
@@ -396,7 +396,7 @@ defmodule LocalizePad.AlmanacTest do
     end
 
     test "the date is still read the reader's way" do
-      # `6.21.2026` is nothing in `en-AU` and June 21 in `en-US`; the almanac
+      # `6.21.2026` is nothing in `en-AU` and June 21 in `en-US`; the sky
       # inherits that from the tokenizer rather than parsing dates itself.
       assert answer("sunrise in Sydney on 21/6/2026", locale: "en-AU") == "6:59\u202Fam"
     end
@@ -422,16 +422,14 @@ defmodule LocalizePad.AlmanacTest do
         ],
         said <- [nil, {:deictic, :today}] do
       {:ok, sunrise} =
-        Almanac.evaluate(:sunrise, %{date: said, zone: zone, locale: :en},
-          reference_datetime: moment
-        )
+        Sky.evaluate(:sunrise, %{date: said, zone: zone, locale: :en}, reference_datetime: moment)
 
       assert DateTime.to_date(sunrise) == date
     end
   end
 
   test "the reference date option decides what today means" do
-    assert Almanac.evaluate(:sunrise, %{date: nil, zone: "Australia/Sydney", locale: :en},
+    assert Sky.evaluate(:sunrise, %{date: nil, zone: "Australia/Sydney", locale: :en},
              reference_date: @date
            )
            |> elem(0) == :ok

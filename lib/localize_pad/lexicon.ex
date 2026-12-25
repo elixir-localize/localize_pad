@@ -379,7 +379,7 @@ defmodule LocalizePad.Lexicon do
       maximum: ["最大", "最大値"]
     }
   }
-  # The events `LocalizePad.Almanac` answers for, in the reader's own words.
+  # The events `LocalizePad.Sky` answers for, in the reader's own words.
   #
   # Most are compounds — `Sonnenaufgang`, `lever du soleil`, `salida del sol`,
   # `日の出` — so a form here may be one word or several, and both are matched
@@ -391,7 +391,7 @@ defmodule LocalizePad.Lexicon do
   # way a reader types it would otherwise match one and miss the others. Only
   # forms with no Latin letters are looked for that way: joining an English
   # line's words would make `the sun set` contain `sunset`.
-  @almanac %{
+  @sky %{
     en: %{
       sunrise: ["sunrise", "sunup", "dawn"],
       sunset: ["sunset", "sundown", "dusk"],
@@ -761,28 +761,28 @@ defmodule LocalizePad.Lexicon do
 
   ### Examples
 
-      iex> LocalizePad.Lexicon.almanac_event(["sunrise", "tomorrow"], :en)
+      iex> LocalizePad.Lexicon.sky_event(["sunrise", "tomorrow"], :en)
       {:ok, :sunrise}
 
-      iex> LocalizePad.Lexicon.almanac_event(["lever", "du", "soleil"], :fr)
+      iex> LocalizePad.Lexicon.sky_event(["lever", "du", "soleil"], :fr)
       {:ok, :sunrise}
 
-      iex> LocalizePad.Lexicon.almanac_event(["月", "の", "出"], :ja)
+      iex> LocalizePad.Lexicon.sky_event(["月", "の", "出"], :ja)
       {:ok, :moonrise}
 
-      iex> LocalizePad.Lexicon.almanac_event(["breakfast"], :en)
+      iex> LocalizePad.Lexicon.sky_event(["breakfast"], :en)
       :error
 
   """
-  @spec almanac_event([String.t()], Locales.locale()) :: {:ok, atom()} | :error
-  def almanac_event(words, locale \\ :en) when is_list(words) do
+  @spec sky_event([String.t()], Locales.locale()) :: {:ok, atom()} | :error
+  def sky_event(words, locale \\ :en) when is_list(words) do
     words = Enum.map(words, &String.downcase/1)
     spaced = Enum.join(words, " ")
     tight = Enum.join(words)
 
-    @almanac
-    |> Map.get(language(locale), @almanac.en)
-    |> almanac_forms()
+    @sky
+    |> Map.get(language(locale), @sky.en)
+    |> sky_forms()
     |> Enum.find_value(:error, fn {form, event} ->
       if names_event?(form, words, spaced, tight), do: {:ok, event}
     end)
@@ -790,7 +790,7 @@ defmodule LocalizePad.Lexicon do
 
   # Longest first, so `phase of the moon` is read as the phase rather than
   # `moon` alone being caught by a shorter form.
-  defp almanac_forms(table) do
+  defp sky_forms(table) do
     for({event, forms} <- table, form <- forms, do: {form, event})
     |> Enum.sort_by(fn {form, _event} -> -String.length(form) end)
   end
@@ -1082,8 +1082,8 @@ defmodule LocalizePad.Lexicon do
       @usages |> Map.get(language, @usages.en) |> Map.keys(),
       # Split, because a form may be several words — `lever du soleil` is three
       # — and what the underline marks is words.
-      @almanac
-      |> Map.get(language, @almanac.en)
+      @sky
+      |> Map.get(language, @sky.en)
       |> Map.values()
       |> List.flatten()
       |> Enum.flat_map(&String.split/1),

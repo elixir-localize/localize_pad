@@ -271,7 +271,7 @@ defmodule LocalizePad.TokenizerTest do
     # Nothing is split on a particle. `の` opens the phrase after the unit and
     # is no part of the word before it, so a split there would invent a
     # boundary rather than restore one — and `日の出` is a sunrise, which the
-    # almanac has to keep seeing whole.
+    # sky has to keep seeing whole.
     test "and splits nothing on a particle" do
       assert kinds("日の出", :ja) == [word: "日の出"]
     end

@@ -50,7 +50,7 @@ defmodule LocalizePad.Parser do
 
   """
 
-  alias LocalizePad.{Almanac, Finance, Inversion, Token}
+  alias LocalizePad.{Finance, Inversion, Sky, Token}
   alias LocalizePad.Temporal.{Recurrence, Relative, Uncertain, Workdays}
 
   # {left, right} binding powers. Right < left makes an operator
@@ -211,7 +211,7 @@ defmodule LocalizePad.Parser do
          # Last, so that a line which is a recurrence *and* names an event —
          # `sunrise every Monday` — keeps the reading it already had rather
          # than quietly losing its `every`.
-         :error <- Almanac.match(tokens, options),
+         :error <- Sky.match(tokens, options),
          # Last of all, because a duration counted from today is what is left
          # when nothing else claims the line: the word that makes it a date
          # sits outside the duration rather than between two operands, so the

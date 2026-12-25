@@ -5,7 +5,7 @@ defmodule LocalizePad.Name do
   #
   # Every table that is keyed by a name and every lookup into one goes through
   # here, so that a key and the name looked up cannot disagree — which is how
-  # `Reykjavík` came to work in the almanac and not in the zone table.
+  # `Reykjavík` came to work in a line about the sky and not in the zone table.
   #
   # `normalize/1` is what a name is stored and looked up as. `fold/1` is the
   # second chance, tried only after the exact name has missed, so no name that

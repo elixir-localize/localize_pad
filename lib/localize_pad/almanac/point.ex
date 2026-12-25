@@ -9,7 +9,7 @@ defmodule LocalizePad.Almanac.Point do
   and the seconds are optional.
 
   Its own module because it is parsed at compile time by
-  `LocalizePad.Almanac`, and a module cannot call a function it is in the
+  `LocalizePad.Sky`, and a module cannot call a function it is in the
   middle of defining.
 
   """

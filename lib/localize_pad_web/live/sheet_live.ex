@@ -196,7 +196,7 @@ defmodule LocalizePadWeb.SheetLive do
 
   # Sent by the storage hook on mount. Untrusted like anything from a client,
   # so a name the time zone database does not hold is dropped rather than
-  # stored. One it holds is kept even where the almanac cannot place it, since
+  # stored. One it holds is kept even where the sky cannot place it, since
   # it still says what day it is for the reader.
   def handle_event("zone", %{"zone" => zone}, socket) when is_binary(zone) do
     {:noreply, socket |> assign(:zone, known_zone(zone)) |> recalculate()}
