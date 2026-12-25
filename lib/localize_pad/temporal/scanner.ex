@@ -34,8 +34,8 @@ defmodule LocalizePad.Temporal.Scanner do
   """
 
   alias Calendrical.Japanese
+  alias LocalizePad.Almanac.CalendarNames
   alias LocalizePad.Lexicon
-  alias LocalizePad.Temporal.Scanner.CalendarNames
   alias LocalizePad.Temporal.Scanner.HourMarkers
 
   # Longest candidate window, in words. The binding case is Spanish:
@@ -194,7 +194,7 @@ defmodule LocalizePad.Temporal.Scanner do
   defp starts_temporal?(source, locale) do
     first = source |> String.trim_leading() |> String.split(~r/\s/u, parts: 2) |> hd()
 
-    Regex.match?(@starts_date, first) or names_a_month_or_weekday?(first, locale)
+    Regex.match?(@starts_date, first) or CalendarNames.in?(first, locale)
   end
 
   defp widest_match(text, words, locale, available) do
@@ -273,25 +273,7 @@ defmodule LocalizePad.Temporal.Scanner do
       Regex.match?(@date_cjk, source) or
       Regex.match?(@quarter, source) or
       names_an_hour?(source, locale) or
-      names_a_month_or_weekday?(source, locale)
-  end
-
-  defp names_a_month_or_weekday?(source, locale) do
-    downcased = String.downcase(source)
-
-    locale
-    |> calendar_names()
-    |> Enum.any?(&String.contains?(downcased, &1))
-  end
-
-  # Month and weekday names come from CLDR, so this works in every locale
-  # without a word of it being authored here. Abbreviated forms are included
-  # so `10 Jun` is recognised as readily as `10 June`. The list is built when
-  # `Scanner.CalendarNames` compiles, where the widths taken and the order are
-  # explained; it was read lazily into `:persistent_term`, which collects the
-  # whole node on every write.
-  defp calendar_names(locale) do
-    CalendarNames.get(locale)
+      CalendarNames.in?(source, locale)
   end
 
   # An hour written the locale's own way: German `18 Uhr`, Japanese `18時`.

@@ -42,8 +42,8 @@ defmodule LocalizePad.Temporal.Calendars do
     "julian" => Calendrical.Julian,
     "persian" => Calendrical.Persian,
     "jalali" => Calendrical.Persian,
-    "roc" => Calendrical.ROC,
-    "minguo" => Calendrical.ROC
+    "roc" => Calendrical.Roc,
+    "minguo" => Calendrical.Roc
   }
 
   @doc """

@@ -934,6 +934,20 @@ defmodule LocalizePad.TemporalTest do
       assert answer("June 15, 2026 in Julian") == "June 2, 2026"
     end
 
+    test "every calendar that has a name can be converted to" do
+      for name <-
+            ~w(gregorian buddhist chinese coptic ethiopic hebrew indian japanese julian persian jalali roc minguo) do
+        {:ok, calendar} = LocalizePad.Temporal.Calendars.resolve(name)
+
+        assert {:ok, %Date{calendar: ^calendar}} =
+                 LocalizePad.Temporal.Calendars.convert(~D[2026-06-15], calendar)
+
+        assert is_binary(answer("2026-06-15 in #{name}")), name
+      end
+
+      assert answer("2026-06-15 in Minguo") =~ "115"
+    end
+
     test "the answer is localized, not transliterated" do
       # CLDR has patterns per calendar, so a Japanese date on a Japanese sheet
       # gets its imperial era and Japanese numerals.
