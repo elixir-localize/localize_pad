@@ -20,7 +20,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## In progress
 
-* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `LocalizePad.Sky` has given up the `Almanac` name, and the time zone names are on ETS, where a miss is faster than it was; the other six datasets follow one at a time.
+* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `LocalizePad.Sky` has given up the `Almanac` name, and the time zone names are on ETS, where a miss is faster than it was; the sky's cities have followed, and five datasets are left.
 
 ## Blocked
 

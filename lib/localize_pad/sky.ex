@@ -59,7 +59,7 @@ defmodule LocalizePad.Sky do
     sigils: [domain: "answers"]
 
   alias LocalizePad.Almanac.Cities
-  alias LocalizePad.{Lexicon, Name, Temporal, Token}
+  alias LocalizePad.{Lexicon, Temporal, Token}
 
   @typedoc "The events this module answers for."
   @type event :: :sunrise | :sunset | :moonrise | :moonset | :moon_phase
@@ -72,19 +72,6 @@ defmodule LocalizePad.Sky do
 
   @type node_type :: {:sky, event(), slots()}
 
-  @table Path.join([:code.priv_dir(:localize_pad), "almanac", "zone.tab"])
-  @external_resource @table
-
-  # IANA writes each zone's principal city as ISO 6709: a sign, then degrees
-  # and minutes and optionally seconds, run together with no separator —
-  # `+415100-0873900` is Chicago. Read once, at compile time, into a map from
-  # zone identifier to `{longitude, latitude}` in the order Astro takes them.
-  @coordinates (for line <- File.stream!(@table),
-                    not String.starts_with?(line, "#"),
-                    [_country, point, zone | _comment] = String.split(line, "\t"),
-                    into: %{} do
-                  {String.trim(zone), LocalizePad.Almanac.Point.parse(point)}
-                end)
   # The emoji's sectors, so the name and the picture cannot disagree. Astro
   # picks the emoji by 45° sectors centred on the cardinal phases, which is
   # also where the names belong: a moon 22° past new is still a new moon to
@@ -179,7 +166,7 @@ defmodule LocalizePad.Sky do
   defp report({:error, _reason}, event), do: {:error, {:no_event, event}}
 
   defp place(zone) do
-    case coordinates(zone) do
+    case Cities.coordinates(zone) do
       {:ok, point} -> {:ok, point}
       :error -> {:error, {:unknown_location, zone}}
     end
@@ -315,35 +302,6 @@ defmodule LocalizePad.Sky do
   end
 
   @doc """
-  The coordinates of a zone's principal city.
-
-  ### Arguments
-
-  * `zone` - an IANA zone identifier.
-
-  ### Returns
-
-  * `{:ok, {longitude, latitude}}`, in the order Astro takes them.
-
-  * `:error` when the zone is not in IANA's table, which is the case for the
-    backward-compatibility links it deliberately leaves out.
-
-  ### Examples
-
-      iex> {:ok, {longitude, latitude}} = LocalizePad.Sky.coordinates("America/Chicago")
-      iex> {Float.round(longitude, 2), Float.round(latitude, 2)}
-      {-87.65, 41.85}
-
-      iex> LocalizePad.Sky.coordinates("Middle/Earth")
-      :error
-
-  """
-  @spec coordinates(String.t()) :: {:ok, {float(), float()}} | :error
-  def coordinates(zone) when is_binary(zone) do
-    Map.fetch(@coordinates, zone)
-  end
-
-  @doc """
   Recognises a line asking for a sun or moon event.
 
   ### Arguments
@@ -408,10 +366,15 @@ defmodule LocalizePad.Sky do
   # the older names browsers still report, `Asia/Calcutta` among them. Those
   # are no place at all here, so the line asks for one rather than complaining
   # about a name the reader never typed.
-  defp home(zone) do
-    if Map.has_key?(@coordinates, zone) do
-      zone
+  defp home(zone) when is_binary(zone) do
+    case Cities.coordinates(zone) do
+      {:ok, _point} -> zone
+      :error -> nil
     end
+  end
+
+  defp home(_zone) do
+    nil
   end
 
   defp value(nil), do: nil
@@ -424,10 +387,8 @@ defmodule LocalizePad.Sky do
   # in Chicago`.
   #
   # Otherwise a place is whatever follows `in`, looked up among every city
-  # IANA names a zone for. That vocabulary is far wider than the one the rest
-  # of the sheet uses, and deliberately so: `Yap` and `Thule` are words that
-  # would be dangerous to treat as places in an ordinary note, and are plainly
-  # places in a line that has already asked for a sunrise.
+  # IANA names a zone for. `LocalizePad.Almanac.Cities` says why that
+  # vocabulary is wider than the one the rest of the sheet uses.
   #
   # And a place that cannot be found is `{:unknown, name}` rather than
   # nothing, because nothing would fall through to the reader's own city and
@@ -467,8 +428,8 @@ defmodule LocalizePad.Sky do
   # is the tokenizer's business. Counting words stopped at three, so neither
   # of those names could ever be matched.
   # Longest first, so the longest name that matches wins.
-  defp runs(tokens) do
-    limit = Cities.maximum_length()
+  defp runs(tokens, locale) do
+    limit = Cities.maximum_length(locale)
 
     tokens
     |> Stream.scan({"", nil}, &appended/2)
@@ -500,21 +461,16 @@ defmodule LocalizePad.Sky do
   # Matched in lower case and reported as typed. The reader wrote `Atlantis`
   # and the message that comes back should say `Atlantis`.
   defp lookup(tokens, locale) do
-    found = Enum.find_value(runs(tokens), &zone_for(&1, locale))
-
-    found || {:unknown, words(tokens)}
+    tokens
+    |> runs(locale)
+    |> Enum.find_value({:unknown, words(tokens)}, &zone_for(&1, locale))
   end
 
-  # The reader's own language first, then English, because somebody pasting a
-  # booking confirmation is not switching locale first. The exact spelling is
-  # tried in both before either is tried with its accents folded away, so a
-  # name that matched exactly can never be answered by a folded near-miss.
   defp zone_for(run, locale) do
-    name = Name.normalize(run)
-    folded = Name.fold(run)
-
-    Map.get(cities(locale), name) || Map.get(cities(:en), name) ||
-      Map.get(Cities.folded(locale), folded) || Map.get(Cities.folded(:en), folded)
+    case Cities.resolve(run, locale) do
+      {:ok, zone} -> zone
+      :error -> nil
+    end
   end
 
   # The name to report when nothing matched: the words the reader typed, and
@@ -547,14 +503,6 @@ defmodule LocalizePad.Sky do
     leading
   end
 
-  # Every city IANA names a zone for, in the reader's own language. The table
-  # is built when `Almanac.Cities` compiles, where the zones it covers and the
-  # names it derives are explained; it was read lazily into
-  # `:persistent_term`, which collects the whole node on every write.
-  defp cities(locale) do
-    Cities.get(locale)
-  end
-
   # The lexicon is keyed by language, so a regional tag reads its parent's
   # vocabulary rather than falling all the way back to English.
   defp language(locale) do
@@ -565,20 +513,4 @@ defmodule LocalizePad.Sky do
   rescue
     ArgumentError -> :en
   end
-
-  @doc """
-  The zones this module can place.
-
-  ### Returns
-
-  * A list of IANA identifiers.
-
-  ### Examples
-
-      iex> "Europe/Paris" in LocalizePad.Sky.zones()
-      true
-
-  """
-  @spec zones() :: [String.t()]
-  def zones, do: Map.keys(@coordinates)
 end

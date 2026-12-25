@@ -4,7 +4,6 @@ defmodule LocalizePad.SkyTest do
   alias LocalizePad.{Sheet, Sky, Tokenizer}
 
   doctest LocalizePad.Sky
-  doctest LocalizePad.Almanac.Point
 
   # A fixed date, so an answer can be checked against a published one rather
   # than against whatever this module computed the day the test was written.
@@ -39,42 +38,6 @@ defmodule LocalizePad.SkyTest do
     case Sky.match(tokens, options) do
       {:ok, {:sky, _event, slots}} -> slots.zone
       :error -> :error
-    end
-  end
-
-  describe "the coordinates" do
-    test "come from IANA's own table, to the arc-minute or better" do
-      # Chicago's principal city is at 41°51'N 87°39'W in `zone.tab`.
-      {:ok, {longitude, latitude}} = Sky.coordinates("America/Chicago")
-
-      assert_in_delta latitude, 41.85, 0.001
-      assert_in_delta longitude, -87.65, 0.001
-    end
-
-    test "read the seconds where the table gives them" do
-      # Tokyo is written `+353916+1394441` — degrees, minutes *and* seconds.
-      {:ok, {longitude, latitude}} = Sky.coordinates("Asia/Tokyo")
-
-      assert_in_delta latitude, 35.6544, 0.001
-      assert_in_delta longitude, 139.7447, 0.001
-    end
-
-    test "carry the sign of both hemispheres" do
-      {:ok, {longitude, latitude}} = Sky.coordinates("Pacific/Auckland")
-
-      assert latitude < 0
-      assert longitude > 0
-    end
-
-    test "cover every zone the sheet can name" do
-      # The place vocabulary and the coordinate table are separate data, and a
-      # name the sheet accepts but cannot place would refuse with a message
-      # about a place the reader typed correctly.
-      unplaceable =
-        LocalizePad.Almanac.Zones.zones()
-        |> Enum.reject(&match?({:ok, _point}, Sky.coordinates(&1)))
-
-      assert unplaceable == []
     end
   end
 

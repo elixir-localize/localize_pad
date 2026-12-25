@@ -34,7 +34,7 @@ defmodule LocalizePad.Almanac.Zones do
 
   @behaviour LocalizePad.Almanac.Table
 
-  alias LocalizePad.Almanac.Table
+  alias LocalizePad.Almanac.{Names, Table}
   alias LocalizePad.{Locales, Name}
 
   # The zones this module will name. Which zones are worth naming is a product
@@ -227,16 +227,7 @@ defmodule LocalizePad.Almanac.Zones do
   """
   @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
   def resolve(name, locale \\ :en) when is_binary(name) do
-    locale_id = locale_id(locale)
-    :ok = Table.ensure(__MODULE__, locale_id)
-
-    # The exact name is tried before the folded one, so a name that matched
-    # exactly can never be answered instead by a near-miss on somebody else's
-    # accents.
-    case Table.lookup(__MODULE__, locale_id, {:exact, Name.normalize(name)}) do
-      {:ok, zone} -> {:ok, zone}
-      :error -> Table.lookup(__MODULE__, locale_id, {:folded, Name.fold(name)})
-    end
+    Names.resolve(__MODULE__, name, locale)
   end
 
   @doc """
@@ -264,7 +255,7 @@ defmodule LocalizePad.Almanac.Zones do
     # sheet should understand `Tokio`, and it should not stop understanding
     # `Tokyo` — the IANA name is what half the world's software prints, and
     # somebody pasting a booking confirmation is not switching locale first.
-    layers = [
+    Names.rows([
       cities(locale_id),
       cities(:en),
       @aliases,
@@ -272,23 +263,7 @@ defmodule LocalizePad.Almanac.Zones do
       countries(:en),
       @countries,
       @airports
-    ]
-
-    # The same names with their accents folded away. CLDR writes a city and a
-    # country as its own language spells them, so a reader who types `Bogota`
-    # for `Bogotá` or `Zurich` for `Zürich` is not making a mistake.
-    folded = Enum.map(layers, &Name.folded_index/1)
-
-    keyed(:exact, layers) ++ keyed(:folded, folded)
-  end
-
-  # A name in two layers means what the earlier one says.
-  defp keyed(kind, layers) do
-    names = Enum.reduce(layers, %{}, fn layer, names -> Map.merge(layer, names) end)
-
-    for {name, zone} <- names do
-      {{kind, name}, zone}
-    end
+    ])
   end
 
   # City name to zone, in the reader's language. English is not a special
@@ -318,15 +293,6 @@ defmodule LocalizePad.Almanac.Zones do
         {:ok, name} <- [Localize.Territory.display_name(territory, locale: locale_id)],
         into: %{} do
       {Name.normalize(name), zone}
-    end
-  end
-
-  # A locale Localize cannot match has no names of its own, and English is
-  # read everywhere.
-  defp locale_id(locale) do
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, locale_id} -> locale_id
-      {:error, _reason} -> :en
     end
   end
 end

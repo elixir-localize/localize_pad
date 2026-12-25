@@ -1,91 +1,182 @@
 defmodule LocalizePad.Almanac.Cities do
-  @moduledoc false
+  @moduledoc """
+  Every city IANA names a time zone for, and where it is.
 
-  # Every city IANA names a zone for, in each locale a reader can ask in,
-  # built when this module compiles.
-  #
-  # The table was read on first use and kept in `:persistent_term`. Every
-  # write there is a system-wide garbage collection, and a lazy cache does one
-  # per locale while the node is serving requests. Nothing about this table
-  # changes at run time: the zones come from `priv/almanac/zone.tab`, which
-  # `LocalizePad.Sky` already reads at compile time, and the names come
-  # from CLDR. So it belongs in the module.
-  #
-  # `Localize.DateTime.Timezone.exemplar_city/3` derives a name from the
-  # identifier where CLDR has none, so this covers the whole table rather than
-  # the part CLDR has translated.
+  A name resolves to the zone of the city, in the reader's own language and in
+  English, and the zone to the city's coordinates. This is a far wider
+  vocabulary than `LocalizePad.Almanac.Zones`, and deliberately so: `Yap` and
+  `Thule` are words that would be dangerous to treat as places in an ordinary
+  note, and are plainly places in a line that has already asked for a sunrise.
 
-  alias LocalizePad.Name
-  alias LocalizePad.Sky
+  The names are kept in `LocalizePad.Almanac.Table`, built for a locale the
+  first time it is asked for. The coordinates are the same in every language,
+  so they are read when this module compiles.
 
-  @locales LocalizePad.Locales.Baked.locales()
+  ## Where the data comes from
 
-  # Localize keeps its locale data behind a loader process, so its application
-  # has to be running before any of it can be read — and at compile time
-  # nothing has started it.
-  {:ok, _started} = Application.ensure_all_started(:localize)
+  The zones and their coordinates are IANA's own table,
+  `priv/almanac/zone.tab`, public domain and shipped with every copy of tzdb.
+  Its precision is the arc-minute or better, and its city is the city the zone
+  is named for. The names are CLDR's, read through Localize, which derives one
+  from the identifier where CLDR has none.
 
-  # `Sky.zones/0` rather than a second reader for `zone.tab`: one parse,
-  # one `@external_resource`, and the zone order is the one the lazy build saw.
-  # This module therefore compiles after `Sky`, which depends on it only
-  # at run time, so there is no cycle.
-  @cities (for locale <- @locales, into: %{} do
-             # Keyed by the same matched id `get/1` looks up, so a caller's
-             # atom, string or language tag cannot miss a locale that is here.
-             {:ok, id} = Localize.Locale.cldr_locale_id_from(locale)
+  """
 
-             cities =
-               for zone <- Sky.zones(),
-                   {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale)],
-                   into: %{} do
-                 {Name.normalize(city), zone}
-               end
+  @behaviour LocalizePad.Almanac.Table
 
-             {id, cities}
-           end)
+  alias LocalizePad.Almanac.{Names, Point, Table}
+  alias LocalizePad.{Locales, Name}
 
-  # The same names with their accents folded away, tried only after the exact
-  # name has missed. CLDR writes the city as its own language spells it, so a
-  # reader who types `Bogota` for `Bogotá` or `Reykjavik` for `Reykjavík` is
-  # not making a mistake. No two names in any locale fold to one today; if
-  # ever two do, the first by name wins and the exact spelling still reaches
-  # both.
-  @folded (for {id, cities} <- @cities, into: %{} do
-             {id, Name.folded_index(cities)}
-           end)
+  @table Path.join([:code.priv_dir(:localize_pad), "almanac", "zone.tab"])
+  @external_resource @table
 
-  # The longest name in any locale, in characters. A reader's words are
-  # gathered up to this length and no further, which is what bounds the search
-  # for a name written in several of them. Counting words instead cannot work:
-  # a name holds commas, parentheses, hyphens and a katakana middle dot, and
-  # how many tokens those become is the tokenizer's business, not this table's.
-  @maximum_length @cities
-                  |> Map.values()
-                  |> Enum.flat_map(&Map.keys/1)
-                  |> Enum.map(&String.length/1)
-                  |> Enum.max()
+  # IANA writes each zone's principal city as ISO 6709: a sign, then degrees
+  # and minutes and optionally seconds, run together with no separator —
+  # `+415100-0873900` is Chicago. Read once, at compile time, into a map from
+  # zone identifier to `{longitude, latitude}` in the order Astro takes them.
+  @coordinates (for line <- File.stream!(@table),
+                    not String.starts_with?(line, "#"),
+                    [_country, point, zone | _comment] = String.split(line, "\t"),
+                    into: %{} do
+                  {String.trim(zone), Point.parse(point)}
+                end)
 
-  @doc false
-  @spec get(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
-  def get(locale) do
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, id} -> Map.get(@cities, id, %{})
-      {:error, _reason} -> %{}
-    end
+  @doc """
+  Resolves the name of a city to its time zone.
+
+  ### Arguments
+
+  * `name` is a city, in any case, with or without its accents.
+
+  * `locale` is the locale the name is written in. English names are read in
+    every locale. The default is `:en`.
+
+  ### Returns
+
+  * `{:ok, identifier}` where `identifier` is an IANA zone identifier, or
+
+  * `:error` when IANA names no zone for such a city.
+
+  ### Examples
+
+      iex> LocalizePad.Almanac.Cities.resolve("Kairo", :de)
+      {:ok, "Africa/Cairo"}
+
+      iex> LocalizePad.Almanac.Cities.resolve("Atlantis")
+      :error
+
+  """
+  @spec resolve(String.t(), Locales.locale()) :: {:ok, String.t()} | :error
+  def resolve(name, locale \\ :en) when is_binary(name) do
+    Names.resolve(__MODULE__, name, locale)
+  end
+
+  @doc """
+  The coordinates of a zone's principal city.
+
+  ### Arguments
+
+  * `zone` is an IANA zone identifier.
+
+  ### Returns
+
+  * `{:ok, {longitude, latitude}}`, in the order Astro takes them, or
+
+  * `:error` when the zone is not in IANA's table, which is the case for the
+    backward-compatibility links it deliberately leaves out.
+
+  ### Examples
+
+      iex> {:ok, {longitude, latitude}} = LocalizePad.Almanac.Cities.coordinates("America/Chicago")
+      iex> {Float.round(longitude, 2), Float.round(latitude, 2)}
+      {-87.65, 41.85}
+
+      iex> LocalizePad.Almanac.Cities.coordinates("Middle/Earth")
+      :error
+
+  """
+  @spec coordinates(String.t()) :: {:ok, {float(), float()}} | :error
+  def coordinates(zone) when is_binary(zone) do
+    Map.fetch(@coordinates, zone)
+  end
+
+  @doc """
+  The length of the longest name a locale can match, in characters.
+
+  A reader's words are gathered up to this length and no further, which is what
+  bounds the search for a name written in several of them. Counting words
+  instead cannot work: a name holds commas, parentheses, hyphens and a katakana
+  middle dot, and how many tokens those become is the tokenizer's business.
+
+  ### Arguments
+
+  * `locale` is the locale the name is written in. The default is `:en`.
+
+  ### Returns
+
+  * A positive integer.
+
+  ### Example
+
+      iex> LocalizePad.Almanac.Cities.maximum_length(:en) >= String.length("New Salem, North Dakota")
+      true
+
+  """
+  @spec maximum_length(Locales.locale()) :: pos_integer()
+  def maximum_length(locale \\ :en) do
+    locale_id = Names.locale_id(locale)
+    :ok = Table.ensure(__MODULE__, locale_id)
+    {:ok, length} = Table.lookup(__MODULE__, locale_id, :maximum_length)
+
+    length
+  end
+
+  @doc """
+  The zones whose cities are named here.
+
+  ### Returns
+
+  * A list of IANA identifiers.
+
+  ### Example
+
+      iex> "Europe/Paris" in LocalizePad.Almanac.Cities.zones()
+      true
+
+  """
+  @spec zones() :: [String.t()]
+  def zones do
+    Map.keys(@coordinates)
   end
 
   @doc false
-  @spec folded(LocalizePad.Locales.locale()) :: %{optional(String.t()) => String.t()}
-  def folded(locale) do
-    case Localize.Locale.cldr_locale_id_from(locale) do
-      {:ok, id} -> Map.get(@folded, id, %{})
-      {:error, _reason} -> %{}
+  @impl Table
+  def rows(locale_id) do
+    # The reader's own language first, then English, because somebody pasting a
+    # booking confirmation is not switching locale first.
+    cities = [cities(locale_id), cities(:en)]
+    names = Names.rows(Enum.map(cities, &by_name/1))
+
+    [{:maximum_length, longest(cities, names)} | names]
+  end
+
+  defp cities(locale_id) do
+    for zone <- zones(),
+        {:ok, city} <- [Localize.DateTime.Timezone.exemplar_city(zone, locale_id)] do
+      {city, zone}
     end
   end
 
-  @doc false
-  @spec maximum_length() :: pos_integer()
-  def maximum_length do
-    @maximum_length
+  defp by_name(cities) do
+    Map.new(cities, fn {city, zone} -> {Name.normalize(city), zone} end)
+  end
+
+  # A name may be typed as CLDR writes it, which can carry format characters
+  # the key has lost, or folded, which can be longer: `ß` is `ss`.
+  defp longest(cities, names) do
+    written = for {city, _zone} <- List.flatten(cities), do: String.length(city)
+    keys = for {{_kind, name}, _zone} <- names, do: String.length(name)
+
+    Enum.max(written ++ keys)
   end
 end

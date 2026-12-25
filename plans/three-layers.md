@@ -60,7 +60,7 @@ Two modules serve all of them rather than belonging to any one:
 
 ## Where the data comes from
 
-`almanac` should not be a CLDR wrapper, because it already is not one. The present `LocalizePad.Sky` reads `priv/almanac/zone.tab` — the IANA tzdb table — for the coordinates and country of each of 418 zones, and takes the *names* for those same zones from CLDR. So the package blends two sources today, and the design should admit that rather than hide it.
+`almanac` should not be a CLDR wrapper, because it already is not one. `LocalizePad.Almanac.Cities` reads `priv/almanac/zone.tab` — the IANA tzdb table — for the coordinates and country of each of 418 zones, and takes the *names* for those same zones from CLDR. So the package blends two sources today, and the design should admit that rather than hide it.
 
 The shape that follows: a dataset is defined by what it answers, not by where it came from, and each one names its source. A zone's identifier and coordinates come from IANA, its exemplar city name from CLDR, and its boundary polygon — if ever wanted — would come from `tz_world`. A consumer asking `Almanac.Zones.resolve("Reykjavík", :de)` should not have to know which of those answered.
 
@@ -160,7 +160,7 @@ Eight of the ten tables are `almanac`'s: zone cities, zone countries, the sky's 
 
 * **`Temporal.Zones` mixed data and resolution.** Cut in half on 2026-12-26: the names, aliases, countries and airport codes are `LocalizePad.Almanac.Zones`, and what the engine keeps is the struct and the question it puts to Calendrical about abbreviations.
 
-* **`Almanac` the matcher and `Almanac` the package.** The module that reads a line as a sunrise or moon-phase question had the name the data package wants. It has been `LocalizePad.Sky` since 2026-12-26, and becomes `Reckon.Sky`. It still holds the coordinates and the list of zones, which are data and move to `almanac` in step 3.
+* **`Almanac` the matcher and `Almanac` the package.** The module that reads a line as a sunrise or moon-phase question had the name the data package wants. It has been `LocalizePad.Sky` since 2026-12-26, and becomes `Reckon.Sky`. The coordinates and the list of zones are data, and moved to `LocalizePad.Almanac.Cities` the same day.
 
 * **`Gettext`** exists in both the core and the web layer today. The core's copy is a placeholder with a moduledoc explaining that the web one is the real backend; it should not be carried into either library.
 
@@ -231,7 +231,7 @@ Against that: the data layer is independently useful to anybody matching user in
 
 * [x] Move the time zone names to one ETS table owned by a supervised process, built per locale on first use, and measure a lookup against the baked table. 2026-12-26.
 
-* [ ] Move the other six `almanac` tables into `LocalizePad.Almanac.*` and onto the same table, one at a time.
+* [ ] Move the other six `almanac` tables into `LocalizePad.Almanac.*` and onto the same table, one at a time. Done: the sky's cities with their coordinates (`Almanac.Cities`), and the lookup they share with the zones (`Almanac.Names`). Left: currencies, units, weekdays and months, calendars, hour markers.
 
 * [ ] Fetch the locale data in the Docker build with `mix localize.download_locales`, before the last baked table goes. Compiling those tables is what puts the data in the image today; without them each node downloads it, and a download that fails leaves that language in English until the node restarts.
 

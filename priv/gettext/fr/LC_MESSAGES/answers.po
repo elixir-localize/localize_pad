@@ -92,47 +92,47 @@ msgstr "la Lune ne se lève pas ce jour-là"
 msgid "the moon does not set there that day"
 msgstr "la Lune ne se couche pas ce jour-là"
 
-#: lib/localize_pad/sky.ex:286
+#: lib/localize_pad/sky.ex:273
 #, elixir-autogen, icu-format
 msgid "First quarter"
 msgstr "Premier quartier"
 
-#: lib/localize_pad/sky.ex:288
+#: lib/localize_pad/sky.ex:275
 #, elixir-autogen, icu-format
 msgid "Full moon"
 msgstr "Pleine lune"
 
-#: lib/localize_pad/sky.ex:290
+#: lib/localize_pad/sky.ex:277
 #, elixir-autogen, icu-format
 msgid "Last quarter"
 msgstr "Dernier quartier"
 
-#: lib/localize_pad/sky.ex:284
+#: lib/localize_pad/sky.ex:271
 #, elixir-autogen, icu-format
 msgid "New moon"
 msgstr "Nouvelle lune"
 
-#: lib/localize_pad/sky.ex:291
+#: lib/localize_pad/sky.ex:278
 #, elixir-autogen, icu-format
 msgid "Waning crescent"
 msgstr "Dernier croissant"
 
-#: lib/localize_pad/sky.ex:289
+#: lib/localize_pad/sky.ex:276
 #, elixir-autogen, icu-format
 msgid "Waning gibbous"
 msgstr "Gibbeuse décroissante"
 
-#: lib/localize_pad/sky.ex:285
+#: lib/localize_pad/sky.ex:272
 #, elixir-autogen, icu-format
 msgid "Waxing crescent"
 msgstr "Premier croissant"
 
-#: lib/localize_pad/sky.ex:287
+#: lib/localize_pad/sky.ex:274
 #, elixir-autogen, icu-format
 msgid "Waxing gibbous"
 msgstr "Gibbeuse croissante"
 
-#: lib/localize_pad/sky.ex:271
+#: lib/localize_pad/sky.ex:258
 #, elixir-autogen, icu-format
 msgid "{$phase} {$moon} · {$lit} lit"
 msgstr "{$phase} {$moon} · {$lit} éclairée"
