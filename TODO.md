@@ -4,6 +4,8 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## Open
 
+* [ ] **Money cannot be converted to pounds by name** — `100 USD in British pounds` refuses with `{:cannot_convert, :USD, "pound"}`, and so do `Egyptian pounds`, `Britische Pfund`, `livres sterling` and `libras esterlinas`. `pound` is a unit of weight by the time `Tokenizer.mark_currency_names/2` runs, and that pass gathers only plain words. The code and the symbol both work. A unit may stand inside a currency name directly after a conversion word, where the line has money to convert.
+
 * [ ] **A day inside a period is not read in Japanese** — `6月の最終日` and `今月の最終日` answer five dates apiece and `2026年6月の最終日` answers 28 June, all of them the *last Sunday*: `日` is CLDR's abbreviated Sunday as well as the day unit, and the recurrence matcher reads it as the weekday. Japanese writes the phrase in the reverse order — period, `の`, position — so the pass that reads the other four locales does not reach it, and a clause for the reversed order would read `今月の最終日` alone: the scanner claims a bare `6月` on its own but not when `の` follows, carving `6月の最終日` as one unparsable run. The same span work is what `月末` and `6月末` need, so all of it belongs in one change. Confident wrong dates rather than refusals, which is what makes it the first of these to do.
 
 * [ ] **An invalid date reaches the reader as a struct** — `31st of June` and `31st day of February` answer with `%Tempo.InvalidDateError{...}` inspected into the answer column, because `LocalizePad.Refusal.message/2` has no clause for it and nothing turns an exception struct into prose. Pre-existing and not specific to a day inside a period; `32nd of June` is refused quietly, which is the behaviour this should have.
@@ -20,7 +22,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## In progress
 
-* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `LocalizePad.Sky` has given up the `Almanac` name, and the time zone names are on ETS, where a miss is faster than it was; the sky's cities have followed, and five datasets are left.
+* [ ] **Split into three packages** — `almanac` for the CLDR and IANA data plus the name matcher, `reckon` for the expression engine over it, and `localize_pad` as the web app over both. Designed in [plans/three-layers.md](plans/three-layers.md); the matcher itself is surveyed in [plans/name-matching.md](plans/name-matching.md). `LocalizePad.Sky` has given up the `Almanac` name, and the time zone names are on ETS, where a miss is faster than it was; the sky's cities and the currency names have followed, and four datasets are left.
 
 ## Blocked
 

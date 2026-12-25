@@ -28,9 +28,7 @@ defmodule LocalizePad.Currency do
 
   """
 
-  alias LocalizePad.Currency.Names
-  alias LocalizePad.Locales
-  alias LocalizePad.Name
+  alias LocalizePad.{Almanac, Locales}
 
   # Symbols that name a currency outright. `$` is deliberately absent: it
   # depends on the locale and is resolved separately.
@@ -154,42 +152,7 @@ defmodule LocalizePad.Currency do
   """
   @spec resolve_name(String.t(), Locales.locale()) :: {:ok, atom()} | :error
   def resolve_name(name, locale) when is_binary(name) do
-    # The exact name first, then the same name with its accents folded away:
-    # CLDR writes `dólares australianos`, and a reader who types `dolares` is
-    # not making a mistake.
-    with :error <- Map.fetch(names(locale), Name.normalize(name)) do
-      Map.fetch(Names.folded(locale), Name.fold(name))
-    end
-  end
-
-  # Name to code, from CLDR's own currency names — the display name and both
-  # plural forms, so `Australian dollar` and `Australian dollars` both resolve.
-  # Nothing here is authored; the same data renders the answer.
-  #
-  # The table is built when `Currency.Names` compiles; it was built lazily into
-  # `:persistent_term`, which collects the whole node on every write. These are
-  # the names of currencies, not their rates: nothing about them changes while
-  # the node runs.
-  defp names(locale) do
-    Names.get(locale)
-  end
-
-  @doc false
-  @spec build_names(Locales.locale()) :: %{optional(String.t()) => String.t()}
-  def build_names(locale) do
-    case Localize.Locale.get(locale, [:currencies]) do
-      {:ok, currencies} ->
-        for {code, currency} <- currencies,
-            currency.tender,
-            name <- [currency.name | Map.values(currency.count || %{})],
-            is_binary(name),
-            into: %{} do
-          {Name.normalize(name), code}
-        end
-
-      _absent ->
-        %{}
-    end
+    Almanac.Currencies.resolve(name, locale)
   end
 
   # `$` means the reader's own dollar — but only where the reader's currency is
