@@ -8,4 +8,4 @@ LocalizePad is a Phoenix/LiveView notepad calculator, deployed rather than publi
 
 It is the demonstration surface for the Localize family — a sheet exercises localized number, date, time, interval, duration, unit, currency and message formatting at once — so a defect found here often belongs upstream in `localize`, `calendrical`, `ex_tempo` `unity`, `almanac` or `reckon` rather than in this repository.
 
-The next deploy waits for `reckon`, and `almanac` which it needs, to be on hex: `mix.exs` has `reckon` as a path beside this folder, which the Docker build cannot see.
+The next deploy waits for `reckon` to be on hex: `mix.exs` has `reckon` as a path beside this folder, which the Docker build cannot see.

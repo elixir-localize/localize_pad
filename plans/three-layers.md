@@ -259,8 +259,8 @@ None at present.
 
 * [x] Extract `almanac`. 2026-12-26.
 
-* [ ] Publish `almanac` 0.1.0, and depend on it here from hex and no longer by path.
+* [x] Publish `almanac` 0.1.0. `reckon` depends on it from hex, and the app has it through `reckon`. 2026-12-26.
 
 * [x] Extract `reckon`, with `Reckon.calculate/2` in front of it. 2026-12-26.
 
-* [ ] Publish `reckon` 0.1.0 once `almanac` is on hex, and depend on it here from hex.
+* [ ] Publish `reckon` 0.1.0, and depend on it here from hex.

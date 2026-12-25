@@ -90,32 +90,25 @@ jobs:
           - elixir: "1.20.5-otp-27"
             otp: "27.3.4.21"
           - elixir: "1.20.5-otp-28"
-            otp: "28.5.0.10"
+            otp: "28.5.0.11"
           - elixir: "1.20.5-otp-29"
-            otp: "29.2"
+            otp: "29.2.1"
             lint: true
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # `mix.exs` has Reckon as `path: "../reckon"`, and Reckon has Almanac the
-      # same way. The action checks out only inside this folder, so both are
-      # moved to stand beside it.
-      - name: Checkout Almanac
-        uses: actions/checkout@v7
-        with:
-          repository: elixir-localize/almanac
-          path: almanac
-
+      # `mix.exs` has Reckon as `path: "../reckon"`. The action checks out only
+      # inside this folder, so the checkout is moved to stand beside it.
       - name: Checkout Reckon
         uses: actions/checkout@v7
         with:
           repository: elixir-localize/reckon
           path: reckon
 
-      - name: Move both beside the app
-        run: mv almanac reckon ../
+      - name: Move Reckon beside the app
+        run: mv reckon ../reckon
 
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
@@ -218,29 +211,22 @@ jobs:
 
       # The lint row's toolchain, so a failure here is a dependency change
       # rather than a toolchain difference.
-      # `mix.exs` has Reckon as `path: "../reckon"`, and Reckon has Almanac the
-      # same way. The action checks out only inside this folder, so both are
-      # moved to stand beside it.
-      - name: Checkout Almanac
-        uses: actions/checkout@v7
-        with:
-          repository: elixir-localize/almanac
-          path: almanac
-
+      # `mix.exs` has Reckon as `path: "../reckon"`. The action checks out only
+      # inside this folder, so the checkout is moved to stand beside it.
       - name: Checkout Reckon
         uses: actions/checkout@v7
         with:
           repository: elixir-localize/reckon
           path: reckon
 
-      - name: Move both beside the app
-        run: mv almanac reckon ../
+      - name: Move Reckon beside the app
+        run: mv reckon ../reckon
 
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
           elixir-version: "1.20.5-otp-29"
-          otp-version: "29.2"
+          otp-version: "29.2.1"
 
       # Deliberately uncached: a cache keyed on `mix.lock` would serve the very
       # versions this job exists to look past.

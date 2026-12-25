@@ -18,7 +18,7 @@
 # For finding packages in Debian, search on https://packages.debian.org/.
 
 ARG ELIXIR_VERSION=1.20.5
-ARG OTP_VERSION=29.2
+ARG OTP_VERSION=29.2.1
 ARG DEBIAN_VERSION=trixie-20261218-slim
 
 ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"

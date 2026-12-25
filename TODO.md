@@ -6,7 +6,7 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 ## In progress
 
-* [ ] **Split into three packages** — `almanac` has the names, `reckon` reads and answers a line, and this is the web app over them. Designed in [plans/three-layers.md](plans/three-layers.md). Both are their own projects now, depended on by path; what is left is to publish them and depend on them from hex.
+* [ ] **Split into three packages** — `almanac` has the names, `reckon` reads and answers a line, and this is the web app over them. Designed in [plans/three-layers.md](plans/three-layers.md). Both are their own projects now and `almanac` is on hex; what is left is to publish `reckon` and depend on it from there.
 
 ## Done
 

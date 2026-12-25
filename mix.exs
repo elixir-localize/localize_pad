@@ -72,8 +72,7 @@ defmodule LocalizePad.MixProject do
       {:bandit, "~> 1.5"},
 
       # The calculation engine. A checkout beside this one until it is
-      # published, as Almanac, which it depends on, is too, so that the three
-      # can be worked on together.
+      # published, so that the two can be worked on together.
       {:reckon, path: "../reckon"},
 
       # What the pages themselves use: locale discovery and formatting, and the
