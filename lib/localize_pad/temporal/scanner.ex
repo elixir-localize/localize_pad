@@ -36,7 +36,7 @@ defmodule LocalizePad.Temporal.Scanner do
   alias Calendrical.Japanese
   alias LocalizePad.Almanac.{CalendarNames, HourMarkers}
   alias LocalizePad.Lexicon
-  alias LocalizePad.Temporal.Zones
+  alias LocalizePad.Temporal.{TimeRange, Zones}
 
   # Longest candidate window, in words. The binding case is Spanish:
   # `3 de julio de 2026` is five, where English `Saturday, May 16, 2026` is
@@ -155,11 +155,26 @@ defmodule LocalizePad.Temporal.Scanner do
   @spec scan(String.t(), keyword()) :: [segment()]
   def scan(text, options \\ []) when is_binary(text) do
     locale = Keyword.get_lazy(options, :locale, &Localize.get_locale/0)
-    words = word_spans(text, locale)
 
     text
-    |> claim(words, locale, [])
+    |> stretches(locale)
+    |> Enum.flat_map(&claim(text, words_in(text, &1, locale), locale, []))
     |> merge_text(text)
+  end
+
+  # No date or time reaches across the dash of a range, so the text on either
+  # side of one is read on its own.
+  defp stretches(text, locale) do
+    text
+    |> TimeRange.dashes(locale)
+    |> gaps(byte_size(text))
+  end
+
+  defp words_in(text, {start, length}, locale) do
+    text
+    |> binary_part(start, length)
+    |> word_spans(locale)
+    |> Enum.map(fn {offset, size} -> {start + offset, size} end)
   end
 
   # Walk the word list, trying the longest temporal window at each position.

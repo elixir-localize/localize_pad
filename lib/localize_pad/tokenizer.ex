@@ -47,7 +47,7 @@ defmodule LocalizePad.Tokenizer do
   """
 
   alias LocalizePad.{Almanac, Currency, Lexicon, SalesTax, Text, Token, Units}
-  alias LocalizePad.Temporal.{Scanner, Zones}
+  alias LocalizePad.Temporal.{Scanner, TimeRange, Zones}
   alias LocalizePad.Tokenizer.{CalendarTarget, TimeOfDay}
 
   # Multi-character operators must be tried before their single-character
@@ -181,6 +181,7 @@ defmodule LocalizePad.Tokenizer do
       input
       |> Scanner.scan(locale: locale)
       |> place_chunks(locale)
+      |> mark_ranges()
       |> join_line_references()
       |> join_units(locale)
       |> join_ordinals()
@@ -198,6 +199,32 @@ defmodule LocalizePad.Tokenizer do
       |> promote_everyday()
 
     {:ok, tokens}
+  end
+
+  # `9:00-17:00` and `June 15 – June 17` are what `to` says between them. A
+  # hyphen with a space on both sides is left as the minus sign it may be.
+  defp mark_ranges([%Token{kind: :temporal} = from, dash, %Token{kind: :temporal} = to | rest]) do
+    if range_dash?(from, dash, to) do
+      [from, %{dash | kind: :keyword, value: :to} | mark_ranges([to | rest])]
+    else
+      [from, dash | mark_ranges([to | rest])]
+    end
+  end
+
+  defp mark_ranges([token | rest]) do
+    [token | mark_ranges(rest)]
+  end
+
+  defp mark_ranges([]) do
+    []
+  end
+
+  defp range_dash?(from, %Token{source: source} = dash, to) when source in ["-", "−"] do
+    from.start + from.length == dash.start or dash.start + dash.length == to.start
+  end
+
+  defp range_dash?(_from, %Token{source: source}, _to) do
+    TimeRange.typographic?(source)
   end
 
   # The chunks concatenate to the input, so a running cursor is enough to know

@@ -42,7 +42,9 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 
 * [ ] **A time before its day is refused** — `6 PM tomorrow` and `6 PM on June 15, 2026` give no answer, where `tomorrow at 6 PM` does.
 
-* [ ] **`9:00-17:00` answers 9:00** — written without spaces, the end of the span is read as an offset from UTC, as ISO 8601 writes one. `9:00 - 17:00` answers 8 hours.
+* [ ] **A range of bare hours is not read** — `9:00-17` answers 9:00, `9-5pm` 4, `9-17 Uhr` -8 and `9h-17h` -8 hours, since a number becomes a time only beside minutes or a word for the hour.
+
+* [ ] **Two ISO dates joined by a dash are subtracted** — `2026-06-15–2026-06-17` answers -44, each date read as three numbers.
 
 * [ ] **Minutes after a spelled hour are not read** — Calendrical refuses `18 Uhr 30` and `18時30分`, and `18時半` answers 18.
 
@@ -53,6 +55,10 @@ What is open on LocalizePad. The analysis behind an item lives in [plans/](plans
 * [ ] **A forward relative date in Japanese and beyond a duration** — `in 2 months` and its three siblings now work; `in the second week of March` and other phrases that are not a bare duration do not.
 
 ## Done
+
+* [x] **`9:00-17:00` is a range** — the end was read as an offset from UTC, so it answered 9:00. A dash of any kind between two times is now a range, except where ISO 8601 or `GMT` makes it an offset. 2026-12-26.
+
+* [x] **A fixed offset is a zone** — `6pm Chicago in GMT+2` had no answer and `6pm GMT+2` lost its offset. A date and time in a place, `June 15 at 6 PM Sydney`, is answered with its day. 2026-12-26.
 
 * [x] **The Docker image carries the locale data** — a node that failed to download a locale read and answered its sheets in English until it restarted. A failed download now stops the build. 2026-12-26.
 

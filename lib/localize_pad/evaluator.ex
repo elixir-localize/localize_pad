@@ -220,6 +220,15 @@ defmodule LocalizePad.Evaluator do
     now_in(zone, options)
   end
 
+  # `tomorrow at 9:00 - 17:00` ends on the day it starts, as it does with `to`.
+  def eval({:binary, :sub, left, {:temporal, %{hour: _hour} = fields}}, environment, options)
+      when not is_map_key(fields, :day) do
+    with {:ok, left_value} <- eval(left, environment, options),
+         {:ok, right_value} <- eval_end(fields, left_value, options) do
+      combine(:sub, left_value, right_value, options)
+    end
+  end
+
   def eval({:binary, operator, left, right}, environment, options) do
     with {:ok, left_value} <- eval(left, environment, options),
          {:ok, right_value} <- eval(right, environment, options) do
