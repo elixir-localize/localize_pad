@@ -71,9 +71,8 @@ defmodule LocalizePad.MixProject do
       {:dns_cluster, "~> 0.2"},
       {:bandit, "~> 1.5"},
 
-      # The calculation engine. A checkout beside this one until it is
-      # published, so that the two can be worked on together.
-      {:reckon, path: "../reckon"},
+      # The calculation engine: reads a line and answers it.
+      {:reckon, "~> 0.1"},
 
       # What the pages themselves use: locale discovery and formatting, and the
       # exchange rates, whose retriever this application starts.

@@ -99,17 +99,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # `mix.exs` has Reckon as `path: "../reckon"`. The action checks out only
-      # inside this folder, so the checkout is moved to stand beside it.
-      - name: Checkout Reckon
-        uses: actions/checkout@v7
-        with:
-          repository: elixir-localize/reckon
-          path: reckon
-
-      - name: Move Reckon beside the app
-        run: mv reckon ../reckon
-
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
@@ -211,17 +200,6 @@ jobs:
 
       # The lint row's toolchain, so a failure here is a dependency change
       # rather than a toolchain difference.
-      # `mix.exs` has Reckon as `path: "../reckon"`. The action checks out only
-      # inside this folder, so the checkout is moved to stand beside it.
-      - name: Checkout Reckon
-        uses: actions/checkout@v7
-        with:
-          repository: elixir-localize/reckon
-          path: reckon
-
-      - name: Move Reckon beside the app
-        run: mv reckon ../reckon
-
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:

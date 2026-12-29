@@ -4,11 +4,9 @@ What a line means and how it is answered is tracked in the [TODO.md of Reckon](h
 
 What is open on LocalizePad. The analysis behind an item lives in [plans/](plans/), and what shipped is in the git history rather than here.
 
-## In progress
-
-* [ ] **Split into three packages** — `almanac` has the names, `reckon` reads and answers a line, and this is the web app over them. Designed in [plans/three-layers.md](plans/three-layers.md). Both are their own projects now and `almanac` is on hex; what is left is to publish `reckon` and depend on it from there.
-
 ## Done
+
+* [x] **Split into three packages** — `almanac` has the names, `reckon` reads and answers a line, and this is the web app over them, with both from hex. 2026-12-30.
 
 * [x] **Punctuation beside a time or date is not part of it** — `(5pm)` and `5pm.` answered 5 and `(2026-06-15)` 2,005. `9:00-12:00, 13:00-17:00` adds the two, `6pm (Sydney)` is `6pm Sydney`, and `(9am-5pm) * 5` is 40 hours. 2026-12-26.
 

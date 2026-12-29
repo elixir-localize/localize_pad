@@ -1,6 +1,6 @@
 # Splitting LocalizePad into data, engine and app
 
-**Status:** in progress, 2026-12-26
+**Status:** implemented, 2026-12-30
 
 LocalizePad was one Phoenix application that did three separable things: it held matchable CLDR data, it evaluated a localized expression language over that data, and it presented the result as a LiveView notepad. This plan proposes making that structure explicit as three packages — `almanac` for the data, an expression engine over it, and `localize_pad` as the web app over both. Nothing about what the app does changes; only where the code lives and who else can use it.
 
@@ -203,7 +203,7 @@ Each step leaves a working application and a green suite, so none of them is a p
 
 5. Extract `almanac` to its own repository with the full standard treatment: CI with the matrix and OTP-scoped cache keys, a `dependencies` job, `.githooks/pre-commit`, `STATUS.md`, `TODO.md`, `LICENSE.md` and `formatters: ["html", "markdown"]`. Publish `0.1.0` and depend on it here with `{:almanac, "~> 0.1"}`. Extracted 2026-12-26, and depended on by path until it is published.
 
-6. Extract `reckon` the same way, with the app depending on it. Extracted 2026-12-26, by path as `almanac` is.
+6. Extract `reckon` the same way, with the app depending on it. Extracted 2026-12-26, and depended on from hex since 2026-12-30.
 
 ## What it costs
 
@@ -263,4 +263,4 @@ None at present.
 
 * [x] Extract `reckon`, with `Reckon.calculate/2` in front of it. 2026-12-26.
 
-* [ ] Publish `reckon` 0.1.0, and depend on it here from hex.
+* [x] Publish `reckon` 0.1.0, and depend on it here from hex. 2026-12-30.
