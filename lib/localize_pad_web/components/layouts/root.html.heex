@@ -7,6 +7,19 @@
     <.live_title default="LocalizePad" suffix=" · LocalizePad">
       {assigns[:page_title]}
     </.live_title>
+    <meta name="description" content={social_description()} />
+    <%!-- What a link to the site looks like where it is posted. The addresses
+    are whole ones, since they are read from somewhere else. --%>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LocalizePad" />
+    <meta property="og:title" content="LocalizePad" />
+    <meta property="og:description" content={social_description()} />
+    <meta property="og:url" content={url(~p"/")} />
+    <meta property="og:image" content={url(~p"/images/social-card.png")} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={social_image_description()} />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href={~p"/favicon.ico"} sizes="48x48" />
     <link rel="icon" href={~p"/images/favicon-32.png"} type="image/png" sizes="32x32" />
     <link rel="icon" href={~p"/images/favicon-16.png"} type="image/png" sizes="16x16" />

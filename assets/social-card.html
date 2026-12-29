@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- The picture a link to the site is shown with, priv/static/images/social-card.png.
+     The answers are what the engine gives. To draw it again, from the project folder:
+
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars \
+       --window-size=1200,630 --screenshot=priv/static/images/social-card.png assets/social-card.html
+-->
+<html lang="en">
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      inline-size: 1200px; block-size: 630px; padding: 52px 56px;
+      display: flex; flex-direction: column; gap: 36px;
+      background: oklch(25.26% 0.014 253.1); color: oklch(97.8% 0.01 256.8);
+      font-family: -apple-system, "Helvetica Neue", sans-serif;
+    }
+    header { display: flex; align-items: center; gap: 28px; }
+    img { inline-size: 112px; }
+    h1 { font-size: 64px; line-height: 1.1; letter-spacing: -0.02em; }
+    p { font-size: 33px; opacity: 0.8; }
+    table {
+      flex: 1; inline-size: 100%; border-collapse: separate; border-spacing: 0;
+      border: 2px solid oklch(20.15% 0.012 254.09); border-radius: 14px; overflow: hidden;
+      background: oklch(30.33% 0.016 252.42);
+      font: 29px/1.2 "SF Mono", Menlo, "Hiragino Sans", monospace; white-space: nowrap;
+    }
+    td { padding: 0 24px; }
+    td:first-child { inline-size: 88px; opacity: 0.45; }
+    td:last-child {
+      text-align: end; background: oklch(25.26% 0.014 253.1);
+      border-inline-start: 2px solid oklch(20.15% 0.012 254.09);
+    }
+    .n { color: oklch(72% 0.16 277); }
+    .k { color: oklch(75% 0.17 303); }
+    .t { color: oklch(74% 0.13 242); }
+  </style>
+  <body>
+    <header>
+      <img src="../priv/static/images/logo-512.png" alt="" />
+      <div>
+        <h1>LocalizePad</h1>
+        <p>A notepad calculator that reads your language</p>
+      </div>
+    </header>
+    <table>
+      <tr><td>en</td><td><span class="n">$99 per week</span> <span class="k">to</span> <span class="n">months</span></td><td>$430.46/month</td></tr>
+      <tr><td>de</td><td><span class="n">1.234,5 Meter</span> <span class="k">in</span> <span class="n">Kilometer</span></td><td>1,2345 Kilometer</td></tr>
+      <tr><td>fr</td><td><span class="n">3 semaines</span> <span class="k">après</span> le <span class="t">14 mars 2026</span></td><td>4 avril 2026</td></tr>
+      <tr><td>es</td><td><span class="n">3 metros</span> <span class="k">en</span> <span class="n">pies</span></td><td>9,84252 pies</td></tr>
+      <tr><td>ja</td><td><span class="n">100キロメートル</span><span class="k">を</span><span class="n">マイル</span><span class="k">で</span></td><td>62.137119 マイル</td></tr>
+    </table>
+  </body>
+</html>
