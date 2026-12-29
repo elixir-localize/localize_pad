@@ -19,7 +19,13 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={social_image_description()} />
+    <%!-- X is said to read the tags above where it has none of its own. These
+    leave nothing to that. --%>
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="LocalizePad" />
+    <meta name="twitter:description" content={social_description()} />
+    <meta name="twitter:image" content={url(~p"/images/social-card.png")} />
+    <meta name="twitter:image:alt" content={social_image_description()} />
     <link rel="icon" href={~p"/favicon.ico"} sizes="48x48" />
     <link rel="icon" href={~p"/images/favicon-32.png"} type="image/png" sizes="32x32" />
     <link rel="icon" href={~p"/images/favicon-16.png"} type="image/png" sizes="16x16" />

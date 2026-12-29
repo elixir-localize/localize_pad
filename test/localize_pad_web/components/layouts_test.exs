@@ -23,6 +23,15 @@ defmodule LocalizePadWeb.LayoutsTest do
       assert contents(html, "description") == [description]
     end
 
+    test "says the same in the tags of X as in the general ones", %{conn: conn} do
+      html = html_response(get(conn, ~p"/"), 200)
+
+      for name <- ["title", "description", "image", "image:alt"] do
+        assert [content] = contents(html, "twitter:" <> name)
+        assert contents(html, "og:" <> name) == [content]
+      end
+    end
+
     test "names its picture by a whole address, and the picture is there", %{conn: conn} do
       html = html_response(get(conn, ~p"/"), 200)
 
