@@ -35,22 +35,29 @@ kill_signal = "SIGTERM"
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  # Suspended rather than stopped: a stopped machine boots before it can answer,
+  # which was 5.5 seconds for the first visitor (2026-12-30), and Fly resumes a
+  # suspended one from a copy of its memory in a few hundred milliseconds. It
+  # needs a machine of 2GB or less with no swap. A new deploy starts afresh.
+  auto_stop_machines = "suspend"
   auto_start_machines = true
-  # Zero is deliberate. Nothing is lost when the last machine stops: sheets are
-  # in the browser and shared links carry their own contents, so a cold start
-  # costs a few seconds and nothing else.
+  # Zero is deliberate. Nothing is lost when the last machine is suspended:
+  # sheets are in the browser and shared links carry their own contents.
   min_machines_running = 0
   processes = ["app"]
 
+  # An open sheet is one connection. With 25 people typing on one CPU an answer
+  # took 0.1 seconds, and with 100 it took 2.6, so Fly wakes another machine at
+  # 25. It never creates one: `fly scale count` sets how many there are to wake.
   [http_service.concurrency]
     type = "connections"
-    hard_limit = 1000
-    soft_limit = 800
+    hard_limit = 250
+    soft_limit = 25
 
-# Every keystroke re-evaluates the sheet over the LiveView socket, so the
-# work is small but frequent. 1GB leaves room for the CLDR and dictionary
-# data the app holds in memory.
+# Every edit reads the whole sheet again, about 65ms of CPU for ten lines. A
+# shared CPU is held to 6% of a core once its burst allowance is spent, which
+# starts at 5 seconds, so one person typing steadily can use it up. This one is
+# not held back, and is paid for by the second while it runs.
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "1gb"
+  size = "performance-1x"
+  memory = "2gb"
