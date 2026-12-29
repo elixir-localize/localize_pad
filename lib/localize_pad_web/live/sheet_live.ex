@@ -599,6 +599,7 @@ defmodule LocalizePadWeb.SheetLive do
               Examples
             </div>
             <ul
+              id="examples"
               tabindex="0"
               class="dropdown-content menu z-10 w-64 rounded-box bg-base-200 p-2 shadow"
             >
@@ -861,7 +862,8 @@ defmodule LocalizePadWeb.SheetLive do
             () => this.shortcuts(textarea),
             () => this.presentationShortcut(),
             () => this.syncScroll(textarea),
-            () => this.openFile()
+            () => this.openFile(),
+            () => this.closeExamples()
           ]
 
           for (const wire of wiring) {
@@ -962,6 +964,18 @@ defmodule LocalizePadWeb.SheetLive do
             // Clearing it means the same file can be opened twice running;
             // without this the second change event never fires.
             input.value = ""
+          })
+        },
+
+        // The menu is open for as long as something in it has the focus, and
+        // choosing a sheet leaves the focus there. The new sheet then loads
+        // behind an open menu, which looks as if nothing happened.
+        closeExamples() {
+          const menu = document.getElementById("examples")
+          if (!menu) return
+
+          menu.addEventListener("click", (event) => {
+            if (event.target.closest("button")) document.activeElement?.blur()
           })
         },
 
