@@ -10,6 +10,10 @@ defmodule LocalizePadWeb.SheetLive do
   — a wrapped line would occupy two rows on the left and one on the right, and
   every answer below it would drift. Long lines scroll horizontally instead.
 
+  A phone is too narrow for two columns, and there the answers lie over the
+  text with every row twice as tall: the line above and its answer below it.
+  The rows are the same height in both, so the rule holds.
+
   ## The editor is two layers
 
   Syntax highlighting means colouring text, and a `<textarea>` cannot colour
@@ -547,8 +551,10 @@ defmodule LocalizePadWeb.SheetLive do
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex h-screen max-w-5xl flex-col px-4 py-6">
-      <header class="mb-4 flex items-center justify-between gap-4">
+    <div class="mx-auto flex h-dvh max-w-5xl flex-col px-4 py-3 sm:py-6">
+      <%!-- On a phone the locale stays beside the name and the buttons take a
+      row of their own, since the seven do not fit on one. --%>
+      <header class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:mb-4">
         <h1 class="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <%!-- 48px for a 24px slot, so it stays sharp on a 2x display. The
           full-size logo.png is 1200px and 122KB — a third of a megabyte of
@@ -557,7 +563,7 @@ defmodule LocalizePadWeb.SheetLive do
           LocalizePad
         </h1>
 
-        <div class="flex items-center gap-3">
+        <div class="order-last -mx-1 flex grow basis-full flex-wrap items-center justify-between sm:order-none sm:mx-0 sm:basis-0 sm:justify-end sm:gap-3">
           <%!-- No `phx-click`. Copying to the clipboard requires transient
           user activation, and a server round trip outlives it — the write is
           silently refused, which is exactly how this failed. The payload is
@@ -567,7 +573,7 @@ defmodule LocalizePadWeb.SheetLive do
             id="share"
             type="button"
             data-payload={@share_payload}
-            class="btn btn-sm btn-ghost"
+            class="btn btn-sm btn-ghost max-sm:px-1"
             title="Copy a link to this sheet"
           >
             <%!-- The label is the hook's, not the server's. `data-payload`
@@ -583,8 +589,13 @@ defmodule LocalizePadWeb.SheetLive do
             </span>
           </button>
 
-          <div class="dropdown dropdown-end">
-            <div tabindex="0" role="button" class="btn btn-sm btn-ghost" title="Open an example sheet">
+          <div class="dropdown sm:dropdown-end">
+            <div
+              tabindex="0"
+              role="button"
+              class="btn btn-sm btn-ghost max-sm:px-1"
+              title="Open an example sheet"
+            >
               Examples
             </div>
             <ul
@@ -601,7 +612,7 @@ defmodule LocalizePadWeb.SheetLive do
           </div>
 
           <label
-            class="btn btn-sm btn-ghost cursor-pointer"
+            class="btn btn-sm btn-ghost cursor-pointer max-sm:px-1"
             title="Open a sheet you downloaded earlier (⌘O)"
           >
             Open
@@ -611,7 +622,7 @@ defmodule LocalizePadWeb.SheetLive do
           <button
             type="button"
             phx-click="download"
-            class="btn btn-sm btn-ghost"
+            class="btn btn-sm btn-ghost max-sm:px-1"
             title="Download this sheet as Markdown (⌘S)"
           >
             Download
@@ -623,45 +634,45 @@ defmodule LocalizePadWeb.SheetLive do
           <button
             type="button"
             phx-click="toggle_local_units"
-            class={["btn btn-sm", (@prefer_local && "btn-active") || "btn-ghost"]}
+            class={["btn btn-sm max-sm:px-1", (@prefer_local && "btn-active") || "btn-ghost"]}
             aria-pressed={to_string(@prefer_local)}
             title="Show every answer in this locale's own units"
           >
             My units
           </button>
-
-          <%!-- A combobox rather than a select, because the set of useful
-                locales is not a list anyone can enumerate. The suggestions
-                cover the common cases; the field accepts any valid BCP 47
-                tag, which is the only way `en-AU` can be asked for. --%>
-          <form :if={@show_locale} id="locale" phx-change="set_locale" phx-submit="set_locale">
-            <label class="flex items-center gap-2 text-sm">
-              <span class="opacity-60">Locale</span>
-              <input
-                name="locale"
-                list="locale-options"
-                value={to_string(@locale)}
-                phx-debounce="500"
-                spellcheck="false"
-                autocapitalize="none"
-                size="8"
-                class={[
-                  "input input-sm input-bordered w-28 font-mono",
-                  @locale_error && "input-error"
-                ]}
-                aria-label="Sheet locale, as a language tag"
-                title={@locale_error || "A language tag — en, en-AU, de-AT, fr-CA, ja"}
-              />
-              <datalist id="locale-options">
-                <option :for={{name, code} <- @locale_options} value={code}>{name}</option>
-              </datalist>
-            </label>
-          </form>
         </div>
+
+        <%!-- A combobox rather than a select, because the set of useful
+              locales is not a list anyone can enumerate. The suggestions
+              cover the common cases; the field accepts any valid BCP 47
+              tag, which is the only way `en-AU` can be asked for. --%>
+        <form :if={@show_locale} id="locale" phx-change="set_locale" phx-submit="set_locale">
+          <label class="flex items-center gap-2 text-sm">
+            <span class="opacity-60">Locale</span>
+            <input
+              name="locale"
+              list="locale-options"
+              value={to_string(@locale)}
+              phx-debounce="500"
+              spellcheck="false"
+              autocapitalize="none"
+              size="8"
+              class={[
+                "input input-sm input-bordered w-28 font-mono max-sm:text-base",
+                @locale_error && "input-error"
+              ]}
+              aria-label="Sheet locale, as a language tag"
+              title={@locale_error || "A language tag — en, en-AU, de-AT, fr-CA, ja"}
+            />
+            <datalist id="locale-options">
+              <option :for={{name, code} <- @locale_options} value={code}>{name}</option>
+            </datalist>
+          </label>
+        </form>
       </header>
 
       <form id="sheet" phx-hook=".SheetStorage" phx-change="edit" class="min-h-0 flex-1">
-        <div class="flex h-full overflow-hidden rounded-lg border border-base-300">
+        <div class="sheet-frame flex h-full overflow-hidden rounded-lg border border-base-300">
           <div class="sheet-editor flex-1">
             <pre id="gutter" class="sheet-text sheet-gutter" aria-hidden="true"><code
               :for={number <- 1..length(@highlighted)//1}
@@ -691,7 +702,9 @@ defmodule LocalizePadWeb.SheetLive do
           resize on every keystroke and drag the divider with it. 30% fits the
           ordinary run of answers — a converted unit, a formatted amount — and
           a set of dates truncates, which it did at any width and is what the
-          detail panel below the sheet is for. --%>
+          detail panel below the sheet is for. A phone has no room for a
+          second column, so there each answer is under its line; see `app.css`.
+          --%>
           <div
             id="answers"
             class="sheet-answers w-[30%] shrink-0 overflow-auto border-l border-base-300 bg-base-200/40 p-4 text-right"
@@ -725,7 +738,7 @@ defmodule LocalizePadWeb.SheetLive do
 
       <section
         :if={@detail}
-        class="mt-3 rounded-lg border border-base-300 bg-base-200/40 px-4 py-3 text-sm"
+        class="sheet-detail mt-3 rounded-lg border border-base-300 bg-base-200/40 px-4 py-3 text-sm"
       >
         <div class="mb-2 flex items-baseline justify-between gap-4">
           <code class="sheet-text truncate opacity-60">{@detail.line.source}</code>
@@ -970,13 +983,21 @@ defmodule LocalizePadWeb.SheetLive do
           // scrollTop fires `scroll`, which would set it back.
           let syncing = false
 
+          // Where the answers were last put. The browser reports that move a
+          // moment later, as if the reader had scrolled them, and following it
+          // would pull the text back to wherever the answers could reach.
+          let placed = 0
+
           const share = (top, left) => {
             if (syncing) return
             syncing = true
 
             highlight.scrollTop = top
             if (gutter) gutter.scrollTop = top
-            if (answers) answers.scrollTop = top
+            if (answers) {
+              answers.scrollTop = top
+              placed = answers.scrollTop
+            }
 
             // Horizontal is the text's alone. A long line scrolling right must
             // not drag the line numbers or the answers off the edge with it.
@@ -996,11 +1017,15 @@ defmodule LocalizePadWeb.SheetLive do
             share(textarea.scrollTop, textarea.scrollLeft)
           )
           if (answers) {
-            answers.addEventListener("scroll", () => share(answers.scrollTop, null))
+            answers.addEventListener("scroll", () => {
+              if (answers.scrollTop !== placed) share(answers.scrollTop, null)
+            })
           }
 
-          this.handleEvent("scroll-sync", () => share(textarea.scrollTop, textarea.scrollLeft))
-          share(textarea.scrollTop, textarea.scrollLeft)
+          // A line typed at the end scrolls the text at once, but the other
+          // columns cannot follow until the server has given them that row.
+          this.align = () => share(textarea.scrollTop, textarea.scrollLeft)
+          this.align()
         },
 
         // A silent copy is indistinguishable from a broken button.
@@ -1068,6 +1093,10 @@ defmodule LocalizePadWeb.SheetLive do
           }
 
           document.addEventListener("keydown", this.onPresentationKey, true)
+        },
+
+        updated() {
+          if (this.align) this.align()
         },
 
         destroyed() {

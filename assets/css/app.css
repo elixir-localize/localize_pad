@@ -330,3 +330,73 @@
   color: var(--color-warning);
   opacity: 0.8;
 }
+
+/* A phone has no room for a second column: an answer in full is wider than
+   half the screen. So the answers lie over the text, and every row is tall
+   enough for a line and, under it, its answer.
+
+   The text sits in the middle of its row, which is all a textarea can do, so
+   the answers are moved down by `--sheet-answer-drop` to clear it. The two
+   layers scroll as one, so what the answers add above they give up below.
+
+   The font is 16px because an iPhone zooms the page in on a tap into anything
+   smaller. */
+@media (width < 40rem) {
+  :root {
+    --sheet-line-height: 2.75rem;
+    --sheet-font-size: 1rem;
+    --sheet-answer-height: 1rem;
+    --sheet-answer-drop: 0.25rem;
+    --sheet-gutter-width: 2rem;
+  }
+
+  /* The opened answer is only text, with nothing under each line. */
+  .sheet-detail {
+    --sheet-line-height: 1.5rem;
+    --sheet-font-size: 0.875rem;
+  }
+
+  .sheet-frame {
+    position: relative;
+  }
+
+  .sheet-gutter,
+  .sheet-highlight,
+  .sheet-input {
+    padding-block: 0 1rem;
+  }
+
+  .sheet-gutter {
+    min-width: var(--sheet-gutter-width);
+    padding-inline: 0.25rem 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .sheet-highlight,
+  .sheet-input {
+    padding-inline: 0.625rem;
+  }
+
+  .sheet-answers {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    padding: var(--sheet-answer-drop) 0.5rem calc(1rem - var(--sheet-answer-drop));
+    border: 0;
+    background: transparent;
+    font-size: 0.875rem;
+    line-height: var(--sheet-answer-height);
+    scrollbar-width: none;
+    /* A tap goes through to the text, except on an answer. */
+    pointer-events: none;
+  }
+
+  .sheet-answers > div {
+    width: fit-content;
+    max-width: 100%;
+    height: var(--sheet-answer-height);
+    margin-block-start: calc(var(--sheet-line-height) - var(--sheet-answer-height));
+    margin-inline-start: auto;
+    pointer-events: auto;
+  }
+}
