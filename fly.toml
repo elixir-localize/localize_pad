@@ -15,7 +15,7 @@
 # from the runner stage.
 
 app = "localize-pad"
-primary_region = "syd"
+primary_region = "iad"
 kill_signal = "SIGTERM"
 
 [build]
