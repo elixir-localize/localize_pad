@@ -14,10 +14,11 @@ sunrise
 sunset
 
 // Name a place and the answer comes back on *its*
-// clock rather than yours. The city becomes a timezone
-// exactly as it does in `6pm Sydney in Chicago`, and
-// IANA's own table gives the coordinates that go with
-// it. No map, no lookup service, no key.
+// clock rather than yours. The pad carries a list of
+// about 5,400 cities with their timezones and where
+// they are, so there is no lookup service and no key.
+// Where several share a name, add the state or the
+// country: `sunset in Springfield, Illinois`.
 sunrise tomorrow in Chicago
 sunset today in Tokyo
 moonrise in Cairo on December 24, 2026

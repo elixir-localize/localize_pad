@@ -155,7 +155,7 @@ defmodule LocalizePadWeb.Layouts do
   # The page in a sentence or two, for a search result and for a link to it.
   defp social_description do
     "Type a problem the way you would write it on paper, in English, German, French, " <>
-      "Spanish or Japanese, and the answer appears in the margin."
+      "Spanish, Italian or Japanese, and the answer appears in the margin."
   end
 
   defp social_image_description do

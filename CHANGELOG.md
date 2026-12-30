@@ -26,10 +26,10 @@ The first version. Nothing has been tagged yet, so everything below is what 0.1.
 
 * **Temporal questions.** Dates across 18 calendars, durations, time zones and overlap windows, recurrence (`every Friday the 13th`), territory-aware workdays, and uncertainty.
 
-* **Sun and moon.** Sunrise, sunset, moonrise, moonset and the phase of the moon, for a named place or for wherever the reader is, computed rather than looked up, and asked for as `Sonnenaufgang`, `lever du soleil`, `amanecer` or `日の出`.
+* **Sun and moon.** Sunrise, sunset, moonrise, moonset and the phase of the moon, for any of about 5,400 cities or for wherever the reader is, computed rather than looked up, and asked for as `Sonnenaufgang`, `lever du soleil`, `amanecer` or `日の出`.
 
 * **A two-column editor.** Syntax highlighting drawn from the engine's own tokens, a gutter numbering every line, and answers aligned line for line with the text that produced them.
 
-* **Sheets that travel.** Stored in the browser rather than on the server, shared through the URL fragment, exported as Markdown that can be opened again, ten worked examples in four languages, and a first sheet written natively in each of the five.
+* **Sheets that travel.** Stored in the browser rather than on the server, shared through the URL fragment, exported as Markdown that can be opened again, eleven worked examples in five languages, and a first sheet written natively in each of the six.
 
 * **Every word you type is your own.** Operators, aggregates, trips, the almanac, sales taxes, the financial phrases and the qualifier on an approximate year all read the reader's language: `monatliche Rate auf 10.000 € über 6 Jahre zu 6 %` answers to the cent, as `MwSt`, `TVA`, `IVA` and `消費税` all do.

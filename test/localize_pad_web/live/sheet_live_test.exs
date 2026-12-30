@@ -33,25 +33,25 @@ defmodule LocalizePadWeb.SheetLiveTest do
     # `Localize.Plug.PutLocale` honours the query string and `Accept-Language`,
     # and neither is limited to locales this application ships data for. A tag
     # with nothing behind it must not become the sheet's locale: the reader
-    # would be told the sheet was Italian and shown English answers.
+    # would be told the sheet was Dutch and shown English answers.
     test "a browser locale we have no data for opens an English sheet, and says so" do
-      conn = get(build_conn(), ~p"/?locale=it")
+      conn = get(build_conn(), ~p"/?locale=nl")
       {:ok, _live, html} = live(conn)
 
       assert html =~ ~s(value="en")
-      refute html =~ ~s(value="it")
+      refute html =~ ~s(value="nl")
     end
 
     test "the same for a language tag arriving in a header" do
       conn =
         build_conn()
-        |> put_req_header("accept-language", "it-IT,it;q=0.9")
+        |> put_req_header("accept-language", "nl-NL,nl;q=0.9")
         |> get(~p"/")
 
       {:ok, _live, html} = live(conn)
 
       assert html =~ ~s(value="en")
-      refute html =~ ~s(value="it-IT")
+      refute html =~ ~s(value="nl-NL")
     end
 
     test "a German reader opens a sheet written in German" do
@@ -102,6 +102,28 @@ defmodule LocalizePadWeb.SheetLiveTest do
       {:ok, _live, html} = live(build_conn(), ~p"/")
 
       assert html =~ ~s(rel="noopener noreferrer")
+    end
+  end
+
+  describe "cities" do
+    # Without `exqlite` nothing fails to compile or start. A city that no time
+    # zone is named for is refused, and that is all there is to see.
+    test "a city that no time zone is named for is known", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/")
+
+      html = render_change(live, :edit, %{"source" => "sunset in Munich on June 21, 2026"})
+
+      assert html =~ ~r/9:1\d\s*PM/u
+    end
+
+    test "and the source of their time zones is credited", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/")
+
+      assert has_element?(
+               live,
+               ~s(footer a[href="https://www.openstreetmap.org/copyright"]),
+               "© OpenStreetMap contributors"
+             )
     end
   end
 

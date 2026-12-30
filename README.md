@@ -22,6 +22,7 @@ See [plans/localize_pad.md](plans/localize_pad.md) for the full design and deliv
 |---|---|
 | [`reckon`](https://hex.pm/packages/reckon) | The calculation engine: reads a line and answers it |
 | [`almanac`](https://hex.pm/packages/almanac) | The names of places, currencies, units, months and calendars, in the reader's language |
+| [`exqlite`](https://hex.pm/packages/exqlite) | Opens Almanac's list of about 5,400 cities, so that `sunset in Munich` is answered |
 | [`localize`](https://hex.pm/packages/localize) | CLDR formatting, locale-aware number parsing, MF2 messages |
 | [`calendrical`](https://hex.pm/packages/calendrical) | Locale-aware date/time/interval parsing across 18 calendars |
 | [`ex_tempo`](https://hex.pm/packages/ex_tempo) | The temporal value type — intervals, set algebra, recurrence, scheduling |
@@ -88,4 +89,4 @@ Currency conversion needs an [Open Exchange Rates](https://openexchangerates.org
 
 ## License
 
-Apache-2.0, the same as the libraries LocalizePad is built on. The vendored JavaScript under `assets/vendor/` is MIT, the time zone table is public domain, and the Unicode data the build compiles in is covered by the Unicode License v3 — see [LICENSE.md](https://github.com/elixir-localize/localize_pad/blob/main/LICENSE.md) for each notice in full.
+Apache-2.0, the same as the libraries LocalizePad is built on. The vendored JavaScript under `assets/vendor/` is MIT, the time zone table is public domain, the time zones of the cities are from OpenStreetMap under the Open Database License, and the Unicode data the build compiles in is covered by the Unicode License v3 — see [LICENSE.md](https://github.com/elixir-localize/localize_pad/blob/main/LICENSE.md) for each notice in full.

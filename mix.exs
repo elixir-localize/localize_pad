@@ -74,6 +74,11 @@ defmodule LocalizePad.MixProject do
       # The calculation engine: reads a line and answers it.
       {:reckon, "~> 0.1"},
 
+      # Opens Almanac's list of cities, so that `sunset in Munich` is answered
+      # and not only the cities a time zone is named for. It is optional in
+      # Almanac, and without it such a line is refused.
+      {:exqlite, "~> 0.44"},
+
       # What the pages themselves use: locale discovery and formatting, and the
       # exchange rates, whose retriever this application starts.
       {:localize, "~> 1.14"},

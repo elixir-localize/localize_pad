@@ -74,7 +74,8 @@ config :phoenix, :json_library, LocalizePad.JSON
 # Localize README on why a bare relative `:locale_cache_dir` is refused.
 #
 # `:supported_locales` is the set whose CLDR data is downloaded. `:en` is the
-# starting point; `:de`, `:fr`, `:es` and `:ja` are the M6 proof locales.
+# starting point; `:de`, `:fr`, `:es`, `:it` and `:ja` are the other languages
+# Reckon reads.
 #
 # `en-AU` and `en-GB` are here because a territory only changes an answer if its
 # data was fetched. Without them CLDR resolves both to `en` and hands back US
@@ -84,7 +85,7 @@ config :phoenix, :json_library, LocalizePad.JSON
 config :localize,
   otp_app: :localize_pad,
   default_locale: :en,
-  supported_locales: [:en, :"en-AU", :"en-GB", :de, :fr, :es, :ja],
+  supported_locales: [:en, :"en-AU", :"en-GB", :de, :fr, :es, :it, :ja],
   # The Docker image carries the data for all of them, and `mix setup` and
   # `mix test` download it, so this is only for a locale that is missing.
   #

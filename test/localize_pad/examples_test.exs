@@ -101,7 +101,7 @@ defmodule LocalizePad.ExamplesTest do
     # broken — `sum` totals nothing and `5 nights in Kyoto` answered `5
     # Zoll⋅Übernachtungen`, because `in` is inches and `Nächte` is a unit.
     test "answers every one of its lines, in every language it ships" do
-      for locale <- [:en, :de, :fr, :es, :ja] do
+      for locale <- [:en, :de, :fr, :es, :it, :ja] do
         {source, tag} = Examples.sample(locale)
 
         dead =
@@ -148,7 +148,7 @@ defmodule LocalizePad.ExamplesTest do
     end
 
     test "every sample round-trips through download and open" do
-      for locale <- [:en, :de, :fr, :es, :ja] do
+      for locale <- [:en, :de, :fr, :es, :it, :ja] do
         {source, tag} = Examples.sample(locale)
         markdown = source |> Sheet.new(locale: tag) |> Sheet.to_markdown()
 

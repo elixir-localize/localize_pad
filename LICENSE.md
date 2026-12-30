@@ -299,6 +299,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### OpenStreetMap
+
+The `:almanac` dependency carries `priv/places/zones.db`, the time zone of each city in its list, and a release image has that file in it. It is worked out from the boundaries of [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), which are made from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+Contains information from OpenStreetMap, © OpenStreetMap contributors, which is made available here under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The `LICENSE.md` of [almanac](https://github.com/elixir-localize/almanac/blob/main/LICENSE.md) has the licence in full.
+
+The cities themselves, their names and their coordinates are from [Wikidata](https://www.wikidata.org), which puts no conditions on them.
+
 ### Unicode data
 
 This application formats dates, numbers, units, currencies and place names from the Unicode Common Locale Data Repository (CLDR), by way of the `:localize` dependency. The compiled locale data is written to `priv/localize/` during the build and is not committed here, so a release image carries it and a checkout does not. The `:reckon` dependency holds a few more of its words, for days, periods and spelled numbers in five languages. That data is licensed under the [Unicode License v3](https://www.unicode.org/license.txt); see the `LICENSE.md` of [localize](https://github.com/elixir-localize/localize/blob/main/LICENSE.md) for the full notice and for which files are derived from which Unicode releases.

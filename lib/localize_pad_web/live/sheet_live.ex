@@ -788,15 +788,29 @@ defmodule LocalizePadWeb.SheetLive do
         <%!-- The concept is Soulver's, and it belongs on the page rather than
         only in the README. What this does differently — reading the reader's
         language rather than formatting in it — is a difference *from*
-        something, and saying whose idea it was costs a line. --%>
-        <a
-          href="https://soulver.app"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="opacity-50 transition-opacity hover:opacity-80"
-        >
-          Inspired by Soulver.app
-        </a>
+        something, and saying whose idea it was costs a line.
+
+        The second credit is a condition of the licence. The time zone of each
+        city in Almanac's list is worked out from OpenStreetMap, and the page
+        it links to names the Open Database License. --%>
+        <div class="flex flex-wrap gap-x-4">
+          <a
+            href="https://soulver.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="opacity-50 transition-opacity hover:opacity-80"
+          >
+            Inspired by Soulver.app
+          </a>
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="opacity-50 transition-opacity hover:opacity-80"
+          >
+            City time zones © OpenStreetMap contributors
+          </a>
+        </div>
 
         <span :if={@total} class="rounded-md bg-base-200 px-3 py-1">
           <span class="opacity-60">Total</span>
