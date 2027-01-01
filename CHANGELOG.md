@@ -26,7 +26,7 @@ The first version. Nothing has been tagged yet, so everything below is what 0.1.
 
 * **Temporal questions.** Dates across 18 calendars, durations, time zones and overlap windows, recurrence (`every Friday the 13th`), territory-aware workdays, and uncertainty.
 
-* **Sun and moon.** Sunrise, sunset, moonrise, moonset and the phase of the moon, for any of about 5,400 cities or for wherever the reader is, computed rather than looked up, and asked for as `Sonnenaufgang`, `lever du soleil`, `amanecer` or `日の出`.
+* **Sun and moon.** Sunrise, sunset, moonrise, moonset and the phase of the moon, for any of about 5,400 cities, the one in the reader's own country where several share a name, or for wherever the reader is, computed rather than looked up, and asked for as `Sonnenaufgang`, `lever du soleil`, `amanecer` or `日の出`.
 
 * **A two-column editor.** Syntax highlighting drawn from the engine's own tokens, a gutter numbering every line, and answers aligned line for line with the text that produced them.
 

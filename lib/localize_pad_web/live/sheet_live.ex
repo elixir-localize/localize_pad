@@ -400,6 +400,7 @@ defmodule LocalizePadWeb.SheetLive do
       :highlighted,
       Highlight.lines(socket.assigns.source,
         locale: socket.assigns.locale,
+        zone: socket.assigns.zone,
         mark_authored: socket.assigns.show_authored
       )
     )

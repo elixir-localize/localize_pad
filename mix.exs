@@ -72,7 +72,7 @@ defmodule LocalizePad.MixProject do
       {:bandit, "~> 1.5"},
 
       # The calculation engine: reads a line and answers it.
-      {:reckon, "~> 0.1"},
+      {:reckon, "~> 0.2"},
 
       # Opens Almanac's list of cities, so that `sunset in Munich` is answered
       # and not only the cities a time zone is named for. It is optional in

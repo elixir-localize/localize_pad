@@ -116,6 +116,23 @@ defmodule LocalizePadWeb.SheetLiveTest do
       assert html =~ ~r/9:1\d\s*PM/u
     end
 
+    # The browser's zone says which country the reader is in. The answer and the
+    # colours are worked out apart, so each has to be given it.
+    test "one that several countries have is the reader's own", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/")
+      render_change(live, :edit, %{"source" => "sunset in Birmingham on June 21, 2026"})
+
+      assert %{formatted: nil, error: {:several_places, "Birmingham", _likely}} =
+               answered_line(live)
+
+      refute {:zone, "Birmingham"} in coloured_line(live)
+
+      render_hook(live, "zone", %{"zone" => "Europe/London"})
+
+      assert answered_line(live).formatted =~ ~r/9:3\d\s*PM/u
+      assert {:zone, "Birmingham"} in coloured_line(live)
+    end
+
     test "and the source of their time zones is credited", %{conn: conn} do
       {:ok, live, _html} = live(conn, ~p"/")
 
@@ -124,6 +141,16 @@ defmodule LocalizePadWeb.SheetLiveTest do
                ~s(footer a[href="https://www.openstreetmap.org/copyright"]),
                "© OpenStreetMap contributors"
              )
+    end
+
+    defp answered_line(live) do
+      [line] = :sys.get_state(live.pid).socket.assigns.sheet.lines
+      line
+    end
+
+    defp coloured_line(live) do
+      [segments] = :sys.get_state(live.pid).socket.assigns.highlighted
+      segments
     end
   end
 

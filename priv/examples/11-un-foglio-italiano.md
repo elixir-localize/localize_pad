@@ -51,7 +51,7 @@ che giorno della settimana è il 24/01/1984
 
 # Fusi orari, sole e luna
 
-18:00 Sydney a Chicago
+le 18 di Sydney a Chicago
 tramonto a Napoli il 21 giugno 2026
 alba a Milano il 21 giugno 2026
 fase lunare
