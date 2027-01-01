@@ -729,6 +729,49 @@ defmodule LocalizePadWeb.SheetLiveTest do
       assert html =~ "3 meters"
       refute html =~ "3 Meter<"
     end
+
+    # A refused tag marks the field. Every way of replacing the sheet brings a
+    # locale that is good, so the mark has to go, even where the locale is the
+    # one the sheet already had.
+    test "a refused locale is forgotten when another sheet arrives" do
+      conn = get(build_conn(), ~p"/")
+      {:ok, live, _html} = live(conn)
+      payload = LocalizePad.Share.encode("19 + 22", :en)
+
+      refuse_locale(live)
+      refute render_click(live, :example, %{"id" => "05-ein-deutsches-blatt"}) =~ "input-error"
+
+      refuse_locale(live)
+      refute render_click(live, :open, %{"content" => "19 + 22"}) =~ "input-error"
+
+      refuse_locale(live)
+      refute render_click(live, :open_shared, %{"payload" => payload}) =~ "input-error"
+
+      refuse_locale(live)
+
+      Phoenix.PubSub.broadcast(
+        LocalizePad.PubSub,
+        session_topic(conn),
+        {:sheet, self(), "19 + 22", tag("en")}
+      )
+
+      refute render(live) =~ "input-error"
+    end
+
+    test "a refused locale stays marked while the same sheet is edited" do
+      {:ok, live, _html} = live(build_conn(), ~p"/")
+
+      refuse_locale(live)
+
+      assert render_change(live, :edit, %{"source" => "19 + 22"}) =~ "input-error"
+    end
+
+    defp refuse_locale(live) do
+      html = render_change(live, :set_locale, %{"locale" => "nl"})
+
+      assert html =~ "input-error"
+      assert html =~ "No locale data for nl"
+    end
   end
 
   # TEMPORARY, for a demo. Delete with the feature.

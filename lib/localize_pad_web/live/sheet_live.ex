@@ -207,14 +207,9 @@ defmodule LocalizePadWeb.SheetLive do
   def handle_event("open_shared", %{"payload" => payload}, socket) do
     case Share.decode(payload) do
       {:ok, source, locale} ->
-        Localize.put_locale(locale)
-
         {:noreply,
          socket
-         |> assign(:source, source)
-         |> assign(:locale, locale)
-         |> assign(:selected, nil)
-         |> recalculate()
+         |> replace_sheet(source, locale)
          |> publish()}
 
       # A link may be truncated by a chat client or simply made up. Leaving the
@@ -239,14 +234,10 @@ defmodule LocalizePadWeb.SheetLive do
         # link does: `1.234,5` is a different number in `de`, so opening a
         # German sheet under an English locale would change its answers.
         locale = locale || socket.assigns.locale
-        Localize.put_locale(locale)
 
         {:noreply,
          socket
-         |> assign(:source, source)
-         |> assign(:locale, locale)
-         |> assign(:selected, nil)
-         |> recalculate()
+         |> replace_sheet(source, locale)
          |> publish()}
 
       # Somebody opened a photograph. Leaving the sheet alone beats clearing it.
@@ -259,14 +250,10 @@ defmodule LocalizePadWeb.SheetLive do
     case Examples.fetch(id) do
       {:ok, example} ->
         locale = example.locale || socket.assigns.locale
-        Localize.put_locale(locale)
 
         {:noreply,
          socket
-         |> assign(:source, example.source)
-         |> assign(:locale, locale)
-         |> assign(:selected, nil)
-         |> recalculate()
+         |> replace_sheet(example.source, locale)
          |> publish()}
 
       :error ->
@@ -349,14 +336,9 @@ defmodule LocalizePadWeb.SheetLive do
     # Another window of this session changed the sheet. The locale travels with
     # it because it decides what the numbers *mean* — mirroring the text while
     # leaving the locale behind would show the other window different answers.
-    Localize.put_locale(locale)
-
     {:noreply,
      socket
-     |> assign(:source, source)
-     |> assign(:locale, locale)
-     |> assign(:selected, nil)
-     |> recalculate()
+     |> replace_sheet(source, locale)
      |> push_event("remote", %{source: source})}
   end
 
@@ -384,6 +366,20 @@ defmodule LocalizePadWeb.SheetLive do
     )
 
     socket
+  end
+
+  # A whole sheet with its locale: an example, a file, a shared link or another
+  # window. The locale is one that is read, so a tag refused before it has
+  # nothing more to say.
+  defp replace_sheet(socket, source, locale) do
+    Localize.put_locale(locale)
+
+    socket
+    |> assign(:source, source)
+    |> assign(:locale, locale)
+    |> assign(:locale_error, nil)
+    |> assign(:selected, nil)
+    |> recalculate()
   end
 
   defp recalculate(socket) do
